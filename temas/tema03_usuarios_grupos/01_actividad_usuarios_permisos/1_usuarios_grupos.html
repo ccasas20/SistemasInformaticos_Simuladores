@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Actividad: Usuarios y grupos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;--green:#4ec931;--blue:#4a90f0;--red:#ef4444;
+  --ok:#2ea043;--err:#c62828;
+  --ui:'Ubuntu',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--txt);font-family:var(--ui);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.logo{width:36px;height:36px;border-radius:8px;background:var(--orange);color:#fff;font:700 16px var(--mono);display:grid;place-items:center;flex:none}
+.ttl{min-width:0}
+.ttl b{display:block;font-size:15px;font-weight:500}
+.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;justify-content:center}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--txt);font:inherit;font-size:13px;cursor:pointer}
+.tab.active{border-color:var(--orange);background:rgba(233,84,32,.12)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#fff;font-size:12px;font-weight:700}
+.tab.done .n{background:var(--ok)}
+.tab .p{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px}
+.btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer}
+.btn:hover{border-color:var(--orange)}
+.btn.warn{background:var(--err);border-color:#ff8a80}
+button:focus-visible{outline:2px solid var(--orange2);outline-offset:2px}
+main{flex:1;min-height:0;padding:16px;display:flex}
+.win{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);position:relative;background:var(--term-bg)}
+.bar{height:36px;background:#2b2b2b;color:#ddd;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.dots{position:absolute;right:12px;top:11px;display:flex;gap:8px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#4a4a4a}
+.dots i:last-child{background:var(--orange)}
+.term{flex:1;min-height:0;overflow:auto;padding:12px 14px 140px;font:16px/1.28 var(--mono);color:var(--term-fg);cursor:text}
+#log div{white-space:pre-wrap;word-break:break-all;min-height:1.28em}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+#inline{display:flex;white-space:pre}
+#cmd{flex:1;min-width:20px;background:transparent;border:0;outline:0;color:var(--term-fg);font:inherit;padding:0;margin:0;caret-color:var(--term-fg)}
+#cmd::selection{background:#e95420aa}
+/* campos clicables de /etc/passwd */
+.pw .f{border-radius:3px}
+.pw.clickable .f{cursor:pointer;box-shadow:inset 0 -1px 0 rgba(233,84,32,.35)}
+.pw.clickable .f:hover{background:rgba(233,84,32,.35);box-shadow:0 0 0 1px var(--orange)}
+.pw .f.right{background:var(--ok);color:#fff;box-shadow:0 0 0 1px #6be27c}
+.pw .f.wrong{background:var(--err);color:#fff}
+/* guía */
+.guide{position:absolute;top:50px;right:16px;width:400px;max-width:calc(100% - 32px);background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;font-size:14px;line-height:1.45;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.guide.done{border-color:var(--ok)}
+.ghead{display:flex;align-items:center;gap:8px}
+.gblock{font-weight:500;flex:1;min-width:0}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#33231c;color:#ffb48f;border:1px solid #5a2f1d;white-space:nowrap}
+.chip.ok{background:#16301d;color:#8fe3a0;border-color:#24502f}
+.gmin{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.gmin:hover{color:var(--txt)}
+.gstep{margin-top:10px;font-size:12.5px;color:var(--muted)}
+.prog{height:4px;background:#333;border-radius:4px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .prog i{background:var(--ok)}
+.gtext{margin-top:10px}
+.gtext code,.errc code{font-family:var(--mono);font-size:14.5px;background:#2a2a30;padding:0 4px;border-radius:4px}
+.glabel{margin-top:12px;font-size:11.5px;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.gcmd{margin-top:6px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;font:17px var(--mono);color:#eee;word-break:break-word}
+.gcmd::before{content:'$ ';color:#777}
+.gcmd.noprefix::before{content:''}
+.guide.min .gbody{display:none}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.gdone{margin-top:10px}
+.gdone h3{margin:0 0 6px;font-size:16px;color:#8fe3a0;font-weight:500}
+/* error */
+.errc{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 16px;font-size:14px;line-height:1.45;z-index:6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.errc.show{display:block;animation:shake .4s}
+.errc.info{background:#25476e;border-color:#6ea8ef}
+.errc b.t{display:block;font-size:15px;margin-bottom:4px}
+.errc .gcmd{border-left-color:#fff;margin-top:8px}
+.errc .kn{color:#fff;font-weight:700}
+.errc .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1;padding:4px}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+@media (prefers-reduced-motion:reduce){.errc.show{animation:none}.prog i{transition:none}}
+@media (max-width:820px){
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .lbl,.tab .p{display:none}
+  main{padding:8px}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-width:none;margin:10px;flex:none}
+  .term{font-size:15px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&gt;_</div>
+  <div class="ttl"><b>Actividad: Usuarios y grupos</b><span>Simulador de terminal · Ubuntu Server</span></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="actions"><button class="btn" id="reset">Reiniciar bloque</button></div>
+</header>
+<main>
+  <section class="win" aria-label="Terminal">
+    <div class="bar"><span id="wtitle">alumno@ubuntu-server: ~</span><div class="dots"><i></i><i></i><i></i></div></div>
+    <aside class="guide" id="guide"></aside>
+    <div class="term" id="term">
+      <div id="log"></div>
+      <div id="inline"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Línea de comandos"></div>
+    </div>
+    <div class="errc" id="err" role="alert"><button class="x" id="errx" aria-label="Cerrar">×</button><div id="errbody"></div></div>
+  </section>
+</main>
+<script>
+(function(){
+'use strict';
+const STORE='simLinux_T4A1_v1';
+const BLOCK={id:1,name:'Usuarios y grupos'};
+const P1='Comandos de clase';
+
+/* ---------- Nombres libres ---------- */
+const RE_NAME=/^[a-z][a-z0-9_-]{0,31}$/;
+const RE_ID=/^[1-9][0-9]{0,5}$/;
+const DEFS={
+  grupo:{label:'nombre_grupo',re:RE_NAME,bad:'El nombre del grupo debe empezar por una letra minúscula y llevar solo minúsculas, números, <code>-</code> o <code>_</code>.'},
+  gid:{label:'GID',re:RE_ID,bad:'El GID tiene que ser un número entero (sin ceros delante).'},
+  uid:{label:'UID',re:RE_ID,bad:'El UID tiene que ser un número entero (sin ceros delante).'},
+  usuario:{label:'nombre_usuario',re:RE_NAME,bad:'El nombre del usuario debe empezar por una letra minúscula y llevar solo minúsculas, números, <code>-</code> o <code>_</code>.'}
+};
+function checkVar(k,v){
+  const d=DEFS[k]; if(!d.re.test(v)) return d.bad;
+  if(k==='grupo'){const g=sys.groups.find(x=>x[0]===v); if(g) return 'Ya existe un grupo llamado <code>'+h(v)+'</code>. Elige otro nombre.';}
+  if(k==='usuario'){const u=sys.users.find(x=>x[0]===v); if(u) return 'Ya existe un usuario llamado <code>'+h(v)+'</code>. Elige otro nombre.';}
+  if(k==='gid'||k==='uid'){
+    const n=+v, what=k==='gid'?'GID':'UID';
+    if(n<1000||n>59999) return 'Elige un '+what+' entre 1000 y 59999: es el rango reservado para '+(k==='gid'?'grupos':'usuarios')+' normales (por debajo están los del sistema).';
+    if(k==='gid'){const g=sys.groups.find(x=>x[2]===v); if(g) return 'El GID '+v+' ya lo usa el grupo <code>'+h(g[0])+'</code>. Cada grupo necesita un GID diferente: elige otro.';}
+    else {const u=sys.users.find(x=>x[2]===v); if(u) return 'El UID '+v+' ya lo usa el usuario <code>'+h(u[0])+'</code>. Cada usuario necesita un UID diferente: elige otro.';}
+  }
+  return null;
+}
+
+/* ---------- Pasos ---------- */
+const STEPS=[
+  {ph:P1,cmd:'sudo addgroup «grupo» --gid=«gid»',
+   t:'<b>addgroup</b> crea un grupo nuevo. Con <b>--gid</b> le das tú su número identificador (GID) en lugar de dejar que lo elija el sistema. Como modifica el sistema, va con <b>sudo</b>.<br>Elige el nombre del grupo y un GID libre entre 1000 y 59999.'},
+  {ph:P1,cmd:'sudo useradd -u «uid» -g «gid» -m «usuario»',
+   t:'<b>useradd</b> crea un usuario con las opciones que le indiques: <b>-u</b> fija su UID, <b>-g</b> el GID de su grupo principal y <b>-m</b> crea su directorio personal.<br>Como grupo principal usa el GID de tu grupo «grupo». Elige el UID (libre, entre 1000 y 59999) y el nombre del usuario.'},
+  {ph:P1,cmd:'cat /etc/group',
+   t:'<b>/etc/group</b> guarda los grupos, uno por línea: <code>nombre:x:GID:miembros</code>. Muéstralo con <b>cat</b> y busca tu grupo «grupo» al final.'},
+  {ph:P1,cmd:'cat /etc/passwd',
+   t:'¿Te has fijado? La última columna de «grupo» está vacía: ahí solo aparecen los usuarios que lo tienen como grupo <b>secundario</b>.<br><b>/etc/passwd</b> guarda los usuarios: <code>nombre:x:UID:GID:información:directorio:shell</code>. Muéstralo y busca la línea de «usuario».'},
+  {ph:P1,click:true,
+   t:'En la línea de «usuario», haz clic sobre el campo que indica cuál es su <b>grupo principal</b>.'}
+];
+const FIELDS=['el nombre de usuario','la marca de contraseña (<code>x</code>: la contraseña está en /etc/shadow)','el <b>UID</b>, el identificador del propio usuario','el GID','el campo de información (nombre completo, etc.)','el <b>directorio personal</b>','el <b>shell</b>'];
+
+/* ---------- Sistema simulado ---------- */
+const PASSWD=`root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sys:x:3:3:sys:/dev:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+games:x:5:60:games:/usr/games:/usr/sbin/nologin
+man:x:6:12:man:/var/cache/man:/usr/sbin/nologin
+lp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin
+mail:x:8:8:mail:/var/mail:/usr/sbin/nologin
+news:x:9:9:news:/var/spool/news:/usr/sbin/nologin
+uucp:x:10:10:uucp:/var/spool/uucp:/usr/sbin/nologin
+proxy:x:13:13:proxy:/bin:/usr/sbin/nologin
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+backup:x:34:34:backup:/var/backups:/usr/sbin/nologin
+list:x:38:38:Mailing List Manager:/var/list:/usr/sbin/nologin
+irc:x:39:39:ircd:/run/ircd:/usr/sbin/nologin
+_apt:x:42:65534::/nonexistent:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
+systemd-timesync:x:996:996:systemd Time Synchronization:/:/usr/sbin/nologin
+dhcpcd:x:100:65534:DHCP Client Daemon,,,:/usr/lib/dhcpcd:/bin/false
+messagebus:x:101:102::/nonexistent:/usr/sbin/nologin
+systemd-resolve:x:992:992:systemd Resolver:/:/usr/sbin/nologin
+pollinate:x:102:1::/var/cache/pollinate:/bin/false
+polkitd:x:991:991:User for polkitd:/:/usr/sbin/nologin
+syslog:x:103:104::/nonexistent:/usr/sbin/nologin
+uuidd:x:104:105::/run/uuidd:/usr/sbin/nologin
+tcpdump:x:105:107::/nonexistent:/usr/sbin/nologin
+tss:x:106:108:TPM software stack,,,:/var/lib/tpm:/bin/false
+landscape:x:107:109::/var/lib/landscape:/usr/sbin/nologin
+fwupd-refresh:x:989:989:Firmware update daemon:/var/lib/fwupd:/usr/sbin/nologin
+usbmux:x:108:46:usbmux daemon,,,:/var/lib/usbmux:/usr/sbin/nologin
+sshd:x:109:65534::/run/sshd:/usr/sbin/nologin
+alumno:x:1000:1000:alumno:/home/alumno:/bin/bash
+jsmith:x:1001:1001:Joe Smith:/home/jsmith:/bin/sh
+mgarcia:x:1002:1002::/home/mgarcia:/bin/bash`;
+const GROUP=`root:x:0:
+daemon:x:1:
+bin:x:2:
+sys:x:3:
+adm:x:4:syslog,alumno
+tty:x:5:
+disk:x:6:
+lp:x:7:
+mail:x:8:
+news:x:9:
+uucp:x:10:
+man:x:12:
+proxy:x:13:
+kmem:x:15:
+dialout:x:20:
+fax:x:21:
+voice:x:22:
+cdrom:x:24:alumno
+floppy:x:25:
+tape:x:26:
+sudo:x:27:alumno
+audio:x:29:
+dip:x:30:alumno
+www-data:x:33:
+backup:x:34:
+operator:x:37:
+list:x:38:
+irc:x:39:
+src:x:40:
+shadow:x:42:
+utmp:x:43:
+video:x:44:
+sasl:x:45:
+plugdev:x:46:alumno
+staff:x:50:
+games:x:60:
+users:x:100:alumno
+nogroup:x:65534:
+systemd-journal:x:999:
+systemd-network:x:998:
+crontab:x:997:
+systemd-timesync:x:996:
+input:x:995:
+sgx:x:994:
+kvm:x:993:
+systemd-resolve:x:992:
+_ssh:x:101:
+messagebus:x:102:
+lxd:x:103:alumno
+syslog:x:104:
+uuidd:x:105:
+rdma:x:106:
+tcpdump:x:107:
+tss:x:108:
+landscape:x:109:
+polkitd:x:991:
+render:x:990:
+fwupd-refresh:x:989:
+alumno:x:1000:
+jsmith:x:1001:
+mgarcia:x:1002:`;
+let sys;
+function freshSys(){
+  return {users:PASSWD.split('\n').map(l=>l.split(':')),groups:GROUP.split('\n').map(l=>l.split(':')),sudo:false,
+    dirs:{'/':['bin','boot','dev','etc','home','lib','root','sbin','tmp','usr','var'],
+          '/etc':['adduser.conf','default','group','gshadow','hostname','hosts','os-release','passwd','shadow','skel'],
+          '/home':['alumno','jsmith','mgarcia']}};
+}
+
+/* ---------- Utilidades ---------- */
+function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+const $=id=>document.getElementById(id);
+const term=$('term'),logEl=$('log'),inp=$('cmd'),guide=$('guide'),errEl=$('err');
+const PROMPT='<span class="pu">alumno@ubuntu-server</span>:<span class="pp">~</span>$ ';
+$('prompt').innerHTML=PROMPT;
+
+/* ---------- Forma canónica ---------- */
+const SPEC={
+  addgroup:{valued:'',longVal:['gid'],longMap:{}},
+  useradd:{valued:'ug',longVal:['uid','gid'],longMap:{uid:'-u',gid:'-g','create-home':'-m'}},
+  cat:{}
+};
+function tokenize(s){
+  s=s.replace(/[“”«»]/g,m=>m==='«'||m==='»'?m:'"').replace(/[‘’]/g,"'");
+  const out=[];let cur='',q=null,has=false;
+  for(const ch of s){
+    if(q){if(ch===q)q=null;else cur+=ch;continue}
+    if(ch==='"'||ch==="'"){q=ch;has=true;continue}
+    if(/\s/.test(ch)){if(cur||has){out.push(cur);cur='';has=false}continue}
+    cur+=ch;
+  }
+  if(cur||has)out.push(cur);
+  return out;
+}
+function canon(str){
+  const t=tokenize(str),r={pre:[],cmd:'',opts:[],pos:[]};let i=0;
+  while(t[i]==='sudo'){r.pre.push('sudo');i++}
+  r.cmd=t[i++]||'';
+  const sp=SPEC[r.cmd]||{},valued=sp.valued||'',longVal=sp.longVal||[],lm=sp.longMap||{};
+  for(;i<t.length;i++){
+    const a=t[i];
+    if(a.startsWith('--')&&a.length>2){
+      const eq=a.indexOf('=');const k=eq<0?a.slice(2):a.slice(2,eq);let v=eq<0?null:a.slice(eq+1);
+      if(longVal.includes(k)&&v===null){v=t[++i]??''}
+      r.opts.push([lm[k]||('--'+k),v]);
+    }else if(a.length>1&&a[0]==='-'){
+      for(let j=1;j<a.length;j++){const c=a[j];
+        if(valued.includes(c)){let v=a.slice(j+1);if(!v)v=t[++i]??'';r.opts.push(['-'+c,v]);break}
+        r.opts.push(['-'+c,null]);}
+    }else r.pos.push(a.length>1?a.replace(/^\.\//,'').replace(/\/+$/,''):a);
+  }
+  r.opts.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  return r;
+}
+function matchTok(pat,val,vars,cap){
+  let re='^';const names=[];
+  pat.replace(/«(\w+)»|([^«]+)/g,(m,v,lit)=>{
+    if(v){const known=vars[v]??cap[v];if(known!=null)re+=esc(known);else{re+='(.+?)';names.push(v)}}
+    else re+=esc(lit);return m;});
+  const m=new RegExp(re+'$').exec(val);if(!m)return false;
+  names.forEach((n,k)=>{cap[n]=m[k+1]});return true;
+}
+function matchCmd(pattern,input,vars){
+  const P=canon(pattern),I=canon(input);
+  if(P.pre.join()!==I.pre.join()||P.cmd!==I.cmd||P.opts.length!==I.opts.length||P.pos.length!==I.pos.length)return null;
+  const cap={};
+  for(let k=0;k<P.opts.length;k++){
+    const [pf,pv]=P.opts[k],[f,v]=I.opts[k];
+    if(pf!==f||(pv==null)!==(v==null))return null;
+    if(pv!=null&&!matchTok(pv,v,vars,cap))return null;
+  }
+  for(let k=0;k<P.pos.length;k++)if(!matchTok(P.pos[k],I.pos[k],vars,cap))return null;
+  return cap;
+}
+
+/* ---------- Estado ---------- */
+let st;
+function blank(){return {vars:{},log:[],clicked:false}}
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return [{id:1,name:BLOCK.name,step:Math.min(stepIdx(),STEPS.length),total:STEPS.length,done:stepIdx()>=STEPS.length}];}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function load(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)));if(s&&s.vars&&Array.isArray(s.log))return s}catch(e){}return blank()}
+function save(){simStore(JSON.stringify({vars:st.vars,log:st.log,clicked:st.clicked}));simReport()}
+function stepIdx(){return st.clicked?STEPS.length:st.log.length}
+
+/* ---------- Salida ---------- */
+function line(text){const d=document.createElement('div');d.textContent=text;logEl.appendChild(d)}
+function lineHTML(html){const d=document.createElement('div');d.innerHTML=html;logEl.appendChild(d);return d}
+function echo(cmd){lineHTML(PROMPT+h(cmd))}
+function scroll(){term.scrollTop=term.scrollHeight}
+function banner(){
+  line(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of Fri Nov 13 09:12:44 UTC 2026
+
+  System load:  0.08               Processes:               112
+  Usage of /:   23.4% of 18.53GB   Users logged in:         1
+  Memory usage: 12%                IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Last login: Thu Nov 12 17:41:03 2026 from 10.0.2.2`);
+}
+
+/* ---------- Ejecución ---------- */
+function run(raw){
+  const c=canon(raw);
+  if(c.pre.length&&!sys.sudo){line('[sudo] password for alumno: ');sys.sudo=true}
+  if(c.cmd==='addgroup'){
+    const name=c.pos[0],gid=c.opts.find(o=>o[0]==='--gid')[1];
+    sys.groups.push([name,'x',gid,'']);
+    line("info: Adding group `"+name+"' ("+'GID '+gid+') ...');
+  }else if(c.cmd==='useradd'){
+    const name=c.pos[0],uid=c.opts.find(o=>o[0]==='-u')[1],gid=c.opts.find(o=>o[0]==='-g')[1];
+    sys.users.push([name,'x',uid,gid,'','/home/'+name,'/bin/sh']);
+    sys.dirs['/home'].push(name);
+  }else if(c.cmd==='cat'){
+    const f=c.pos[0];
+    if(f==='/etc/group')line(sys.groups.map(g=>g.join(':')).join('\n'));
+    else if(f==='/etc/passwd'){
+      const html=sys.users.map(u=>'<span class="pl" data-u="'+h(u[0])+'">'+u.map((x,i)=>'<span class="f" data-i="'+i+'">'+h(x)+'</span>').join(':')+'</span>').join('\n');
+      const d=lineHTML(html);d.className='pw';return d;
+    }
+  }
+  return null;
+}
+
+/* ---------- Interfaz: pestañas y guía ---------- */
+function sub(s){return s.replace(/«(\w+)»/g,(m,v)=>st.vars[v]!=null?'<span class="kn">'+h(st.vars[v])+'</span>':'<span class="ph">'+DEFS[v].label+'</span>')}
+function renderTabs(){
+  const n=stepIdx(),tot=STEPS.length,done=n>=tot;
+  $('tabs').innerHTML='<button class="tab active'+(done?' done':'')+'" type="button"><span class="n">'+(done?'✓':BLOCK.id)+'</span><span class="lbl">'+BLOCK.id+' - '+BLOCK.name+'</span><span class="p">'+n+'/'+tot+'</span></button>';
+}
+let minimized=false;
+function renderGuide(){
+  const n=stepIdx(),tot=STEPS.length,done=n>=tot;
+  guide.classList.toggle('done',done);guide.classList.toggle('min',minimized);
+  let body='';
+  if(done){
+    const v=st.vars;
+    body='<div class="gstep">Paso '+tot+' de '+tot+'</div><div class="prog"><i style="width:100%"></i></div>'+
+    '<div class="gdone"><h3>¡Bloque completado!</h3>El usuario <span class="kn">'+h(v.usuario)+'</span> (UID <span class="kn">'+h(v.uid)+'</span>) tiene como grupo principal el GID <span class="kn">'+h(v.gid)+'</span>, que en /etc/group corresponde a <span class="kn">'+h(v.grupo)+'</span>.<br>Fíjate en que /etc/passwd no guarda el <b>nombre</b> del grupo principal, solo su <b>número</b>: para saber cuál es hay que buscar ese GID en /etc/group.</div>';
+  }else{
+    const S=STEPS[n];
+    body='<div class="gstep">Paso '+(n+1)+' de '+tot+'</div><div class="prog"><i style="width:'+(n/tot*100)+'%"></i></div>'+
+      '<div class="gtext">'+sub(S.t)+'</div>'+
+      (S.click?'<div class="glabel">HAZ CLIC EN LA TERMINAL</div><div class="gcmd noprefix">GID del grupo principal de '+sub('«usuario»')+'</div>'
+              :'<div class="glabel">ESCRIBE ESTE COMANDO</div><div class="gcmd">'+sub(h(S.cmd).replace(/&amp;/g,'&'))+'</div>');
+  }
+  guide.innerHTML='<div class="ghead"><span class="gblock">'+BLOCK.id+' - '+BLOCK.name+'</span><span class="chip'+(done?' ok':'')+'">'+(done?'Completado':P1)+'</span><button class="gmin" id="gmin" aria-label="'+(minimized?'Mostrar guía':'Minimizar guía')+'">'+(minimized?'+':'–')+'</button></div><div class="gbody">'+body+'</div>';
+  $('gmin').onclick=()=>{minimized=!minimized;renderGuide()};
+}
+
+/* ---------- Errores ---------- */
+let errT=null;
+function showErr(title,html,info){
+  $('errbody').innerHTML='<b class="t">'+title+'</b>'+html;
+  errEl.classList.remove('show','info');void errEl.offsetWidth;
+  errEl.classList.add('show');if(info)errEl.classList.add('info');
+  clearTimeout(errT);errT=setTimeout(hideErr,7000);
+}
+function hideErr(){errEl.classList.remove('show');clearTimeout(errT)}
+$('errx').onclick=hideErr;
+function cmdErr(){
+  const S=STEPS[stepIdx()];
+  showErr('✗ Comando incorrecto','Ajústate al comando que indica la interfaz:<div class="gcmd">'+sub(S.cmd)+'</div>');
+}
+
+/* ---------- Clic en /etc/passwd ---------- */
+function activeClickable(){
+  logEl.querySelectorAll('.pw.clickable').forEach(e=>e.classList.remove('clickable'));
+  if(stepIdx()===STEPS.length-1){const all=logEl.querySelectorAll('.pw');if(all.length)all[all.length-1].classList.add('clickable')}
+}
+function markRight(){
+  const all=logEl.querySelectorAll('.pw');if(!all.length)return;
+  const pl=[...all[all.length-1].querySelectorAll('.pl')].find(p=>p.dataset.u===st.vars.usuario);
+  if(pl)pl.querySelector('.f[data-i="3"]').classList.add('right');
+}
+term.addEventListener('click',e=>{
+  const f=e.target.closest('.pw.clickable .f');
+  if(!f){if(!window.getSelection().toString())inp.focus({preventScroll:true});return}
+  const u=f.parentElement.dataset.u,i=+f.dataset.i,me=st.vars.usuario;
+  const flash=()=>{f.classList.add('wrong');setTimeout(()=>f.classList.remove('wrong'),900)};
+  if(u!==me){
+    flash();
+    showErr('✗ Esa no es la línea de '+h(me),i===3?'Ese campo es el GID de <code>'+h(u)+'</code>. Busca la línea de <span class="kn">'+h(me)+'</span>: está al final del archivo.':'Has hecho clic en la línea de <code>'+h(u)+'</code>. Busca la de <span class="kn">'+h(me)+'</span>: está al final del archivo.');
+    return;
+  }
+  if(i!==3){flash();showErr('✗ Ese no es el grupo principal','Has hecho clic en '+FIELDS[i]+'. Prueba con otro campo de la línea de <span class="kn">'+h(me)+'</span>.');return}
+  hideErr();f.classList.add('right');st.clicked=true;save();activeClickable();renderTabs();renderGuide();
+});
+
+/* ---------- Envío de comandos ---------- */
+const hist=[];let hpos=0;
+function submit(){
+  const raw=inp.value;hideErr();
+  if(raw.trim()===''){echo(raw);inp.value='';scroll();return}
+  hist.push(raw);hpos=hist.length;
+  if(raw.trim()==='clear'){logEl.innerHTML='';inp.value='';return}
+  const n=stepIdx();
+  if(n>=STEPS.length){showErr('Bloque completado','Este bloque ya está completado. Si quieres repetirlo, pulsa <b>Reiniciar bloque</b>.',true);inp.select();return}
+  const S=STEPS[n];
+  if(S.click){
+    if(matchCmd('cat /etc/passwd',raw,st.vars)){echo(raw);run(raw);inp.value='';activeClickable();scroll();return}
+    showErr('✗ En este paso no se escribe','Haz clic en la terminal sobre el campo de /etc/passwd que se pide. Si ya no ves el archivo, vuelve a mostrarlo con:<div class="gcmd">cat /etc/passwd</div>');
+    inp.select();return;
+  }
+  const cap=matchCmd(S.cmd,raw,st.vars);
+  if(!cap){cmdErr();inp.select();return}
+  for(const k of Object.keys(cap)){const e=checkVar(k,cap[k]);if(e){showErr('✗ Revisa el valor elegido',e);inp.select();return}}
+  Object.assign(st.vars,cap);
+  echo(raw);run(raw);st.log.push(raw);save();
+  inp.value='';activeClickable();renderTabs();renderGuide();scroll();
+}
+
+/* ---------- Autocompletado ---------- */
+let lastTab=0;
+function complete(){
+  const v=inp.value,pos=inp.selectionStart,before=v.slice(0,pos);
+  const m=/(\S*)$/.exec(before),word=m[1];if(!word.includes('/'))return;
+  const k=word.lastIndexOf('/'),dir=word.slice(0,k)||'/',pre=word.slice(k+1);
+  const list=sys.dirs[dir];if(!list)return;
+  const opts=list.filter(x=>x.startsWith(pre)).sort();if(!opts.length)return;
+  const isDir=x=>!!sys.dirs[(dir==='/'?'':dir)+'/'+x]||['bin','boot','dev','etc','home','lib','root','sbin','tmp','usr','var','default','skel'].includes(x)||dir==='/home';
+  let add;
+  if(opts.length===1)add=opts[0].slice(pre.length)+(isDir(opts[0])?'/':' ');
+  else{
+    let cp=opts[0];for(const o of opts)while(!o.startsWith(cp))cp=cp.slice(0,-1);
+    add=cp.slice(pre.length);
+    if(!add&&Date.now()-lastTab<600){echo(v);line(opts.map(o=>o+(isDir(o)?'/':'')).join('  '));scroll()}
+  }
+  lastTab=Date.now();
+  inp.value=before+add+v.slice(pos);const p=pos+add.length;inp.setSelectionRange(p,p);
+}
+inp.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'&&e.key!=='Shift')hideErr();
+  if(e.key==='Enter'){e.preventDefault();submit()}
+  else if(e.key==='Tab'){e.preventDefault();complete()}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(hpos>0){hpos--;inp.value=hist[hpos]}}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(hpos<hist.length-1){hpos++;inp.value=hist[hpos]}else{hpos=hist.length;inp.value=''}}
+  else if(e.ctrlKey&&(e.key==='c'||e.key==='C')&&!inp.value.slice(inp.selectionStart,inp.selectionEnd)){e.preventDefault();echo(inp.value+'^C');inp.value='';scroll()}
+  else if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();logEl.innerHTML=''}
+});
+
+/* ---------- Reinicio y arranque ---------- */
+let armed=null;const rb=$('reset');
+rb.onclick=()=>{
+  if(!armed){rb.textContent='¿Seguro? Pulsa otra vez';rb.classList.add('warn');armed=setTimeout(()=>{armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn')},3000);return}
+  clearTimeout(armed);armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn');
+  st=blank();save();boot();
+};
+function boot(){
+  sys=freshSys();logEl.innerHTML='';hideErr();banner();
+  const log=st.log.slice(0,STEPS.length-1);st.log=[];
+  for(const c of log){echo(c);run(c);st.log.push(c)}
+  if(st.clicked&&st.log.length===STEPS.length-1)markRight();else st.clicked=false;
+  activeClickable();renderTabs();renderGuide();scroll();inp.focus({preventScroll:true});
+}
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  st=load();await boot();reportProgress();
+})();
+
+window.__SIM={state:()=>({block:1,step:stepIdx(),total:STEPS.length,cmd:STEPS[stepIdx()]?.cmd,vars:{...st.vars}}),enter:()=>boot()};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de red · El switch y la tabla MAC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea; --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --term-bg:#0c0c0c; --term-fg:#d3d7cf;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444; --mag:#c678dd;
+  --ok:#2ea043; --err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+button{font-family:inherit}
+code{font-family:var(--mono);font-size:15px;background:#000;border-radius:4px;padding:1px 5px;color:#ffd2bf}
+
+/* ---------- Cabecera ---------- */
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl b{display:block;font-size:15px;font-weight:700;white-space:nowrap}
+.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer;font-size:13px}
+.tab:hover{border-color:#55555f}
+.tab .n{width:26px;height:26px;border-radius:50%;background:#3a3a42;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.tab .p{color:var(--muted);font-size:12px}
+.tab.on{border-color:var(--orange);background:#2d1d16}
+.tab.on .n{background:var(--orange)}
+.tab.done .n{background:var(--ok)}
+.hbtns{display:flex;gap:8px}
+.hbtn{font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);cursor:pointer}
+.hbtn:hover{border-color:#55555f}
+.hbtn.warn{border-color:#ff8a80;background:#4a1d1d}
+
+/* ---------- Ventana ---------- */
+main{flex:1;padding:16px;min-height:0;display:flex}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:0}
+.wbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px}
+.wbar .dots{position:absolute;right:12px;display:flex;gap:8px}
+.wbar .dots i{width:14px;height:14px;border-radius:50%;background:#555;display:block}
+.wbar .dots i:last-child{background:var(--orange)}
+.stage{flex:1;position:relative;min-height:0;padding:12px 440px 12px 12px;transition:padding .2s}
+.stage.gmin{padding-right:12px}
+#topo{width:100%;height:100%;display:block;user-select:none}
+
+/* ---------- SVG ---------- */
+.cable{stroke:#4b4b55;stroke-width:3}
+.wan{stroke:var(--cyan);stroke-width:3;stroke-dasharray:7 7;animation:dash .9s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-14}}
+.node{cursor:pointer}
+.node .mon{fill:#2a2a31;stroke:#9a9aa3;stroke-width:2;transition:stroke .15s}
+.node:hover .mon,.node:hover .rt{stroke:var(--orange2)}
+.node .scr{fill:#13253a}
+.node .rt{fill:#1d2a3a;stroke:var(--blue);stroke-width:2.5;transition:stroke .15s}
+.nlabel{fill:var(--txt);font:700 15px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.nip{fill:var(--muted);font:13px var(--mono);text-anchor:middle}
+.swbody{fill:#202027;stroke:#9a9aa3;stroke-width:2}
+.plabel{fill:#bfc3bb;font:12px var(--mono)}
+.port{fill:#3a3a42;stroke:#6a6a74;stroke-width:1.5}
+.port.known{fill:#1b3b24;stroke:var(--ok)}
+.port.in,.port.learn{fill:var(--orange);stroke:#ffb48f}
+.port.out{fill:var(--blue);stroke:#9cc7ff}
+.ring{fill:none;stroke:var(--orange2);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ring 1.1s ease-out infinite}
+@keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(2.6);opacity:0}}
+.tag rect{fill:#0f2230;stroke:var(--cyan);stroke-width:1.2}
+.tag text{fill:#8fd3ff;font:12.5px var(--mono);text-anchor:middle}
+.tag.fresh rect{fill:#33231c;stroke:var(--orange2)}
+.tag.fresh text{fill:#ffb48f}
+.tag line{stroke:var(--cyan);stroke-width:1.2;stroke-dasharray:3 3}
+.tag.fresh line{stroke:var(--orange2)}
+.tbl .box{fill:#121216;stroke:#3a3a42;stroke-width:1.5}
+.tbl.miss .box{stroke:var(--orange);stroke-width:2.5}
+.tbl .th{fill:#9a9aa3;font:12px Ubuntu,system-ui,sans-serif;font-weight:500;letter-spacing:.04em}
+.tbl .tt{fill:var(--txt);font:700 13px Ubuntu,system-ui,sans-serif}
+.tbl .td{fill:var(--term-fg);font:13.5px var(--mono)}
+.tbl .empty{fill:#77777f;font:italic 13px Ubuntu,system-ui,sans-serif}
+.tbl .rowfresh{fill:rgba(233,84,32,.28)}
+.tbl .rowfound{fill:rgba(46,160,67,.32)}
+.status rect{stroke-width:1.3}
+.status text{font:13px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.status.info rect{fill:#1d2a3a;stroke:#2c4a6e}.status.info text{fill:#9cc7ff}
+.status.warn rect{fill:#33231c;stroke:#5a2f1d}.status.warn text{fill:#ffb48f}
+.status.ok rect{fill:#16301d;stroke:#2a5a35}.status.ok text{fill:#8fe0a0}
+.badge text{font:700 12.5px Ubuntu,system-ui,sans-serif;text-anchor:middle;fill:#fff}
+.badge.ok rect{fill:var(--ok)}.badge.x rect{fill:var(--err)}
+.frame{cursor:pointer}
+.frame .fb{fill:var(--orange);stroke:#ffb48f;stroke-width:1.5}
+.frame text{fill:#fff;font:700 12px Ubuntu,system-ui,sans-serif;text-anchor:middle;pointer-events:none}
+.frame:hover .fb{fill:var(--orange2)}
+.frame .pl{fill:none;stroke:var(--orange2);stroke-width:2;animation:pl 1.2s ease-in-out infinite}
+@keyframes pl{0%,100%{stroke-opacity:1}50%{stroke-opacity:.15}}
+.frame.x{opacity:.5}
+.frame.moving{cursor:default}
+.cloud{fill:#1a1d24;stroke:#5a6170;stroke-width:2}
+.cloudt{fill:#cfd3dc;font:700 14px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+
+/* ---------- Guía ---------- */
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:5}
+.guide.ask{border-color:var(--blue)}
+.guide.done{border-color:var(--ok)}
+.g-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.g-blk{font-weight:700;font-size:14px}
+.g-min{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:14px;line-height:1}
+.g-meta{display:flex;align-items:center;gap:10px;margin:10px 0 8px;font-size:13px;color:var(--muted)}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.bar{height:5px;background:#2e2e35;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .bar i{background:var(--ok)}
+.g-text{margin-top:12px;line-height:1.5;font-size:14.5px}
+.g-text b{color:#fff}
+.g-lbl{margin-top:14px;font-size:11.5px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin-top:8px}
+.opt{padding:10px 8px;border-radius:8px;border:1px solid #2c4a6e;background:#1d2a3a;color:#cfe3ff;font-size:14px;font-weight:500;cursor:pointer}
+.opt:hover{border-color:var(--blue);background:#24364c}
+.g-act{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.gbtn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);font-size:14px;cursor:pointer}
+.gbtn.main{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.gbtn.main:hover{background:var(--orange2)}
+.gbtn:disabled{opacity:.45;cursor:default}
+.g-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:#16301d;border:1px solid #2a5a35;line-height:1.5}
+.g-done h4{margin:0 0 6px;color:#8fe0a0;font-size:15px}
+.g-done .gbtn{margin-top:10px;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.g-open{position:absolute;top:14px;right:16px;z-index:5;display:none;padding:8px 14px;border-radius:8px;border:1px solid rgba(233,84,32,.75);background:rgba(26,26,31,.96);color:var(--txt);cursor:pointer;font-size:13px}
+.stage.gmin .guide{display:none}
+.stage.gmin .g-open{display:block}
+.hint{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+/* ---------- Error ---------- */
+.err{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 44px 12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:30;display:none;line-height:1.45}
+.err.show{display:block;animation:shake .45s}
+#errT{display:block;font-size:15px;margin-bottom:3px}
+.err .x{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 9px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 6px))}}
+
+/* ---------- Modales ---------- */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.ov.show{display:flex}
+.monitor{width:min(560px,100%)}
+.bezel{background:#1b1b1f;border:1px solid #34343b;border-radius:14px;padding:14px 14px 26px;box-shadow:0 24px 60px rgba(0,0,0,.6);position:relative}
+.bezel:after{content:'';position:absolute;bottom:9px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--orange)}
+.screen{border-radius:5px;overflow:hidden;background:radial-gradient(circle at 80% 110%,#E95420 0,#77216f 38%,#2c001e 75%);min-height:310px;display:flex;flex-direction:column}
+.topbar{height:24px;background:#000;color:#ddd;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.appwin{margin:22px auto;width:calc(100% - 44px);background:var(--panel);border-radius:9px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.appbar{height:34px;background:#2b2b2b;color:#ddd;display:flex;align-items:center;justify-content:center;position:relative;font-size:13px;font-weight:500}
+.appbar .x,.insp .x{position:absolute;right:8px;top:5px;width:24px;height:24px;border-radius:50%;border:0;background:var(--orange);color:#fff;cursor:pointer;font-size:15px;line-height:24px;padding:0}
+.appbody{padding:14px 18px 18px}
+.ifh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.ifh i{width:9px;height:9px;border-radius:50%;background:var(--green);display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;margin:0;font-size:14px}
+dt{color:var(--muted)}
+dd{margin:0;font-family:var(--mono);font-size:16px}
+dd.hl{color:#8fd3ff;font-weight:700}
+.neck{width:80px;height:42px;margin:0 auto;background:linear-gradient(#26262c,#1b1b1f)}
+.foot{width:220px;height:12px;margin:0 auto;border-radius:7px;background:#26262c}
+.insp{width:min(620px,100%);background:rgba(26,26,31,.98);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:16px 18px 18px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.insp h3{margin:0 0 4px;font-size:16px}
+.insp .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+.frm{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:4px}
+.seg{border-radius:6px;padding:10px 10px;display:flex;flex-direction:column;gap:5px;text-align:left;border:1px solid}
+.seg small{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.seg.h{background:#33231c;border-color:#5a2f1d}
+.seg.h small{color:#ffb48f}
+.seg.h code{background:none;padding:0;color:#fff;font-size:15.5px}
+.seg.p{background:#1d2a3a;border-color:#2c4a6e;color:#cfe3ff;font-size:14px;cursor:pointer}
+.seg.p small{color:#9cc7ff}
+.seg.p em{font-style:normal;font-size:12px;color:var(--muted)}
+.seg.p:disabled{cursor:not-allowed;opacity:.75}
+.brk{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:4px;margin-top:6px;font-size:12.5px;color:var(--muted);text-align:center}
+.brk span{border-top:2px solid;padding-top:4px}
+.brk .b1{grid-column:1/3;border-color:var(--orange)}
+.brk .b2{border-color:var(--blue)}
+.insp .note{margin:16px 0 0;font-size:13.5px;line-height:1.5;color:#c9c9cf}
+
+/* ---------- Responsive ---------- */
+@media (min-width:821px) and (max-width:1550px){
+  .tab:not(.on) .lbl{display:none}
+}
+@media (max-width:820px){
+  body{overflow:auto;height:auto;min-height:100vh}
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .lbl{display:none}
+  main{padding:8px}
+  .win{min-height:0}
+  .stage,.stage.gmin{padding:0;display:flex;flex-direction:column}
+  .guide{position:static;width:auto;max-height:none;margin:10px;order:-1}
+  .g-open{position:static;margin:10px;align-self:flex-end}
+  #topo{height:auto;aspect-ratio:900/640}
+  .frm,.brk{grid-template-columns:1fr 1fr}
+  .seg.p{grid-column:1/3}.brk .b2{grid-column:1/3}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="8" y="9" width="8" height="6" rx="1.5"/><circle cx="4" cy="4" r="2"/><circle cx="20" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="20" r="2"/><path d="M5.5 5.5 8 9M18.5 5.5 16 9M5.5 18.5 8 15M18.5 18.5 16 15"/></svg>
+    </div>
+    <div class="ttl"><b id="title"></b><span id="subtitle"></span></div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="hbtns">
+    <button class="hbtn" id="btnReset">Reiniciar bloque</button>
+  </div>
+</header>
+
+<main>
+  <div class="win">
+    <div class="wbar"><span id="wtitle"></span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="stage" id="stage">
+      <svg id="topo" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid meet">
+        <g id="gStatic"></g>
+        <g id="gPorts"></g>
+        <g id="gTags"></g>
+        <g id="gTable"></g>
+        <g id="gStatus"></g>
+        <g id="gBadges"></g>
+        <g id="gFrames"></g>
+        <g id="gAnim"></g>
+      </svg>
+      <button class="g-open" id="gOpen">Mostrar guía ▾</button>
+      <div class="guide" id="guide"></div>
+    </div>
+  </div>
+</main>
+
+<div class="err" id="err"><button class="x" id="errX" aria-label="Cerrar">×</button><b id="errT"></b><div id="errM"></div></div>
+<div class="ov" id="ov"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   CONFIGURACIÓN DE LA ACTIVIDAD
+   Para un ejercicio nuevo: cambia TITLE, STORE, NET y BLOCKS.
+   ===================================================================== */
+const TITLE='Redes · El switch y la tabla MAC';
+const SUBTITLE='Simulador de red · Conmutación Ethernet';
+const STORE='simRed_SwitchMAC_v1';
+
+/* Red simulada */
+const NET={
+  label:'Topología · LAN 192.168.1.0/24',
+  mask:'255.255.255.0 (/24)', gw:'192.168.1.1',
+  nodes:{
+    A:{name:'PC-A',type:'pc',ip:'192.168.1.10',mac:'00:1B:44:11:3A:B7',port:'Fa0/1',x:100,y:190,ifc:'enp0s3'},
+    B:{name:'PC-B',type:'pc',ip:'192.168.1.11',mac:'3C:52:82:5C:E1:09',port:'Fa0/2',x:800,y:190,ifc:'enp0s3'},
+    C:{name:'PC-C',type:'pc',ip:'192.168.1.12',mac:'08:00:27:7F:02:D4',port:'Fa0/3',x:100,y:500,ifc:'enp0s3'},
+    D:{name:'PC-D',type:'pc',ip:'192.168.1.13',mac:'F0:1F:AF:9D:4C:21',port:'Fa0/4',x:800,y:500,ifc:'enp0s3'},
+    R:{name:'R1',type:'router',ip:'192.168.1.1',mac:'00:1E:7A:0F:00:01',port:'Gi0/1',x:450,y:180,ifc:'G0/0'},
+  },
+  sw:{name:'SW1',x:320,y:305,w:260,h:80,cx:450,cy:345},
+  ports:{'Fa0/1':[320,325],'Fa0/3':[320,365],'Fa0/2':[580,325],'Fa0/4':[580,365],'Gi0/1':[450,305]},
+};
+const N=NET.nodes;
+
+/* Contenido de una trama: cabecera + paquete.
+   payload.locked:true → el paquete se ve pero no se puede abrir
+   (en ejercicios futuros: locked:false y payload.fields:[{k,v}] o payload.inner). */
+const mkFrame=(s,d)=>({src:N[s].mac,dst:N[d].mac,
+  payload:{label:'Paquete IPv4',locked:true}});
+
+const P1='Comunicación guiada', PR='Comprueba';
+
+/* Pasos. Cada paso tiene una secuencia (seq) de acciones:
+   {set:fn(s)}  → cambia la escena (tabla, puertos, estado, marcas…)
+   {move:[{id,to,from?}], remove:[ids]} → mueve tramas ('SW' = switch, o id de equipo).
+     Si se indica from, se crea una copia de esa trama (inundación).
+   {wait:ms} en una acción set ajusta la pausa tras ella.
+   q:{…} convierte el paso en una pregunta: no se avanza hasta acertar. */
+const BLOCKS=[
+{id:1, name:'Comunicación entre PC-A y PC-B',
+ init:()=>scene([]),
+ doneMsg:'Has visto las tres acciones del switch: <b>aprender</b> la MAC de origen, <b>inundar</b> cuando no conoce el destino y <b>reenviar</b> solo por la interfaz correcta cuando sí lo conoce. Pasa al bloque 2 para comprobar lo que has aprendido.',
+ steps:[
+  {ph:P1,start:true,
+   text:'Esta es una red local: cuatro ordenadores conectados a un <b>switch</b> (SW1), que a su vez se conecta al <b>router</b> (R1) para salir a Internet.<br><br>Haz clic en cada equipo para ver su <b>información de red</b> (IPv4 y MAC). Fíjate en que la <b>tabla MAC</b> del switch empieza <b>vacía</b>.<br><br>Pulsa <b>Iniciar</b> para ver cómo PC-A se comunica con PC-B.',
+   seq:[]},
+  {ph:P1,
+   text:'<b>PC-A</b> quiere enviar datos a <b>PC-B</b>. Prepara una <b>trama Ethernet</b> con su propia MAC como <b>origen</b> y la MAC de PC-B como <b>destino</b>.<br><br>Haz clic en la trama para ver su cabecera.',
+   seq:[{set:s=>{s.frames=[{id:'f1',fr:mkFrame('A','B'),at:'A',pulse:true}];s.status={k:'info',t:'PC-A prepara una trama para PC-B'};}}]},
+  {ph:P1,
+   text:'La trama sale de PC-A por el cable y entra en el switch por la interfaz <b>Fa0/1</b>.',
+   seq:[{move:[{id:'f1',to:'SW'}]},{set:s=>{s.ports['Fa0/1']='in';s.status={k:'info',t:'La trama entra por Fa0/1'};}}]},
+  {ph:P1,
+   text:'<b>Aprendizaje:</b> el switch lee la <b>MAC de origen</b> y la apunta en su tabla junto a la interfaz por la que ha entrado: <code>Fa0/1</code> → MAC de PC-A. A partir de ahora sabe dónde está PC-A.',
+   seq:[{set:s=>{learn(s,'Fa0/1',N.A.mac);s.status={k:'warn',t:'Aprende: Fa0/1 → '+N.A.mac};}}]},
+  {ph:P1,
+   text:'<b>Búsqueda:</b> ahora lee la <b>MAC de destino</b> (la de PC-B) y la busca en la tabla. <b>No está</b>: el switch todavía no sabe por qué interfaz se llega a PC-B.',
+   seq:[{set:s=>{s.tableFx='miss';s.status={k:'warn',t:'Busca '+N.B.mac+' → no está en la tabla'};}}]},
+  {ph:P1,
+   text:'<b>Inundación (flooding):</b> como no conoce el destino, el switch envía una copia de la trama por <b>todas las demás interfaces</b>, menos por la que entró (Fa0/1). También le llega al router.',
+   seq:[{set:s=>{['Fa0/2','Fa0/3','Fa0/4','Gi0/1'].forEach(p=>s.ports[p]='out');s.status={k:'info',t:'Destino desconocido → inunda por todas las demás interfaces'};},wait:700},
+        {move:[{id:'f1b',from:'f1',to:'B'},{id:'f1c',from:'f1',to:'C'},{id:'f1d',from:'f1',to:'D'},{id:'f1r',from:'f1',to:'R'}],remove:['f1']}]},
+  {ph:P1,
+   text:'Cada equipo compara la <b>MAC de destino</b> de la trama con la suya. PC-C, PC-D y el router ven que no es para ellos y la <b>ignoran</b> (✗). Solo <b>PC-B</b>, que tiene esa MAC, la <b>acepta</b> (✓).',
+   seq:[{set:s=>{mark(s,'f1c','x');mark(s,'f1d','x');mark(s,'f1r','x');mark(s,'f1b','ok');
+                 s.badges={C:'x',D:'x',R:'x',B:'ok'};s.status={k:'ok',t:'Solo PC-B acepta la trama'};}}]},
+  {ph:P1,
+   text:'<b>PC-B responde</b> a PC-A con una trama nueva: ahora el <b>origen</b> es la MAC de PC-B y el <b>destino</b>, la de PC-A. Haz clic en ella para comprobarlo.',
+   seq:[{set:s=>{s.badges={};s.frames=[{id:'f2',fr:mkFrame('B','A'),at:'B',pulse:true}];s.status={k:'info',t:'PC-B prepara la respuesta para PC-A'};}}]},
+  {ph:P1,
+   text:'La respuesta sale de PC-B y entra en el switch por la interfaz <b>Fa0/2</b>.',
+   seq:[{move:[{id:'f2',to:'SW'}]},{set:s=>{s.ports['Fa0/2']='in';s.status={k:'info',t:'La trama entra por Fa0/2'};}}]},
+  {ph:P1,
+   text:'<b>Aprendizaje:</b> el switch apunta la MAC de origen (la de PC-B) junto a la interfaz <b>Fa0/2</b>. La tabla ya tiene dos entradas.',
+   seq:[{set:s=>{learn(s,'Fa0/2',N.B.mac);s.status={k:'warn',t:'Aprende: Fa0/2 → '+N.B.mac};}}]},
+  {ph:P1,
+   text:'<b>Búsqueda:</b> busca la MAC de destino (la de PC-A) en la tabla y esta vez <b>sí la encuentra</b>: está en <b>Fa0/1</b>. No hace falta inundar.',
+   seq:[{set:s=>{s.found='Fa0/1';s.status={k:'ok',t:'Busca '+N.A.mac+' → está en Fa0/1'};}}]},
+  {ph:P1,
+   text:'<b>Reenvío:</b> el switch envía la trama <b>solo por Fa0/1</b> y PC-A la acepta. PC-C, PC-D y el router ni siquiera la reciben.',
+   seq:[{set:s=>{s.found='Fa0/1';s.ports['Fa0/1']='out';s.status={k:'info',t:'Reenvía solo por Fa0/1'};},wait:600},
+        {move:[{id:'f2',to:'A'}]},
+        {set:s=>{mark(s,'f2','ok');s.badges={A:'ok'};s.status={k:'ok',t:'PC-A acepta la respuesta'};}}]},
+ ]},
+
+{id:2, name:'¿Quién acepta la trama?',
+ init:()=>scene([['Fa0/1',N.A.mac],['Fa0/2',N.B.mac]]),
+ doneMsg:'Has completado el ejercicio: un switch <b>inunda</b> las tramas cuyo destino no conoce, pero solo las <b>acepta</b> el equipo cuya MAC coincide con la MAC de destino.',
+ steps:[
+  {ph:PR,start:true,
+   text:'La tabla MAC del switch ya conoce a <b>PC-A</b> (Fa0/1) y a <b>PC-B</b> (Fa0/2). Ahora <b>PC-B</b> va a enviar una trama a otro equipo de la red.<br><br>Pulsa <b>Iniciar</b> para ver la trama que va a salir.',
+   seq:[]},
+  {ph:PR,
+   text:'Esta trama va a salir de PC-B. Su <b>MAC de destino</b> es <code>'+N.C.mac+'</code>.<br><br>Haz clic en la trama para ver su cabecera y en los equipos para ver su MAC.',
+   q:{ask:'¿Qué ordenador recibirá y aceptará esta comunicación?',
+      options:['A','B','C','D','R'], answer:'C',
+      wrong:{B:'PC-B es el equipo que <b>envía</b> la trama, no el que la recibe. Mira la MAC de destino.',
+             _:'Ese equipo recibirá la trama (el switch no conoce el destino e inunda), pero la <b>ignorará</b>: su MAC no coincide con la MAC de destino. Compara la MAC de destino con la de cada equipo.'}},
+   seq:[{set:s=>{s.frames=[{id:'f3',fr:mkFrame('B','C'),at:'B',pulse:true}];s.status={k:'info',t:'PC-B prepara una trama'};}}]},
+  {ph:PR,
+   text:'<b>¡Correcto!</b> La MAC de destino es la de <b>PC-C</b>. Como el switch todavía no la tiene en su tabla, <b>inunda</b> la trama por todas las interfaces menos Fa0/2: PC-A, PC-D y el router la reciben, pero la ignoran. Solo PC-C la acepta.<br><br>Fíjate: el switch <b>no</b> ha aprendido la MAC de PC-C, porque solo aprende las MAC de <b>origen</b>. La aprenderá cuando PC-C envíe algo.',
+   seq:[{move:[{id:'f3',to:'SW'}]},
+        {set:s=>{s.ports['Fa0/2']='in';s.fresh='Fa0/2';s.status={k:'warn',t:'Origen '+N.B.mac+' → ya estaba en Fa0/2'};},wait:1100},
+        {set:s=>{s.fresh=null;s.tableFx='miss';s.status={k:'warn',t:'Busca '+N.C.mac+' → no está en la tabla'};},wait:1100},
+        {set:s=>{s.tableFx=null;['Fa0/1','Fa0/3','Fa0/4','Gi0/1'].forEach(p=>s.ports[p]='out');s.status={k:'info',t:'Destino desconocido → inunda por todas las demás interfaces'};},wait:700},
+        {move:[{id:'f3a',from:'f3',to:'A'},{id:'f3c',from:'f3',to:'C'},{id:'f3d',from:'f3',to:'D'},{id:'f3r',from:'f3',to:'R'}],remove:['f3']},
+        {set:s=>{mark(s,'f3a','x');mark(s,'f3d','x');mark(s,'f3r','x');mark(s,'f3c','ok');
+                 s.badges={A:'x',D:'x',R:'x',C:'ok'};s.status={k:'ok',t:'Solo PC-C acepta la trama'};}}]},
+ ]},
+];
+
+/* ---------- Escena ---------- */
+function scene(rows){
+  const s={frames:[],table:[],ports:{},badges:{},status:null,fresh:null,found:null,tableFx:null};
+  rows.forEach(([p,m])=>{s.table.push({port:p,mac:m});s.ports[p]='known';});
+  return s;
+}
+function learn(s,port,mac){
+  const r=s.table.find(x=>x.port===port);
+  if(r) r.mac=mac; else s.table.push({port,mac});
+  s.ports[port]='learn'; s.fresh=port;
+}
+function mark(s,id,m){const f=s.frames.find(x=>x.id===id);if(f)f.mark=m;}
+function resetTransient(s){
+  s.fresh=null;s.found=null;s.tableFx=null;s.status=null;
+  for(const p in s.ports){ if(s.table.some(r=>r.port===p)) s.ports[p]='known'; else delete s.ports[p]; }
+  s.frames.forEach(f=>f.pulse=false);
+}
+function applyMove(s,a){
+  for(const it of a.move){
+    let f=s.frames.find(x=>x.id===it.id);
+    if(!f){const src=s.frames.find(x=>x.id===it.from);f={id:it.id,fr:src.fr,at:src.at};s.frames.push(f);}
+    f.at=it.to; f.mark=null;
+  }
+  if(a.remove) s.frames=s.frames.filter(f=>!a.remove.includes(f.id));
+}
+function applyStep(s,st){resetTransient(s);for(const a of st.seq){if(a.set)a.set(s);else if(a.move)applyMove(s,a);}}
+function sceneAt(B,n){const s=B.init();for(let i=0;i<=n;i++)applyStep(s,B.steps[i]);return s;}
+
+/* ---------- Geometría ---------- */
+const SWC=[NET.sw.cx,NET.sw.cy];
+const portPt=id=>NET.ports[N[id].port];
+function nodeEnd(id){const n=N[id];return n.type==='router'?[n.x,n.y+28]:[n.x,n.y];}
+function along(a,b,d){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return[a[0]+dx/L*d,a[1]+dy/L*d];}
+function rest(id){return along([N[id].x,N[id].y],portPt(id),N[id].type==='router'?60:100);}
+function locPt(loc){return loc==='SW'?SWC:rest(loc);}
+function pathBetween(a,b){
+  const pts=[];
+  if(a!=='SW'){pts.push(rest(a),portPt(a));}
+  pts.push(SWC);
+  if(b!=='SW'){pts.push(portPt(b),rest(b));}
+  if(a==='SW'&&b==='SW') pts.push(SWC);
+  return pts;
+}
+function polyLen(p){let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L;}
+function pointAt(p,t){
+  const L=polyLen(p)*t;let acc=0;
+  for(let i=1;i<p.length;i++){const seg=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+    if(acc+seg>=L){const k=seg?(L-acc)/seg:0;return[p[i-1][0]+(p[i][0]-p[i-1][0])*k,p[i-1][1]+(p[i][1]-p[i-1][1])*k];}acc+=seg;}
+  return p[p.length-1];
+}
+function tagPos(port){
+  const id=Object.keys(N).find(k=>N[k].port===port), n=N[id], pp=NET.ports[port];
+  if(n.type==='router') return {c:[pp[0]+92,pp[1]-38],id};
+  const a=[n.x,n.y],dx=pp[0]-a[0],dy=pp[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+  const m=[a[0]+ux*168,a[1]+uy*168];
+  // la etiqueta va pegada al switch, en el lado interior del cable (hacia el centro vertical)
+  let px=-uy,py=ux; if((n.y<NET.sw.cy&&py<0)||(n.y>NET.sw.cy&&py>0)){px=-px;py=-py;}
+  return {c:[m[0]+px*33,m[1]+py*33],id};
+}
+
+/* ---------- Dibujo estático ---------- */
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function drawStatic(){
+  let h='';
+  // Internet
+  h+=`<line class="wan" x1="450" y1="150" x2="450" y2="92"/>`;
+  h+=`<path class="cloud" d="M390 92 a26 26 0 0 1 4-50 a34 34 0 0 1 60-14 a28 28 0 0 1 48 16 a24 24 0 0 1-2 48 z"/>`;
+  h+=`<text class="cloudt" x="452" y="70">Internet</text>`;
+  // Cables
+  for(const id in N){const a=nodeEnd(id),b=portPt(id);h+=`<line class="cable" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;}
+  // Switch
+  const S=NET.sw;
+  h+=`<rect class="swbody" x="${S.x}" y="${S.y}" width="${S.w}" height="${S.h}" rx="9"/>`;
+  h+=`<text class="nlabel" x="${S.cx}" y="${S.y+S.h-9}" style="font-size:13px">${S.name} · Switch</text>`;
+  h+=`<g stroke="#6a6a74" stroke-width="2" fill="none"><path d="M${S.cx-70} ${S.cy-8}h22m-6-5 6 5-6 5"/><path d="M${S.cx+70} ${S.cy-8}h-22m6-5-6 5 6 5"/></g>`;
+  for(const p in NET.ports){const [x,y]=NET.ports[p];
+    let tx=x,ty=y+4,anc='middle';
+    if(x===S.x){tx=x+14;anc='start';} else if(x===S.x+S.w){tx=x-14;anc='end';} else {ty=y+20;}
+    h+=`<text class="plabel" x="${tx}" y="${ty}" text-anchor="${anc}">${p}</text>`;}
+  // Equipos
+  for(const id in N){const n=N[id];
+    if(n.type==='pc'){
+      h+=`<g class="node" data-node="${id}" transform="translate(${n.x},${n.y})">
+        <rect x="-50" y="-36" width="100" height="106" fill="transparent"/>
+        <rect class="mon" x="-34" y="-30" width="68" height="46" rx="4"/>
+        <rect class="scr" x="-29" y="-25" width="58" height="36" rx="2"/>
+        <text x="-21" y="-6" style="fill:#4ec931;font:700 12px var(--mono)">&gt;_</text>
+        <rect x="-6" y="16" width="12" height="8" fill="#9a9aa3"/><rect x="-18" y="24" width="36" height="4" rx="2" fill="#9a9aa3"/>
+        <text class="nlabel" y="48">${n.name}</text><text class="nip" y="65">${n.ip}</text></g>`;
+    }else{
+      h+=`<g class="node" data-node="${id}" transform="translate(${n.x},${n.y})">
+        <circle class="rt" r="28"/>
+        <g stroke="#9cc7ff" stroke-width="2.4" fill="none" stroke-linecap="round">
+          <path d="M-14-14l9 9M-14-14h7M-14-14v7"/><path d="M14 14l-9-9M14 14h-7M14 14v-7"/>
+          <path d="M14-14l-9 9M14-14h-7M14-14v7"/><path d="M-14 14l9-9M-14 14h7M-14 14v-7"/></g>
+        <text class="nlabel" x="-42" y="-2" style="text-anchor:end">${n.name} · Router</text>
+        <text class="nip" x="-42" y="15" style="text-anchor:end">${n.ip}</text></g>`;
+    }}
+  document.getElementById('gStatic').innerHTML=h;
+}
+
+/* ---------- Dibujo dinámico ---------- */
+function frameSVG(f,pt,cls=''){
+  const [x,y]=pt;
+  let h=`<g class="frame ${cls} ${f.mark==='x'?'x':''}" data-frame="${f.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">`;
+  if(f.pulse) h+=`<rect class="pl" x="-36" y="-17" width="72" height="34" rx="7"/>`;
+  h+=`<rect class="fb" x="-30" y="-12" width="60" height="24" rx="4"/><text y="4.5">Trama</text>`;
+  if(f.mark==='x') h+=`<circle cx="30" cy="-12" r="10" fill="#c62828"/><text x="30" y="-7.5" style="font-size:13px">✗</text>`;
+  if(f.mark==='ok') h+=`<circle cx="30" cy="-12" r="10" fill="#2ea043"/><text x="30" y="-7.5" style="font-size:13px">✓</text>`;
+  return h+'</g>';
+}
+function render(s,hidden){
+  hidden=hidden||new Set();
+  // Puertos
+  let h='';
+  for(const p in NET.ports){const [x,y]=NET.ports[p],st=s.ports[p]||'';
+    h+=`<rect class="port ${st}" x="${x-7}" y="${y-7}" width="14" height="14" rx="2"/>`;
+    if(st==='learn') h+=`<rect class="ring" x="${x-7}" y="${y-7}" width="14" height="14" rx="2"/>`;}
+  document.getElementById('gPorts').innerHTML=h;
+  // Etiquetas MAC en las interfaces
+  h='';
+  for(const r of s.table){const {c}=tagPos(r.port),pp=NET.ports[r.port],w=134;
+    h+=`<g class="tag ${s.fresh===r.port?'fresh':''}"><line x1="${c[0]}" y1="${c[1]}" x2="${pp[0]}" y2="${pp[1]}"/>
+      <rect x="${c[0]-w/2}" y="${c[1]-11}" width="${w}" height="22" rx="11"/><text x="${c[0]}" y="${c[1]+4.5}">${r.mac}</text></g>`;}
+  document.getElementById('gTags').innerHTML=h;
+  // Tabla MAC
+  const tx=330,ty=440,tw=240,rows=Math.max(1,s.table.length);
+  h=`<g class="tbl ${s.tableFx==='miss'?'miss':''}"><rect class="box" x="${tx}" y="${ty}" width="${tw}" height="${54+rows*24}" rx="8"/>
+     <text class="tt" x="${tx+12}" y="${ty+19}">Tabla MAC · ${NET.sw.name}</text>
+     <text class="th" x="${tx+12}" y="${ty+42}">INTERFAZ</text><text class="th" x="${tx+86}" y="${ty+42}">DIRECCIÓN MAC</text>`;
+  if(!s.table.length) h+=`<text class="empty" x="${tx+12}" y="${ty+67}">(vacía)</text>`;
+  s.table.forEach((r,i)=>{const y=ty+50+i*24;
+    if(s.fresh===r.port) h+=`<rect class="rowfresh" x="${tx+4}" y="${y}" width="${tw-8}" height="23" rx="4"/>`;
+    if(s.found===r.port) h+=`<rect class="rowfound" x="${tx+4}" y="${y}" width="${tw-8}" height="23" rx="4"/>`;
+    h+=`<text class="td" x="${tx+12}" y="${y+16}">${r.port}</text><text class="td" x="${tx+86}" y="${y+16}">${r.mac}</text>`;});
+  document.getElementById('gTable').innerHTML=h+'</g>';
+  // Estado
+  h='';
+  if(s.status){const w=Math.min(420,s.status.t.length*6.9+30);
+    h=`<g class="status ${s.status.k}"><rect x="${450-w/2}" y="396" width="${w}" height="26" rx="13"/><text x="450" y="413.5">${esc(s.status.t)}</text></g>`;}
+  document.getElementById('gStatus').innerHTML=h;
+  // Insignias
+  h='';
+  for(const id in s.badges){const n=N[id],ok=s.badges[id]==='ok',t=ok?'✓ Acepta':'✗ Ignora',w=82;
+    const c=n.type==='router'?[n.x+80,n.y-2]:[n.x,n.y-52];
+    h+=`<g class="badge ${ok?'ok':'x'}"><rect x="${c[0]-w/2}" y="${c[1]-12}" width="${w}" height="24" rx="12"/><text x="${c[0]}" y="${c[1]+4.5}">${t}</text></g>`;}
+  document.getElementById('gBadges').innerHTML=h;
+  // Tramas
+  h='';
+  for(const f of s.frames){if(hidden.has(f.id))continue;h+=frameSVG(f,locPt(f.at));}
+  document.getElementById('gFrames').innerHTML=h;
+  curScene=s;
+}
+
+/* ---------- Animación ---------- */
+let animTok=0, animating=false, curScene=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function animMove(s,a,tok){
+  return new Promise(res=>{
+    const movers=a.move.map(it=>{const src=s.frames.find(x=>x.id===(it.from||it.id));
+      return {f:{id:it.id,fr:src.fr},path:pathBetween(src.at,it.to)};});
+    const hide=new Set([...a.move.map(i=>i.id),...(a.remove||[])]);
+    render(s,hide);
+    const g=document.getElementById('gAnim');
+    const dur=Math.max(750,Math.max(...movers.map(m=>polyLen(m.path)))/0.26);
+    const t0=performance.now();
+    (function tick(now){
+      if(tok!==animTok){g.innerHTML='';return res(false);}
+      let t=Math.min(1,(now-t0)/dur); const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      g.innerHTML=movers.map(m=>frameSVG(m.f,pointAt(m.path,e),'moving')).join('');
+      if(t<1) requestAnimationFrame(tick); else {g.innerHTML='';applyMove(s,a);render(s);res(true);}
+    })(t0);
+  });
+}
+async function playStep(s,st,tok){
+  resetTransient(s);render(s);
+  for(let i=0;i<st.seq.length;i++){const a=st.seq[i];
+    if(tok!==animTok) return false;
+    if(a.set){a.set(s);render(s);if(i<st.seq.length-1) await sleep(a.wait??900);}
+    else if(a.move){const ok=await animMove(s,a,tok);if(!ok) return false;}
+  }
+  return tok===animTok;
+}
+
+/* =====================================================================
+   ESTADO, PROGRESO Y CONTRATO SIM v1
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){const st=(state.b&&state.b[B.id])||{max:0};const total=B.steps.length-1;return {n:Math.min(st.max||0,total),total};}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function blankState(){const b={};BLOCKS.forEach(B=>b[B.id]={step:0,max:0});return {cur:1,b};}
+function loadState(){
+  const st=blankState();
+  try{
+    const raw=SIMHOST?SIMHOST.state:localStorage.getItem(STORE);
+    const s=raw?JSON.parse(raw):null;
+    if(s&&s.b){
+      BLOCKS.forEach(B=>{const x=s.b[B.id];if(x){const last=B.steps.length-1;
+        st.b[B.id]={step:Math.max(0,Math.min(last,x.step|0)),max:Math.max(0,Math.min(last,x.max|0))};}});
+      if(BLOCKS.some(B=>B.id===s.cur)) st.cur=s.cur;
+    }
+  }catch(e){console.error(e);}
+  return st;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+/* =====================================================================
+   INTERFAZ
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const curB=()=>BLOCKS.find(B=>B.id===state.cur);
+const bs=()=>state.b[state.cur];
+let guideMin=false;
+
+function renderTabs(){
+  $('tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),done=p.n>=p.total,on=B.id===state.cur;
+    return `<button class="tab ${on?'on':''} ${done?'done':''}" data-b="${B.id}" title="${esc(B.id+' - '+B.name)}">
+      <span class="n">${done?'✓':B.id}</span><span class="lbl">${esc(B.id+' - '+B.name)}</span><span class="p">${p.n}/${p.total}</span></button>`;}).join('');
+}
+function renderGuide(){
+  const B=curB(),st=bs(),step=B.steps[st.step],last=B.steps.length-1;
+  const isLast=st.step===last, done=st.max>=last;
+  const g=$('guide');
+  g.className='guide'+(step.q&&!animating?' ask':'')+(isLast&&done?' done':'');
+  let h=`<div class="g-top"><span class="g-blk">${esc(B.id+' - '+B.name)}</span><button class="g-min" id="gMin" title="Minimizar guía">–</button></div>
+    <div class="g-meta"><span class="chip ${step.ph===PR?'pr':'p1'}">${step.ph}</span><span>Paso ${st.step+1} de ${B.steps.length}</span></div>
+    <div class="bar"><i style="width:${Math.round(100*st.step/last)}%"></i></div>
+    <div class="g-text">${step.text}</div>`;
+  if(step.q){
+    h+=`<div class="g-lbl">RESPONDE</div><div class="g-text" style="margin-top:6px"><b>${step.q.ask}</b></div>
+      <div class="opts">${step.q.options.map(o=>`<button class="opt" data-ans="${o}">${esc(N[o].name)}</button>`).join('')}</div>
+      <div class="hint">Puedes hacer clic en los equipos y en la trama antes de responder.</div>`;
+  }
+  if(isLast&&done){
+    const nx=BLOCKS[BLOCKS.indexOf(B)+1];
+    h+=`<div class="g-done"><h4>¡Bloque completado!</h4>${B.doneMsg||''}
+      ${nx?`<br><button class="gbtn" data-go="${nx.id}">Ir al bloque siguiente ▸</button>`:'<br><br><b>Has completado todos los bloques.</b>'}</div>`;
+  }
+  h+='<div class="g-act">';
+  if(st.step>0) h+=`<button class="gbtn" id="gPrev" ${animating?'disabled':''}>◀ Anterior</button>`;
+  if(!isLast&&!step.q) h+=`<button class="gbtn main" id="gNext" ${animating?'disabled':''}>${step.start?'Iniciar ▶':'Siguiente ▶'}</button>`;
+  h+='</div>';
+  if(animating) h=h.replace(/class="opt"/g,'class="opt" disabled');
+  g.innerHTML=h;
+}
+function refreshUI(){renderTabs();renderGuide();}
+
+function enterBlock(id){
+  animTok++;animating=false;closeOv();hideErr();
+  $('gAnim').innerHTML='';
+  state.cur=id;save();
+  render(sceneAt(curB(),bs().step));
+  refreshUI();
+}
+async function goNext(force){
+  if(animating) return;
+  const B=curB(),st=bs(),step=B.steps[st.step];
+  if(st.step>=B.steps.length-1) return;
+  if(step.q&&!force) return;
+  closeOv();hideErr();
+  const s=sceneAt(B,st.step);
+  st.step++;st.max=Math.max(st.max,st.step);save();
+  animating=true;const tok=++animTok;refreshUI();
+  const ok=await playStep(s,B.steps[st.step],tok);
+  if(ok&&tok===animTok){animating=false;render(sceneAt(B,st.step));refreshUI();}
+}
+function goPrev(){
+  const st=bs();if(st.step<=0) return;
+  animTok++;animating=false;$('gAnim').innerHTML='';closeOv();hideErr();
+  st.step--;save();render(sceneAt(curB(),st.step));refreshUI();
+}
+function answer(o){
+  if(animating) return;
+  const q=curB().steps[bs().step].q;if(!q) return;
+  if(o===q.answer){goNext(true);return;}
+  showErr('✗ Respuesta incorrecta',(q.wrong&&(q.wrong[o]||q.wrong._))||'Revisa la MAC de destino de la trama.');
+}
+
+/* ---------- Error superpuesto ---------- */
+let errTimer=null;
+function showErr(t,m){const e=$('err');$('errT').textContent=t;$('errM').innerHTML=m;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');
+  clearTimeout(errTimer);errTimer=setTimeout(hideErr,7000);}
+function hideErr(){$('err').classList.remove('show');clearTimeout(errTimer);}
+
+/* ---------- Modales ---------- */
+function closeOv(){$('ov').classList.remove('show');$('ov').innerHTML='';}
+function openNode(id){
+  const n=N[id],now=new Date();
+  const clock=now.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+'  '+now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  const isR=n.type==='router';
+  $('ov').innerHTML=`<div class="monitor" role="dialog" aria-label="Información de red de ${esc(n.name)}">
+    <div class="bezel"><div class="screen">
+      <div class="topbar"><span>Actividades</span><span>${esc(clock)}</span><span>⏻</span></div>
+      <div class="appwin">
+        <div class="appbar">${isR?'Consola de '+esc(n.name):'Configuración de red'} — ${esc(n.name)}<button class="x" data-close>×</button></div>
+        <div class="appbody">
+          <div class="ifh"><i></i>${isR?'Interfaz LAN '+n.ifc:'Cableada ('+n.ifc+')'} · Conectado · 1000 Mb/s</div>
+          <dl>
+            <dt>Equipo</dt><dd>${esc(n.name)}</dd>
+            <dt>Dirección IPv4</dt><dd class="hl">${n.ip}</dd>
+            <dt>Máscara de red</dt><dd>${NET.mask}</dd>
+            ${isR?'<dt>Interfaz WAN</dt><dd>conectada a Internet</dd>':`<dt>Puerta de enlace</dt><dd>${NET.gw}</dd>`}
+            <dt>Dirección MAC</dt><dd class="hl">${n.mac}</dd>
+          </dl>
+        </div>
+      </div>
+    </div></div>
+    <div class="neck"></div><div class="foot"></div></div>`;
+  $('ov').classList.add('show');
+}
+function openFrame(fid){
+  const f=curScene&&curScene.frames.find(x=>x.id===fid);if(!f) return;
+  const P=f.fr.payload,locked=P.locked!==false;
+  $('ov').innerHTML=`<div class="insp" role="dialog" aria-label="Trama Ethernet">
+    <button class="x" data-close>×</button>
+    <h3>Trama Ethernet</h3><div class="sub">Haz clic fuera o pulsa Esc para cerrar.</div>
+    <div class="frm">
+      <div class="seg h"><small>MAC destino</small><code>${f.fr.dst}</code></div>
+      <div class="seg h"><small>MAC origen</small><code>${f.fr.src}</code></div>
+      <button class="seg p" id="payBtn" ${locked?'disabled title="Se podrá abrir en próximos ejercicios"':''}>
+        <small>Datos</small><b>${esc(P.label)}</b><em>${locked?'🔒 Se podrá abrir en próximos ejercicios':'Haz clic para ver su contenido'}</em></button>
+    </div>
+    <div class="brk"><span class="b1">Cabecera</span><span class="b2">Paquete</span></div>
+    <p class="note">El switch solo necesita leer la <b>cabecera</b>: la <b>MAC de origen</b> para aprender dónde está cada equipo y la <b>MAC de destino</b> para decidir por dónde envía la trama.</p>
+  </div>`;
+  $('ov').classList.add('show');
+}
+
+/* ---------- Eventos ---------- */
+$('topo').addEventListener('click',e=>{
+  const fr=e.target.closest('[data-frame]');
+  if(fr&&!fr.classList.contains('moving')){openFrame(fr.dataset.frame);return;}
+  const nd=e.target.closest('[data-node]');
+  if(nd) openNode(nd.dataset.node);
+});
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]')) closeOv();});
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[data-b]');if(t) enterBlock(+t.dataset.b);});
+$('guide').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.closest('#gNext')) goNext();
+  else if(t.closest('#gPrev')) goPrev();
+  else if(t.closest('#gMin')){guideMin=true;$('stage').classList.add('gmin');}
+  else if(t.closest('[data-ans]')) answer(t.closest('[data-ans]').dataset.ans);
+  else if(t.closest('[data-go]')) enterBlock(+t.closest('[data-go]').dataset.go);
+});
+$('gOpen').addEventListener('click',()=>{guideMin=false;$('stage').classList.remove('gmin');});
+$('errX').addEventListener('click',hideErr);
+let resetArm=null;
+$('btnReset').addEventListener('click',()=>{
+  const b=$('btnReset');
+  if(!resetArm){b.textContent='¿Seguro? Pulsa otra vez';b.classList.add('warn');
+    resetArm=setTimeout(()=>{resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');
+  state.b[state.cur]={step:0,max:0};reportProgress.sent=false;enterBlock(state.cur);
+});
+document.addEventListener('keydown',e=>{
+  if($('ov').classList.contains('show')){if(e.key==='Escape')closeOv();return;}
+  if(e.key==='Escape'){hideErr();return;}
+  if(e.target.closest&&e.target.closest('button')&&e.key==='Enter') return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();goNext();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();goPrev();}
+});
+
+/* ---------- Pruebas automáticas ---------- */
+window.__SIM={
+  state:()=>{const B=curB(),st=bs(),step=B.steps[st.step];
+    return {block:B.id,step:st.step,max:st.max,total:B.steps.length-1,animating,
+            question:step.q?step.q.ask:null,options:step.q?step.q.options:null,text:step.text};},
+  enter:n=>enterBlock(n), next:()=>goNext(), prev:()=>goPrev(), answer:o=>answer(o),
+  progress:()=>reportProgress(),
+};
+
+/* ---------- Arranque ---------- */
+$('title').textContent=TITLE;$('subtitle').textContent=SUBTITLE;$('wtitle').textContent=NET.label;
+drawStatic();
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();
+  reportProgress();
+  enterBlock(state.cur||1);
+})();
+</script>
+</body>
+</html>

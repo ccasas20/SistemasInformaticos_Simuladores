@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<title>Redes · Wireshark y las capas TCP/IP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: aula de redes, preciso y sereno (Guía del Simulador de Redes v1)
+   IDEA: espiar una conversación HTTP desde el equipo que está en medio del cable
+   PICTURE: tira de la red con los paquetes pasando por PC-2, su pantalla con un analizador tipo Wireshark y el modelo TCP/IP iluminado
+   COLOUR and TYPE: tokens de la guía (Ubuntu / Ubuntu Mono, naranja #E95420); la ventana del analizador imita el tema claro del programa real
+   LAYOUT: cabecera con pestañas; a la izquierda la red y la pantalla del equipo; a la derecha la guía superpuesta */
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;--term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;--ok:#2ea043;--err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+  --wsel:#3584e4;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px;overflow:hidden}
+button,input{font-family:inherit}
+code,.mono{font-family:var(--mono)}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{flex:none;line-height:1.25}.ttl b{font-size:15px;display:block}.ttl small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;justify-content:center;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px;flex:none}
+.tab:hover{border-color:var(--line);color:var(--txt)}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#2a2a31;border:1px solid var(--line);font-weight:700;font-size:12px;color:var(--txt)}
+.tab .pg{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.tab.on{background:#33231c;border-color:#5a2f1d;color:#ffb48f}.tab.on .n{background:var(--orange);border-color:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+#reset{flex:none;white-space:nowrap}#reset.arm{border-color:var(--orange);color:#ffb48f}
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .nm,.tab:not(.on) .pg{display:none}}
+main{flex:1;min-height:0;padding:14px 16px 16px;display:flex}
+.win{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);border:1px solid #000}
+.tbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;padding:0 90px}
+.wb{position:absolute;right:12px;top:11px;display:flex;gap:8px}.wb i{width:14px;height:14px;border-radius:50%;background:#4a4a52;display:block}.wb i:last-child{background:var(--orange)}
+.stagewrap{flex:1;position:relative;min-height:0}
+.left{position:absolute;left:0;top:0;bottom:0;right:440px;display:flex;flex-direction:column;gap:8px;padding:8px 10px 10px}
+.stagewrap.gmin .left{right:0}
+#stage{display:block;width:100%;aspect-ratio:900/180;max-height:24vh;flex:none}
+
+/* Guía */
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 34px rgba(0,0,0,.5);z-index:15}
+.guide.q{border-color:var(--blue)}.guide.done{border-color:var(--ok)}
+.guide.min{width:auto;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+.gpill{background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.g-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.g-x{background:none;border:1px solid var(--line);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+.g-m{display:flex;align-items:center;gap:10px;margin:8px 0 7px;font-size:12px;color:var(--muted)}
+.chip{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.g-bar{height:4px;background:#2a2a31;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.q .g-bar i{background:var(--blue)}.guide.done .g-bar i{background:var(--ok)}
+.g-t{font-size:14px;line-height:1.55;color:#dcdce0}.g-t b{color:#fff}
+.g-t code,.g-done code,.g-i code,.objs code,.cheat code{background:#2a2a31;border:1px solid #3a3a42;padding:0 5px;border-radius:4px;font-size:13.5px;color:#ffd2bd;white-space:nowrap}
+.g-q{margin-top:12px;padding-top:12px;border-top:1px dashed #2c4a6e}.g-q.do{border-top-color:#5a2f1d}
+.g-r{font-size:11px;font-weight:700;letter-spacing:.12em;color:#9cc7ff;margin-bottom:8px}.g-q.do .g-r{color:#ffb48f}
+.g-i{margin:0 0 9px;font-size:13px;color:#cfd3dc;line-height:1.45}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{background:#1d2a3a;border:1px solid #2c4a6e;color:#cfe3ff;padding:9px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;text-align:left;line-height:1.35}
+.opt:hover:not(:disabled){border-color:var(--blue);background:#22344c}.opt:disabled{opacity:.5;cursor:default}
+.opt.mono{font-family:var(--mono);font-size:14px}
+.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vrow input{flex:1;min-width:140px;background:#0c0c0c;border:1px solid #2c4a6e;color:#e8e8ea;font-family:var(--mono);font-size:16px;padding:8px 10px;border-radius:8px;outline:none}
+.vrow input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--orange2)}.btn:disabled,.btn2:disabled{opacity:.45;cursor:default}
+.btn2{background:#2a2a31;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.g-n{display:flex;justify-content:space-between;gap:8px;margin-top:14px}.g-n .btn{margin-left:auto}
+.g-hint{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.45}.g-hint b{color:#cfcfd6}
+.g-done{margin-top:14px;padding:12px 13px;border-radius:10px;background:#15291b;border:1px solid #2e6b3a}
+.g-done b{color:#9be39b;font-size:15px}.g-done p{margin:6px 0 10px;font-size:13.5px;line-height:1.5;color:#cfe9d2}
+.objs{list-style:none;padding:0;margin:12px 0}
+.objs li{display:flex;gap:9px;padding:7px 0;font-size:13.5px;line-height:1.4;border-bottom:1px dashed #2e2e35}
+.objs li i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #4a4a52;display:grid;place-items:center;font-style:normal;font-size:11px;margin-top:1px}
+.objs li.ok i{background:var(--ok);border-color:var(--ok);color:#fff}.objs li.ok .ot{text-decoration:line-through;color:#9be39b}
+.objs small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.cheat{font-size:12.5px;color:var(--muted);line-height:2}
+.err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:#c62828;border:1px solid #ff8a80;border-radius:10px;padding:12px 44px 12px 16px;color:#fff;display:none;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
+.err.show{display:block;animation:shake .45s}.err b{display:block;margin-bottom:2px}
+.err code{font-family:var(--mono);background:rgba(0,0,0,.22);padding:0 4px;border-radius:4px}
+.err .ex{position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;width:30px;height:30px;line-height:1}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+
+/* Tira de la red (SVG) */
+#stage text{font-family:Ubuntu,system-ui,sans-serif}
+#stage .mono{font-family:var(--mono)}
+.lk{stroke:#4b4b55;stroke-width:3}.lk.wan{stroke:#34c6d9;stroke-width:2.5;stroke-dasharray:7 7;animation:dash 1.4s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.node{cursor:pointer}
+.mon-r{fill:#2a2a31;stroke:#9a9aa3;stroke-width:1.5}.node:hover .mon-r,.node:hover .rt,.node:hover .srv{stroke:#E95420}
+.scr{fill:#13253a}.prm{fill:#4ec931;font-size:11px;font-weight:700}.stand{fill:#3a3a42}
+.rt{fill:#1d2a3a;stroke:#4a90f0;stroke-width:2}.rta{stroke:#9cc7ff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.srv{fill:#2a2a31;stroke:#9a9aa3;stroke-width:1.5}.slot{fill:#3a3a42}.led{fill:#4ec931}
+.cld{fill:#1a1d24;stroke:#5a6170;stroke-width:1.5}.cldt{fill:#cfd3dc;font-size:11.5px;text-anchor:middle}
+.dname{fill:#e8e8ea;font-size:12.5px;font-weight:700;text-anchor:middle}.dsub{fill:#9a9aa3;font-size:11px;text-anchor:middle}
+.dsub.rec{fill:#ff6b6b;font-weight:700}
+.capring{fill:none;stroke:#ef4444;stroke-width:2;animation:capp 1.2s ease-in-out infinite}
+@keyframes capp{50%{stroke-opacity:.25}}
+.hint{fill:none;stroke:#4a90f0;stroke-width:2;stroke-dasharray:6 5;animation:hintp 1.4s ease-in-out infinite}
+@keyframes hintp{50%{stroke:#b5d3ff;stroke-width:3}}
+.sob rect{stroke-width:1.4}.sob text{font-size:10.5px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.sob.l2 rect{fill:#33231c;stroke:#E95420}.sob.l2 text{fill:#ffb48f}
+.sob.l4 rect{fill:#2a1d33;stroke:#c678dd}.sob.l4 text{fill:#e0b3f0}
+.sob.l7 rect{fill:#332b16;stroke:#e5c07b}.sob.l7 text{fill:#f0d58c}
+.stk rect{fill:#121216;stroke:#2a2a31}.stk .ln{fill:#7d7d87;font-size:12px;font-weight:700}.stk .pr{fill:#62626c;font-size:12px;text-anchor:end}
+.stk.on.app rect{fill:#332b16;stroke:#e5c07b;stroke-width:2}.stk.on.app text{fill:#f0d58c}
+.stk.on.tr rect{fill:#2a1d33;stroke:#c678dd;stroke-width:2}.stk.on.tr text{fill:#e0b3f0}
+.stk.on.inet rect{fill:#1d2a3a;stroke:#4a90f0;stroke-width:2}.stk.on.inet text{fill:#9cc7ff}
+.stk.on.link rect{fill:#33231c;stroke:#E95420;stroke-width:2}.stk.on.link text{fill:#ffb48f}
+.stk.has .pr{fill:#cfd3dc}
+.stkcap{fill:#9a9aa3;font-size:10.5px;letter-spacing:.08em;font-weight:500}
+
+/* Pantalla del equipo */
+.desk{flex:1;min-height:0;position:relative;border-radius:8px;overflow:hidden;background:#121216;border:1px solid #2a2a31;display:flex;flex-direction:column}
+.dtop{height:22px;flex:none;background:#0f0f12;color:#ddd;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+.dbody{flex:1;min-height:0;display:flex;background:radial-gradient(circle at 80% 20%,#7a2e4a 0,#3b1c36 40%,#1c1426 100%)}
+.dock{width:46px;flex:none;background:rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0}
+.dock button{width:34px;height:34px;border-radius:9px;border:0;cursor:pointer;display:grid;place-items:center;position:relative;background:#2a2a31;padding:0}
+.dock button.run::after{content:'';position:absolute;left:-6px;top:14px;width:4px;height:6px;border-radius:2px;background:#E95420}
+.dmain{flex:1;min-width:0;position:relative;padding:6px}
+.dempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#9a9aa3;text-align:center;padding:20px;font-size:14px}
+.hintel{outline:2px solid #4a90f0!important;outline-offset:1px;animation:hintel 1.3s ease-in-out infinite}
+@keyframes hintel{50%{outline-color:#b5d3ff}}
+
+/* Navegador de PC-1 */
+.ffx{position:absolute;inset:6px;background:#f9f9fb;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;color:#15141a;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.ffx-tabs{height:32px;background:#e8e8ed;display:flex;align-items:flex-end;padding:0 8px;gap:4px}
+.ffx-tab{background:#f9f9fb;border-radius:6px 6px 0 0;padding:6px 12px;font-size:12px;min-width:180px}
+.ffx-bar{height:38px;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:1px solid #dcdce2;font-size:14px;color:#5b5b66}
+.ffx-url{flex:1;background:#f0f0f4;border-radius:6px;padding:6px 10px;font-size:13px;color:#15141a;display:flex;gap:8px;align-items:center}
+.ffx-ns{color:#b32c1c;font-size:12px;font-weight:500}
+.ffx-page{flex:1;padding:24px 32px;font-family:Georgia,serif;overflow:auto}
+.ffx-page h1{font-size:26px;margin:0 0 10px}.ffx-blank{flex:1;display:grid;place-items:center;color:#8f8f9d;font-size:14px}
+
+/* Ventana del analizador (imita el tema claro de Wireshark) */
+.ws{position:absolute;inset:6px;display:flex;flex-direction:column;background:#fff;color:#1f1f1f;font:12px Ubuntu,system-ui,sans-serif;border-radius:8px 8px 0 0;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.ws-title{flex:none;height:28px;background:#dcdcdc;display:flex;align-items:center;justify-content:center;position:relative;font-weight:700;font-size:12.5px;color:#2b2b2b;border-bottom:1px solid #c4c4c4}
+.ws-wb{position:absolute;right:8px;top:5px;display:flex;gap:6px}
+.ws-wb button{width:18px;height:18px;border-radius:50%;border:0;background:#c9c9c9;color:#333;font-size:11px;line-height:1;cursor:pointer;padding:0}
+.ws-wb button.x{background:#E95420;color:#fff}
+.ws-menu{flex:none;display:flex;gap:1px;padding:1px 4px;background:#f3f3f3;border-bottom:1px solid #dadada;overflow:hidden}
+.ws-menu button{background:none;border:0;padding:3px 7px;font-size:12px;color:#222;border-radius:3px;cursor:default;white-space:nowrap}
+.ws-menu button.on,.ws-menu button:hover{background:#d6e4f7}
+.ws-tool{flex:none;display:flex;align-items:center;gap:1px;padding:2px 4px;background:#f3f3f3;border-bottom:1px solid #dadada;overflow:hidden}
+.ws-tool button{width:26px;height:24px;border:1px solid transparent;border-radius:3px;background:none;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.ws-tool button:hover:not(:disabled){border-color:#b8c7dc;background:#e6eef9}
+.ws-tool button:disabled{opacity:.3;cursor:default}
+.ws-tool .sep{width:1px;height:18px;background:#d0d0d0;margin:0 4px;flex:none}
+.ws-filter{flex:none;display:flex;align-items:center;gap:3px;padding:3px 4px;background:#f3f3f3;border-bottom:1px solid #c9c9c9}
+.ws-fb{flex:1;display:flex;align-items:center;border:1px solid #a9a9a9;border-radius:3px;background:#fff;height:25px}
+.ws-fb.ok{background:#afffaf}.ws-fb.bad{background:#ffafaf}
+.ws-fb input{flex:1;border:0;outline:none;background:transparent;font:13px var(--mono);padding:0 6px;height:100%;color:#111;min-width:60px}
+.ws-fb button{border:0;background:none;width:24px;height:22px;cursor:pointer;color:#555;padding:0;display:grid;place-items:center}
+.ws-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.pl{flex:1 1 0;min-height:50px;overflow:auto;border-bottom:5px solid #e6e6e6}
+.pl table{width:100%;border-collapse:collapse;table-layout:fixed}
+.pl th{position:sticky;top:0;background:#f4f4f4;border-right:1px solid #ddd;border-bottom:1px solid #cfcfcf;text-align:left;font-weight:400;padding:2px 5px;font-size:12px;color:#222;z-index:1}
+.pl td{padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:19px;color:#121212;cursor:default}
+.pl tr.c-http td{background:#e4ffc7}.pl tr.c-tcp td{background:#e7e6ff}.pl tr.c-udp td{background:#daeeff}.pl tr.c-arp td{background:#faf0d7}
+.pl tr.sel td{background:var(--wsel);color:#fff}
+.pl tr[data-fx]{animation:rowin .5s both}
+@keyframes rowin{from{opacity:0}to{opacity:1}}
+.pl .empty{padding:14px;color:#888}
+.pd{flex:1.3 1 0;min-height:60px;overflow:auto;border-bottom:5px solid #e6e6e6;padding:2px 0}
+.tl{display:flex;align-items:center;height:19px;white-space:nowrap;cursor:default;padding-right:8px}
+.tl .ar{width:16px;flex:none;text-align:center;color:#555;cursor:pointer;font-size:9.5px}
+.tl.sel{background:var(--wsel);color:#fff}.tl.sel .ar{color:#fff}
+.pb{flex:.85 1 0;min-height:50px;overflow:auto;font:12.5px var(--mono);padding:3px 8px;white-space:pre;color:#222}
+.pb .h{background:var(--wsel);color:#fff}
+.ws-status{flex:none;height:22px;display:flex;align-items:center;gap:14px;padding:0 8px;background:#efefef;border-top:1px solid #cfcfcf;font-size:11.5px;color:#333;white-space:nowrap;overflow:hidden}
+.ws-status .sl{flex:1;overflow:hidden;text-overflow:ellipsis}.ws-status .sl.e{color:#b00020}
+.ws-status .dot{width:9px;height:9px;border-radius:50%;background:#bbb;flex:none}.ws-status .dot.on{background:#2ea043}
+.wl{flex:1;overflow:auto;padding:12px 20px;background:#fff}
+.wl h2{font-size:19px;font-weight:400;margin:0 0 12px;color:#333}
+.wl-sec{border:1px solid #e0e0e0;border-radius:4px;padding:10px 12px;margin-bottom:10px}
+.wl-sec>b{display:block;font-size:13.5px;margin-bottom:6px;color:#2a2a2a}
+.wl-cf{display:flex;align-items:center;gap:8px;font-size:12px;color:#444;flex-wrap:wrap}
+.wl-cf input{flex:1;min-width:160px;border:1px solid #c9c9c9;border-radius:3px;padding:3px 6px;font:12px var(--mono);background:#f7f7f7}
+.ifl{list-style:none;margin:8px 0 0;padding:0}
+.ifl li{display:flex;align-items:center;gap:12px;padding:3px 6px;cursor:default;font-size:12.5px;border-radius:2px}
+.ifl li:hover{background:#eef3fb}.ifl li.sel{background:var(--wsel);color:#fff}
+.ifl li span{min-width:130px}
+.wl-links{color:#2a6ad1;font-size:12px;margin:2px 0 6px}.wl-ver{color:#666;font-size:11.5px;margin:0}
+.wsm{position:absolute;background:#fbfbfb;border:1px solid #b9b9b9;box-shadow:0 6px 16px rgba(0,0,0,.25);padding:3px 0;z-index:6;min-width:250px;font-size:12px}
+.wsm div{padding:4px 22px;display:flex;justify-content:space-between;gap:20px;color:#1f1f1f;cursor:default;white-space:nowrap}
+.wsm div:not(.dis):hover{background:var(--wsel);color:#fff}
+.wsm .dis{color:#a5a5a5}.wsm hr{border:0;border-top:1px solid #ddd;margin:3px 0}
+.wsf{position:absolute;left:6%;top:6%;right:6%;bottom:5%;background:#f3f3f3;border:1px solid #b9b9b9;box-shadow:0 12px 30px rgba(0,0,0,.4);display:flex;flex-direction:column;border-radius:6px;overflow:hidden;z-index:5}
+.wsf-t{height:28px;flex:none;background:#dcdcdc;display:flex;align-items:center;justify-content:center;position:relative;font-weight:700;font-size:12px;color:#2b2b2b}
+.wsf pre{flex:1;margin:6px;background:#fff;border:1px solid #c9c9c9;overflow:auto;font:12px var(--mono);padding:6px;white-space:pre-wrap;word-break:break-word}
+.wsf .cli{color:#7f0000;background:#fbeded}.wsf .srv{color:#00007f;background:#ededfb}
+.wsf-f{flex:none;padding:4px 8px 8px;font-size:11.5px;color:#333;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wsf-f button{border:1px solid #b9b9b9;background:#fafafa;border-radius:3px;padding:3px 10px;font-size:12px;cursor:pointer}
+.wsf-f .sp{flex:1}
+@media (prefers-reduced-motion:reduce){.lk.wan,.hint,.capring,.hintel{animation:none}.err.show{animation:none}.pl tr[data-fx]{animation-duration:.01s}}
+@media (max-width:820px){
+  html,body{height:auto}body{overflow:auto}
+  header{flex-wrap:wrap;gap:10px 14px}.tabs{order:3;flex-basis:100%;justify-content:flex-start}.tab .nm,.tab .pg{display:none}
+  main{padding:10px}.tbar{padding:0 70px}
+  .stagewrap{display:flex;flex-direction:column}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:12px 12px 0;order:-1}
+  .guide.min{margin:10px 12px 0}
+  .left{position:relative;right:auto!important;inset:auto}
+  #stage{max-height:none}
+  .desk{flex:none;height:640px}
+  .err{position:fixed}
+  .ws-menu button:nth-child(n+6){display:none}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></div>
+  <div class="ttl"><b id="hTitle"></b><small id="hSub"></small></div>
+  <nav class="tabs" id="tabs" aria-label="Bloques"></nav>
+  <button class="btn2" id="reset">Reiniciar bloque</button>
+</header>
+<main>
+  <div class="win">
+    <div class="tbar"><span id="winTitle"></span><div class="wb" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="stagewrap" id="stagewrap">
+      <div class="left">
+        <svg id="stage" viewBox="0 0 900 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Red: PC-1, PC-2 (puente), router, Internet y servidor web"></svg>
+        <div class="desk" id="desk"></div>
+      </div>
+      <div class="guide" id="guide"></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </div>
+</main>
+<script>
+{
+/* ======================================================================
+   CONTENIDO: TITLE / STORE / NET / PAQUETES / BLOCKS
+   ====================================================================== */
+const TITLE='Redes · Wireshark y las capas TCP/IP';
+const SUBTITLE='Simulador de red · Capturar y filtrar una conexión HTTP';
+const STORE='simRed_Wireshark_v1';
+
+/* ---------- Contrato SIM v1 ---------- */
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){
+  const st=state&&state.b?state.b[B.id]:null;
+  if(B.free){const t=B.objs.length;return{n:Math.min(st?st.done.length:0,t),total:t};}
+  const total=B.steps.length-1;return{n:Math.min(st?st.max:0,total),total};
+}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+
+/* ---------- Utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const enc=new TextEncoder();
+const strB=s=>Array.from(enc.encode(s));
+const h2=n=>n.toString(16).padStart(2,'0'),h4=n=>n.toString(16).padStart(4,'0');
+const macB=m=>m.split(':').map(x=>parseInt(x,16));
+const ipB=s=>s.split('.').map(Number);
+const u16=n=>[(n>>8)&255,n&255];
+const u32=n=>[Math.floor(n/16777216)%256,Math.floor(n/65536)%256,Math.floor(n/256)%256,n%256];
+function csum(a){let s=0;for(let i=0;i<a.length;i+=2)s+=(a[i]<<8)+(a[i+1]||0);while(s>0xffff)s=(s&0xffff)+(s>>>16);return(~s)&0xffff;}
+
+/* ---------- La red ---------- */
+const NET={
+  label:'Topología · LAN 192.168.10.0/24 → Internet',
+  dev:{
+    PC1:{type:'pc',name:'PC-1',sub:'192.168.10.10',at:[60,96]},
+    PC2:{type:'pc',name:'PC-2 · puente',sub:'br0 · Wireshark',at:[190,96]},
+    RT:{type:'router',name:'R1 · router',sub:'192.168.10.1',at:[320,96]},
+    WAN:{type:'cloud',name:'Internet',at:[450,96]},
+    SRV:{type:'server',name:'Servidor web',sub:'198.51.100.20',at:[580,96]},
+  },
+  links:[['PC1','PC2'],['PC2','RT'],['RT','WAN',1],['WAN','SRV',1]],
+};
+const PC1={ip:'192.168.10.10',mac:'08:00:27:11:3a:b7',nm:'PCSSystemtec_11:3a:b7'};
+const RT={ip:'192.168.10.1',mac:'00:00:0c:12:34:56',nm:'Cisco_12:34:56'};
+const BC={mac:'ff:ff:ff:ff:ff:ff',nm:'Broadcast'};
+const ZM={mac:'00:00:00:00:00:00',nm:'00:00:00_00:00:00'};
+const SRV={ip:'198.51.100.20',host:'www.ejemplo.test'};
+const CPORT=51432,DPORT=52214,DNSID=0x3f2a,CISN=1838291004,SISN=2991827364;
+const REQL=['GET /index.html HTTP/1.1','Host: www.ejemplo.test','User-Agent: Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0',
+  'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','Accept-Language: es-ES,es;q=0.8,en-US;q=0.5,en;q=0.3',
+  'Accept-Encoding: gzip, deflate','Connection: keep-alive','Upgrade-Insecure-Requests: 1'];
+const REQ=REQL.map(l=>l+'\r\n').join('')+'\r\n',REQB=strB(REQ);
+const BODY='<!DOCTYPE html>\n<html lang="es">\n<head><meta charset="utf-8"><title>Instituto de ejemplo</title></head>\n<body><h1>¡Hola desde el servidor web!</h1>\n<p>Esta página ha viajado por HTTP, sin cifrar.</p></body>\n</html>\n';
+const BODYB=strB(BODY);
+const RESL=['HTTP/1.1 200 OK','Date: Wed, 18 Nov 2026 18:20:15 GMT','Server: Apache/2.4.62 (Debian)','Last-Modified: Mon, 02 Nov 2026 09:12:40 GMT',
+  `ETag: "${BODYB.length.toString(16)}-6232ad1e9c4e0"`,'Accept-Ranges: bytes',`Content-Length: ${BODYB.length}`,'Keep-Alive: timeout=5, max=100','Connection: Keep-Alive','Content-Type: text/html; charset=UTF-8'];
+const RESH=RESL.map(l=>l+'\r\n').join('')+'\r\n',RESB=[...strB(RESH),...BODYB];
+const EPOCH=Date.UTC(2026,10,18,18,20,15)/1000;
+
+/* ---------- Construcción de los paquetes (bytes reales y árbol de detalle) ---------- */
+const N=(t,r,f,k)=>({t,r:r||null,f:f||null,k:k||[]});
+const PK=[];
+function macLines(m,o){const g=m.mac==='ff:ff:ff:ff:ff:ff';return[N(`Address: ${m.nm} (${m.mac})`,[o,6]),
+  N(`.... ..${g?1:0}. .... .... .... .... = LG bit: ${g?'Locally administered address (this is NOT the factory default)':'Globally unique address (factory default)'}`,[o,3],'eth.lg'),
+  N(`.... ...${g?1:0} .... .... .... .... = IG bit: ${g?'Group address (multicast/broadcast)':'Individual address (unicast)'}`,[o,3],'eth.ig')];}
+function ethL(b,d,s,type){const o=b.length;b.push(...macB(d.mac),...macB(s.mac),...u16(type));
+  return N(`Ethernet II, Src: ${s.nm} (${s.mac}), Dst: ${d.nm} (${d.mac})`,[o,14],'eth',[
+    N(`Destination: ${d.nm} (${d.mac})`,[o,6],'eth.dst',macLines(d,o)),N(`Source: ${s.nm} (${s.mac})`,[o+6,6],'eth.src',macLines(s,o+6)),
+    N(`Type: ${type===0x0806?'ARP (0x0806)':'IPv4 (0x0800)'}`,[o+12,2],'eth.type')]);}
+function pad(b,eth){if(b.length<60){const n=60-b.length;eth.k.push(N(`Padding: ${'00'.repeat(n)}`,[b.length,n],'eth.padding'));b.push(...Array(n).fill(0));}}
+function ipL(b,src,dst,proto,id,ttl,plen){const o=b.length,tot=20+plen;
+  const h=[0x45,0,...u16(tot),...u16(id),0x40,0,ttl,proto,0,0,...ipB(src),...ipB(dst)];const c=csum(h);h[10]=c>>8;h[11]=c&255;b.push(...h);
+  return N(`Internet Protocol Version 4, Src: ${src}, Dst: ${dst}`,[o,20],'ip',[
+    N('0100 .... = Version: 4',[o,1],'ip.version'),N('.... 0101 = Header Length: 20 bytes (5)',[o,1],'ip.hdr_len'),
+    N('Differentiated Services Field: 0x00 (DSCP: CS0, ECN: Not-ECT)',[o+1,1],'ip.dsfield',[N('0000 00.. = Differentiated Services Codepoint: Default (0)',[o+1,1],'ip.dsfield.dscp'),N('.... ..00 = Explicit Congestion Notification: Not ECN-Capable Transport (0)',[o+1,1],'ip.dsfield.ecn')]),
+    N(`Total Length: ${tot}`,[o+2,2],'ip.len'),N(`Identification: 0x${h4(id)} (${id})`,[o+4,2],'ip.id'),
+    N("010. .... = Flags: 0x2, Don't fragment",[o+6,1],'ip.flags',[N('0... .... = Reserved bit: Not set',[o+6,1],'ip.flags.rb'),N(".1.. .... = Don't fragment: Set",[o+6,1],'ip.flags.df'),N('..0. .... = More fragments: Not set',[o+6,1],'ip.flags.mf')]),
+    N('...0 0000 0000 0000 = Fragment Offset: 0',[o+6,2],'ip.frag_offset'),N(`Time to Live: ${ttl}`,[o+8,1],'ip.ttl'),
+    N(`Protocol: ${proto===6?'TCP (6)':'UDP (17)'}`,[o+9,1],'ip.proto'),N(`Header Checksum: 0x${h4(c)} [validation disabled]`,[o+10,2],'ip.checksum'),
+    N('[Header checksum status: Unverified]'),N(`Source Address: ${src}`,[o+12,4],'ip.src'),N(`Destination Address: ${dst}`,[o+16,4],'ip.dst')]);}
+function frameN(p){const L=p.len,bits=L*8,fr=(0.482163+p.t).toFixed(6)+'000',prev=PK.length?PK[PK.length-1].t:p.t;
+  return N(`Frame ${p.no}: ${L} bytes on wire (${bits} bits), ${L} bytes captured (${bits} bits) on interface br0, id 0`,[0,L],'frame',[
+    N('Section number: 1'),N('Interface id: 0 (br0)',null,'frame.interface_id',[N('Interface name: br0',null,'frame.interface_name')]),
+    N('Encapsulation type: Ethernet (1)',null,'frame.encap_type'),N(`Arrival Time: Nov 18, 2026 19:20:15.${fr.split('.')[1]} CET`,null,'frame.time'),
+    N(`UTC Arrival Time: Nov 18, 2026 18:20:15.${fr.split('.')[1]} UTC`,null,'frame.time_utc'),N(`Epoch Arrival Time: ${EPOCH}.${fr.split('.')[1]}`,null,'frame.time_epoch'),
+    N('[Time shift for this packet: 0.000000000 seconds]'),N(`[Time delta from previous captured frame: ${(p.t-prev).toFixed(9)} seconds]`,null,'frame.time_delta'),
+    N(`[Time since reference or first frame: ${p.t.toFixed(9)} seconds]`,null,'frame.time_relative'),N(`Frame Number: ${p.no}`,null,'frame.number'),
+    N(`Frame Length: ${L} bytes (${bits} bits)`,null,'frame.len'),N(`Capture Length: ${L} bytes (${bits} bits)`,null,'frame.cap_len'),
+    N('[Frame is marked: False]'),N('[Frame is ignored: False]'),N(`[Protocols in frame: ${p.protos}]`,null,'frame.protocols'),
+    N(`[Coloring Rule Name: ${p.rule[0]}]`,null,'frame.coloring_rule.name'),N(`[Coloring Rule String: ${p.rule[1]}]`,null,'frame.coloring_rule.string')]);}
+const RULE={arp:['ARP','arp'],udp:['UDP','udp'],http:['HTTP','http || tcp.port == 80 || http2']};
+function finish(p,b,layers){p.b=b;p.len=b.length;p.str=b.map(x=>String.fromCharCode(x)).join('');p.tree=[frameN(p),...layers];
+  const map={};const walk=(n,pk,top)=>{n.key=pk;n.top=top;map[pk]=n;n.k.forEach((c,i)=>walk(c,pk+'>'+(c.f||i),top));};
+  p.tree.forEach(n=>walk(n,n.f,n.f));p.map=map;
+  Object.assign(p.F,{'frame.number':p.no,'frame.len':p.len,'frame.protocols':p.protos});PK.push(p);}
+function arpP(no,t,req){const s=req?PC1:RT,d=req?BC:PC1,tha=req?ZM:PC1,tpa=req?RT.ip:PC1.ip,b=[];const eth=ethL(b,d,s,0x0806),o=b.length;
+  b.push(0,1,8,0,6,4,0,req?1:2,...macB(s.mac),...ipB(s.ip),...macB(tha.mac),...ipB(tpa));
+  const arp=N(`Address Resolution Protocol (${req?'request':'reply'})`,[o,28],'arp',[N('Hardware type: Ethernet (1)',[o,2],'arp.hw.type'),N('Protocol type: IPv4 (0x0800)',[o+2,2],'arp.proto.type'),
+    N('Hardware size: 6',[o+4,1],'arp.hw.size'),N('Protocol size: 4',[o+5,1],'arp.proto.size'),N(`Opcode: ${req?'request (1)':'reply (2)'}`,[o+6,2],'arp.opcode'),
+    N(`Sender MAC address: ${s.nm} (${s.mac})`,[o+8,6],'arp.src.hw_mac'),N(`Sender IP address: ${s.ip}`,[o+14,4],'arp.src.proto_ipv4'),
+    N(`Target MAC address: ${tha.nm} (${tha.mac})`,[o+18,6],'arp.dst.hw_mac'),N(`Target IP address: ${tpa}`,[o+24,4],'arp.dst.proto_ipv4')]);
+  pad(b,eth);
+  finish({no,t,src:s.nm,dst:d.nm,proto:'ARP',info:req?`Who has ${RT.ip}? Tell ${PC1.ip}`:`${RT.ip} is at ${RT.mac}`,color:'arp',rule:RULE.arp,protos:'eth:ethertype:arp',
+    mv:req?['PC1','RT']:['RT','PC1'],lay:{app:'—',tr:'—',inet:'—',link:'Ethernet · ARP'},P:new Set(['frame','eth','ethertype','arp']),
+    F:{'eth.src':s.mac,'eth.dst':d.mac,'eth.addr':[s.mac,d.mac],'eth.type':0x0806,'arp.opcode':req?1:2,'arp.src.hw_mac':s.mac,'arp.dst.hw_mac':tha.mac,'arp.src.proto_ipv4':s.ip,'arp.dst.proto_ipv4':tpa}},b,[eth,arp]);}
+function dnsName(n){const o=[];n.split('.').forEach(l=>{o.push(l.length,...strB(l));});o.push(0);return o;}
+function dnsP(no,t,resp){const s=resp?RT:PC1,d=resp?PC1:RT,b=[];const eth=ethL(b,d,s,0x0800);
+  const q=[...dnsName(SRV.host),0,1,0,1],hdr=[...u16(DNSID),...(resp?[0x81,0x80]:[1,0]),0,1,0,resp?1:0,0,0,0,0],ans=resp?[0xc0,0x0c,0,1,0,1,...u32(300),0,4,...ipB(SRV.ip)]:[],D=[...hdr,...q,...ans];
+  const ip=ipL(b,s.ip,d.ip,17,resp?0x2b47:0x8d31,64,8+D.length);
+  const uo=b.length,sp=resp?53:DPORT,dp=resp?DPORT:53,ul=8+D.length,uh=[...u16(sp),...u16(dp),...u16(ul),0,0];
+  const c=csum([...ipB(s.ip),...ipB(d.ip),0,17,...u16(ul),...uh,...D]);uh[6]=c>>8;uh[7]=c&255;b.push(...uh);
+  const udp=N(`User Datagram Protocol, Src Port: ${sp}, Dst Port: ${dp}`,[uo,8],'udp',[N(`Source Port: ${sp}`,[uo,2],'udp.srcport'),N(`Destination Port: ${dp}`,[uo+2,2],'udp.dstport'),
+    N(`Length: ${ul}`,[uo+4,2],'udp.length'),N(`Checksum: 0x${h4(c)} [unverified]`,[uo+6,2],'udp.checksum'),N('[Checksum Status: Unverified]'),N('[Stream index: 0]',null,'udp.stream'),
+    N('[Timestamps]',null,null,[N(`[Time since first frame: ${resp?'0.012233000':'0.000000000'} seconds]`),N(`[Time since previous frame: ${resp?'0.012233000':'0.000000000'} seconds]`)]),
+    N(`UDP payload (${D.length} bytes)`,[uo+8,D.length],'udp.payload')]);
+  const o=b.length;b.push(...D);const qo=o+12,ao=qo+q.length;
+  const fl=resp?[N('1... .... .... .... = Response: Message is a response',[o+2,2],'dns.flags.response'),N('.000 0... .... .... = Opcode: Standard query (0)',[o+2,2],'dns.flags.opcode'),N('.... .0.. .... .... = Authoritative: Server is not an authority for domain',[o+2,2],'dns.flags.authoritative'),N('.... ..0. .... .... = Truncated: Message is not truncated',[o+2,2],'dns.flags.truncated'),N('.... ...1 .... .... = Recursion desired: Do query recursively',[o+2,2],'dns.flags.recdesired'),N('.... .... 1... .... = Recursion available: Server can do recursive queries',[o+2,2],'dns.flags.recavail'),N('.... .... .0.. .... = Z: reserved (0)',[o+2,2],'dns.flags.z'),N('.... .... ..0. .... = Answer authenticated: Answer/authority portion was not authenticated by the server',[o+2,2],'dns.flags.authenticated'),N('.... .... ...0 .... = Non-authenticated data: Unacceptable',[o+2,2],'dns.flags.checkdisable'),N('.... .... .... 0000 = Reply code: No error (0)',[o+2,2],'dns.flags.rcode')]
+         :[N('0... .... .... .... = Response: Message is a query',[o+2,2],'dns.flags.response'),N('.000 0... .... .... = Opcode: Standard query (0)',[o+2,2],'dns.flags.opcode'),N('.... ..0. .... .... = Truncated: Message is not truncated',[o+2,2],'dns.flags.truncated'),N('.... ...1 .... .... = Recursion desired: Do query recursively',[o+2,2],'dns.flags.recdesired'),N('.... .... .0.. .... = Z: reserved (0)',[o+2,2],'dns.flags.z'),N('.... .... ...0 .... = Non-authenticated data: Unacceptable',[o+2,2],'dns.flags.checkdisable')];
+  const dns=N(`Domain Name System (${resp?'response':'query'})`,[o,D.length],'dns',[N(`Transaction ID: 0x${h4(DNSID)}`,[o,2],'dns.id'),
+    N(resp?'Flags: 0x8180 Standard query response, No error':'Flags: 0x0100 Standard query',[o+2,2],'dns.flags',fl),
+    N('Questions: 1',[o+4,2],'dns.count.queries'),N(`Answer RRs: ${resp?1:0}`,[o+6,2],'dns.count.answers'),N('Authority RRs: 0',[o+8,2],'dns.count.auth_rr'),N('Additional RRs: 0',[o+10,2],'dns.count.add_rr'),
+    N('Queries',[qo,q.length],null,[N(`${SRV.host}: type A, class IN`,[qo,q.length],null,[N(`Name: ${SRV.host}`,[qo,18],'dns.qry.name'),N('[Name Length: 16]'),N('[Label Count: 3]'),N('Type: A (1) (Host Address)',[qo+18,2],'dns.qry.type'),N('Class: IN (0x0001)',[qo+20,2],'dns.qry.class')])]),
+    ...(resp?[N('Answers',[ao,16],null,[N(`${SRV.host}: type A, class IN, addr ${SRV.ip}`,[ao,16],null,[N(`Name: ${SRV.host}`,[ao,2],'dns.resp.name'),N('Type: A (1) (Host Address)',[ao+2,2],'dns.resp.type'),N('Class: IN (0x0001)',[ao+4,2],'dns.resp.class'),N('Time to live: 300 (5 minutes)',[ao+6,4],'dns.resp.ttl'),N('Data length: 4',[ao+10,2],'dns.resp.len'),N(`Address: ${SRV.ip}`,[ao+12,4],'dns.a')])]),N('[Request In: 3]',null,'dns.response_to'),N('[Time: 0.012233000 seconds]',null,'dns.time')]:[N('[Response In: 4]',null,'dns.response_in')])]);
+  finish({no,t,src:s.ip,dst:d.ip,proto:'DNS',info:resp?`Standard query response 0x${h4(DNSID)} A ${SRV.host} A ${SRV.ip}`:`Standard query 0x${h4(DNSID)} A ${SRV.host}`,color:'udp',rule:RULE.udp,protos:'eth:ethertype:ip:udp:dns',
+    mv:resp?['RT','PC1']:['PC1','RT'],lay:{app:'DNS',tr:'UDP',inet:'IPv4',link:'Ethernet II'},P:new Set(['frame','eth','ethertype','ip','udp','dns']),
+    F:{'eth.src':s.mac,'eth.dst':d.mac,'eth.addr':[s.mac,d.mac],'eth.type':0x0800,'ip.src':s.ip,'ip.dst':d.ip,'ip.addr':[s.ip,d.ip],'ip.ttl':64,'ip.proto':17,'ip.len':20+8+D.length,'ip.id':resp?0x2b47:0x8d31,
+       'udp.srcport':sp,'udp.dstport':dp,'udp.port':[sp,dp],'udp.length':ul,'udp.stream':0,'dns.id':DNSID,'dns.qry.name':SRV.host,'dns.flags.response':resp?1:0,'dns.count.answers':resp?1:0,...(resp?{'dns.a':SRV.ip}:{})}},b,[eth,ip,udp,dns]);}
+const FLN=f=>[f&16&&'ACK',f&8&&'PSH',f&4&&'RST',f&2&&'SYN',f&1&&'FIN'].filter(Boolean);
+function tcpP(no,t,o){
+  const c2s=o.c2s,s=c2s?PC1.ip:SRV.ip,d=c2s?SRV.ip:PC1.ip,ms=c2s?PC1:RT,md=c2s?RT:PC1,sp=c2s?CPORT:80,dp=c2s?80:CPORT,ttl=c2s?64:54,pl=o.pl||[],b=[];
+  const opts=o.flags&2?[2,4,5,0xb4,1,3,3,7,1,1,4,2]:[],hl=20+opts.length;
+  const eth=ethL(b,md,ms,0x0800),ip=ipL(b,s,d,6,o.id,ttl,hl+pl.length),to=b.length;
+  const th=[...u16(sp),...u16(dp),...u32(o.seq),...u32(o.ack),(hl/4)<<4,o.flags,...u16(o.win),0,0,0,0,...opts];
+  const c=csum([...ipB(s),...ipB(d),0,6,...u16(hl+pl.length),...th,...pl]);th[16]=c>>8;th[17]=c&255;b.push(...th);
+  const isn=c2s?CISN:SISN,rel=o.seq-isn,rack=o.flags&16?o.ack-(c2s?SISN:CISN):0,names=FLN(o.flags).reverse();
+  const fstr=names.slice().sort((a,b2)=>['SYN','FIN','RST','PSH','ACK'].indexOf(a)-['SYN','FIN','RST','PSH','ACK'].indexOf(b2));
+  const flagsTxt=['FIN','SYN','RST','PSH','ACK'].filter(x=>names.includes(x)).sort((a,b2)=>({SYN:0,FIN:1,RST:2,PSH:3,ACK:4}[a]-{SYN:0,FIN:1,RST:2,PSH:3,ACK:4}[b2])).join(', ');
+  const bit=(m,lab)=>(o.flags&m)?'Set':'Not set';
+  const ftag='[TCP Flags: ·······'+(o.flags&16?'A':'·')+(o.flags&8?'P':'·')+(o.flags&4?'R':'·')+(o.flags&2?'S':'·')+(o.flags&1?'F':'·')+']';
+  const nseq=rel+pl.length+(o.flags&2?1:0),calc=o.flags&2?o.win:o.win*128;
+  const kids=[N(`Source Port: ${sp}`,[to,2],'tcp.srcport'),N(`Destination Port: ${dp}`,[to+2,2],'tcp.dstport'),N('[Stream index: 0]',null,'tcp.stream'),
+    N('[Conversation completeness: Incomplete, DATA (15)]',null,'tcp.completeness'),N(`[TCP Segment Len: ${pl.length}]`,null,'tcp.len'),
+    N(`Sequence Number: ${rel}    (relative sequence number)`,[to+4,4],'tcp.seq'),N(`Sequence Number (raw): ${o.seq}`,[to+4,4],'tcp.seq_raw'),
+    N(`[Next Sequence Number: ${nseq}    (relative sequence number)]`,null,'tcp.nxtseq'),
+    N(`Acknowledgment Number: ${rack}${o.flags&16?'    (relative ack number)':''}`,[to+8,4],'tcp.ack'),N(`Acknowledgment number (raw): ${o.flags&16?o.ack:0}`,[to+8,4],'tcp.ack_raw'),
+    N(`${((hl/4)<<4>>4).toString(2).padStart(4,'0')} .... = Header Length: ${hl} bytes (${hl/4})`,[to+12,1],'tcp.hdr_len'),
+    N(`Flags: 0x0${h2(o.flags)} (${flagsTxt})`,[to+12,2],'tcp.flags',[N('000. .... .... = Reserved: Not set',[to+12,2],'tcp.flags.res'),N('...0 .... .... = Accurate ECN: Not set',[to+12,2],'tcp.flags.ae'),
+      N('.... 0... .... = Congestion Window Reduced: Not set',[to+12,2],'tcp.flags.cwr'),N('.... .0.. .... = ECN-Echo: Not set',[to+12,2],'tcp.flags.ece'),N('.... ..0. .... = Urgent: Not set',[to+12,2],'tcp.flags.urg'),
+      N(`.... ...${o.flags&16?1:0} .... = Acknowledgment: ${bit(16)}`,[to+12,2],'tcp.flags.ack'),N(`.... .... ${o.flags&8?1:0}... = Push: ${bit(8)}`,[to+12,2],'tcp.flags.push'),
+      N(`.... .... .${o.flags&4?1:0}.. = Reset: ${bit(4)}`,[to+12,2],'tcp.flags.reset'),N(`.... .... ..${o.flags&2?1:0}. = Syn: ${bit(2)}`,[to+12,2],'tcp.flags.syn'),
+      N(`.... .... ...${o.flags&1?1:0} = Fin: ${bit(1)}`,[to+12,2],'tcp.flags.fin'),N(ftag,null,'tcp.flags.str')]),
+    N(`Window: ${o.win}`,[to+14,2],'tcp.window_size_value'),N(`[Calculated window size: ${calc}]`,null,'tcp.window_size'),
+    ...(o.flags&2?[]:[N('[Window size scaling factor: 128]',null,'tcp.window_size_scalefactor')]),
+    N(`Checksum: 0x${h4(c)} [unverified]`,[to+16,2],'tcp.checksum'),N('[Checksum Status: Unverified]'),N('Urgent Pointer: 0',[to+18,2],'tcp.urgent_pointer')];
+  if(opts.length)kids.push(N('Options: (12 bytes), Maximum segment size, No-Operation (NOP), Window scale, No-Operation (NOP), No-Operation (NOP), SACK permitted',[to+20,12],'tcp.options',[
+    N('TCP Option - Maximum segment size: 1460 bytes',[to+20,4],'tcp.option_kind'),N('TCP Option - No-Operation (NOP)',[to+24,1]),N('TCP Option - Window scale: 7 (multiply by 128)',[to+25,3]),
+    N('TCP Option - No-Operation (NOP)',[to+28,1]),N('TCP Option - No-Operation (NOP)',[to+29,1]),N('TCP Option - SACK permitted',[to+30,2])]));
+  kids.push(N('[Timestamps]',null,null,[N(`[Time since first frame in this TCP stream: ${(t-0.013488).toFixed(9)} seconds]`),N(`[Time since previous frame in this TCP stream: ${o.dt.toFixed(9)} seconds]`)]));
+  if(no!==5)kids.push(N('[SEQ/ACK analysis]',null,null,[...(o.flags&16?[N(`[This is an ACK to the segment in frame: ${o.ackOf}]`),N(`[The RTT to ACK the segment was: ${o.rtt} seconds]`)]:[]),N('[iRTT: 0.027807000 seconds]'),...(pl.length?[N(`[Bytes in flight: ${pl.length}]`),N(`[Bytes sent since last PSH flag: ${pl.length}]`)]:[])]));
+  if(pl.length)kids.push(N(`TCP payload (${pl.length} bytes)`,[to+hl,pl.length],'tcp.payload'));
+  const tcp=N(`Transmission Control Protocol, Src Port: ${sp}, Dst Port: ${dp}, Seq: ${rel}${o.flags&16?`, Ack: ${rack}`:''}, Len: ${pl.length}`,[to,hl],'tcp',kids);
+  const layers=[eth,ip,tcp];const ho=b.length;b.push(...pl);
+  const P=new Set(['frame','eth','ethertype','ip','tcp']);
+  const F={'eth.src':ms.mac,'eth.dst':md.mac,'eth.addr':[ms.mac,md.mac],'eth.type':0x0800,'ip.src':s,'ip.dst':d,'ip.addr':[s,d],'ip.ttl':ttl,'ip.proto':6,'ip.len':20+hl+pl.length,'ip.id':o.id,
+    'tcp.srcport':sp,'tcp.dstport':dp,'tcp.port':[sp,dp],'tcp.seq':rel,'tcp.ack':rack,'tcp.len':pl.length,'tcp.stream':0,'tcp.window_size':calc,'tcp.flags':o.flags,
+    'tcp.flags.syn':o.flags&2?1:0,'tcp.flags.ack':o.flags&16?1:0,'tcp.flags.fin':o.flags&1?1:0,'tcp.flags.push':o.flags&8?1:0,'tcp.flags.reset':o.flags&4?1:0};
+  let info=`${sp} → ${dp} [${flagsTxt}] Seq=${rel}${o.flags&16?` Ack=${rack}`:''} Win=${calc} Len=${pl.length}${o.flags&2?' MSS=1460 WS=128 SACK_PERM':''}`,proto='TCP',protos='eth:ethertype:ip:tcp',lay={app:'—',tr:'TCP',inet:'IPv4',link:'Ethernet II'};
+  if(o.http==='req'){P.add('http');proto='HTTP';info='GET /index.html HTTP/1.1';protos+=':http';lay.app='HTTP';
+    let off=ho;const lines=[];
+    REQL.forEach((l,i)=>{const L=l.length+2;
+      if(i===0)lines.push(N(`${l}\\r\\n`,[off,L],'http.request.line',[N('Request Method: GET',[off,3],'http.request.method'),N('Request URI: /index.html',[off+4,11],'http.request.uri'),N('Request Version: HTTP/1.1',[off+16,8],'http.request.version')]));
+      else{const k=l.split(':')[0].toLowerCase();const f={host:'http.host','user-agent':'http.user_agent',accept:'http.accept','accept-language':'http.accept_language','accept-encoding':'http.accept_encoding',connection:'http.connection'}[k]||'http.request.line';
+        lines.push(N(`${l}\\r\\n`,[off,L],f));}
+      off+=L;});
+    lines.push(N('\\r\\n',[off,2],'http.request.line_end'),N('[Full request URI: http://www.ejemplo.test/index.html]',null,'http.request.full_uri'),N('[HTTP request 1/1]',null,'http.request_number'),N('[Response in frame: 10]',null,'http.response_in'));
+    layers.push(N('Hypertext Transfer Protocol',[ho,pl.length],'http',lines));
+    Object.assign(F,{'http.request':1,'http.request.method':'GET','http.request.uri':'/index.html','http.request.version':'HTTP/1.1','http.host':SRV.host,'http.user_agent':REQL[2].slice(12),'http.request.full_uri':'http://www.ejemplo.test/index.html'});}
+  if(o.http==='res'){P.add('http');P.add('data-text-lines');proto='HTTP';info='HTTP/1.1 200 OK  (text/html)';protos+=':http:data-text-lines';lay.app='HTTP';
+    let off=ho;const lines=[];
+    RESL.forEach((l,i)=>{const L=l.length+2;
+      if(i===0)lines.push(N(`${l}\\r\\n`,[off,L],'http.response.line',[N('Response Version: HTTP/1.1',[off,8],'http.response.version'),N('Status Code: 200',[off+9,3],'http.response.code'),N('[Status Code Description: OK]',null,'http.response.code.desc'),N('Response Phrase: OK',[off+13,2],'http.response.phrase')]));
+      else{const k=l.split(':')[0].toLowerCase();const f={date:'http.date',server:'http.server','last-modified':'http.last_modified','content-length':'http.content_length_header','content-type':'http.content_type',connection:'http.connection'}[k]||'http.response.line';
+        lines.push(N(`${l}\\r\\n`,[off,L],f,k==='content-length'?[N(`[Content length: ${BODYB.length}]`,null,'http.content_length')]:[]));}
+      off+=L;});
+    lines.push(N('\\r\\n',[off,2],'http.response.line_end'),N('[HTTP response 1/1]',null,'http.response_number'),N('[Time since request: 0.030343000 seconds]',null,'http.time'),
+      N('[Request in frame: 8]',null,'http.request_in'),N('[Request URI: /index.html]',null,'http.response_for.uri'),N('[Full request URI: http://www.ejemplo.test/index.html]',null,'http.response_for.uri_full'),
+      N(`File Data: ${BODYB.length} bytes`,[off+2,BODYB.length],'http.file_data'));
+    layers.push(N('Hypertext Transfer Protocol',[ho,off+2-ho],'http',lines));
+    const bo=off+2;let bb=bo;const bl=BODY.split('\n').slice(0,-1).map(l=>{const n=strB(l+'\n').length;const nd=N(`${l}\\n`,[bb,n],'data-text-lines.line');bb+=n;return nd;});
+    layers.push(N(`Line-based text data: text/html (${bl.length} lines)`,[bo,BODYB.length],'data-text-lines',bl));
+    Object.assign(F,{'http.response':1,'http.response.code':200,'http.response.phrase':'OK','http.content_type':'text/html; charset=UTF-8','http.content_length':BODYB.length,'http.server':'Apache/2.4.62 (Debian)'});}
+  if(b.length<60)pad(b,eth);
+  finish({no,t,src:s,dst:d,proto,info,color:'http',rule:RULE.http,protos,mv:c2s?['PC1','SRV']:['SRV','PC1'],lay,P,F},b,layers);
+}
+/* La captura: 11 paquetes */
+arpP(1,0.000000,true);
+arpP(2,0.000611,false);
+dnsP(3,0.000702,false);
+dnsP(4,0.012935,true);
+tcpP(5,0.013488,{c2s:true,flags:2,seq:CISN,ack:0,win:64240,id:0x4c1a,dt:0});
+tcpP(6,0.041207,{c2s:false,flags:18,seq:SISN,ack:CISN+1,win:65160,id:0x0000,dt:0.027719,ackOf:5,rtt:'0.027719000'});
+tcpP(7,0.041295,{c2s:true,flags:16,seq:CISN+1,ack:SISN+1,win:502,id:0x4c1b,dt:0.000088,ackOf:6,rtt:'0.000088000'});
+tcpP(8,0.041533,{c2s:true,flags:24,seq:CISN+1,ack:SISN+1,win:502,id:0x4c1c,dt:0.000238,ackOf:6,rtt:'0.000326000',pl:REQB,http:'req'});
+tcpP(9,0.069842,{c2s:false,flags:16,seq:SISN+1,ack:CISN+1+REQB.length,win:509,id:0x9e2a,dt:0.028309,ackOf:8,rtt:'0.028309000'});
+tcpP(10,0.071876,{c2s:false,flags:24,seq:SISN+1,ack:CISN+1+REQB.length,win:509,id:0x9e2b,dt:0.002034,ackOf:8,rtt:'0.030343000',pl:RESB,http:'res'});
+tcpP(11,0.071931,{c2s:true,flags:16,seq:CISN+1+REQB.length,ack:SISN+1+RESB.length,win:501,id:0x4c1d,dt:0.000055,ackOf:10,rtt:'0.000055000'});
+const PKN=n=>PK[n-1];
+const LAYER_OF={frame:null,eth:'link',arp:'link',ip:'inet',udp:'tr',tcp:'tr',dns:'app',http:'app','data-text-lines':'app'};
+const FNAME={frame:'Frame',eth:'Ethernet',arp:'Address Resolution Protocol',ip:'Internet Protocol Version 4',udp:'User Datagram Protocol',tcp:'Transmission Control Protocol',dns:'Domain Name System',http:'Hypertext Transfer Protocol','data-text-lines':'Line-based text data'};
+
+/* ======================================================================
+   MOTOR DE FILTROS DE VISUALIZACIÓN (subconjunto de la sintaxis de Wireshark)
+   ====================================================================== */
+const PROTOS=['frame','eth','ethertype','arp','ip','udp','tcp','dns','http','data-text-lines','icmp','ipv6','tls','dhcp','ssh','ftp','smtp','quic','mdns','ntp','snmp','telnet','imap','pop','http2','data'];
+const FIELDS={'frame.number':'u','frame.len':'u','frame.protocols':'s',
+  'eth.src':'mac','eth.dst':'mac','eth.addr':'mac','eth.type':'u',
+  'arp.opcode':'u','arp.src.hw_mac':'mac','arp.dst.hw_mac':'mac','arp.src.proto_ipv4':'ip','arp.dst.proto_ipv4':'ip',
+  'ip.src':'ip','ip.dst':'ip','ip.addr':'ip','ip.ttl':'u','ip.proto':'u','ip.len':'u','ip.id':'u',
+  'tcp.srcport':'u','tcp.dstport':'u','tcp.port':'u','tcp.seq':'u','tcp.ack':'u','tcp.len':'u','tcp.stream':'u','tcp.window_size':'u','tcp.flags':'u',
+  'tcp.flags.syn':'b','tcp.flags.ack':'b','tcp.flags.fin':'b','tcp.flags.push':'b','tcp.flags.reset':'b',
+  'udp.srcport':'u','udp.dstport':'u','udp.port':'u','udp.length':'u','udp.stream':'u',
+  'dns.qry.name':'s','dns.a':'ip','dns.id':'u','dns.flags.response':'b','dns.count.answers':'u',
+  'http.request':'p','http.response':'p','http.request.method':'s','http.request.uri':'s','http.request.version':'s','http.host':'s','http.user_agent':'s',
+  'http.response.code':'u','http.response.phrase':'s','http.content_type':'s','http.content_length':'u','http.server':'s','http.request.full_uri':'s'};
+class FErr extends Error{}
+function tokenize(s){
+  const T=[];let i=0;const KW={eq:'==',ne:'!=',gt:'>',lt:'<',ge:'>=',le:'<=',contains:'contains',matches:'matches'};
+  while(i<s.length){const c=s[i];
+    if(/\s/.test(c)){i++;continue;}
+    if(c==='('||c===')'){T.push({t:c,v:c});i++;continue;}
+    const two=s.slice(i,i+2);
+    if(two==='&&'){T.push({t:'and',v:'&&'});i+=2;continue;}
+    if(two==='||'){T.push({t:'or',v:'||'});i+=2;continue;}
+    if(['==','!=','>=','<='].includes(two)){T.push({t:'op',v:two});i+=2;continue;}
+    if(c==='>'||c==='<'){T.push({t:'op',v:c});i++;continue;}
+    if(c==='!'){T.push({t:'not',v:'!'});i++;continue;}
+    if(c==='"'){let j=i+1,v='';while(j<s.length&&s[j]!=='"'){if(s[j]==='\\'&&j+1<s.length){v+=s[j+1];j+=2;continue;}v+=s[j++];}
+      if(j>=s.length)throw new FErr('The final quote was missing from a quoted string.');T.push({t:'str',v});i=j+1;continue;}
+    const m=s.slice(i).match(/^[A-Za-z0-9_.:\-\/]+/);
+    if(m){const w=m[0];if(w==='and'||w==='or'||w==='not')T.push({t:w,v:w});else if(KW[w])T.push({t:'op',v:KW[w],raw:w});else T.push({t:'word',v:w});i+=w.length;continue;}
+    throw new FErr(`"${c}" was unexpected in this context.`);}
+  return T;
+}
+function parseVal(name,typ,tok,op){
+  const v=tok.v;
+  if(op==='contains'||op==='matches'){if(typ==='s'||typ===undefined)return v;throw new FErr(`"${name}" cannot be used with "${op}".`);}
+  if(typ==='u'){if(/^0x[0-9a-f]+$/i.test(v))return parseInt(v,16);if(/^\d+$/.test(v))return Number(v);throw new FErr(`"${v}" is not a valid number.`);}
+  if(typ==='b'){if(v==='1'||v==='true'||v==='True')return 1;if(v==='0'||v==='false'||v==='False')return 0;throw new FErr(`"${v}" is not a valid boolean.`);}
+  if(typ==='ip'){const m=v.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
+    if(!m||m.slice(1,5).some(x=>+x>255)||(m[5]&&+m[5]>32))throw new FErr(`"${v}" is not a valid hostname or IPv4 address.`);
+    const n=m.slice(1,5).reduce((a,o)=>a*256+Number(o),0),p=m[5]?+m[5]:32;return{n,p};}
+  if(typ==='mac'){const h=v.replace(/[:.\-]/g,'');if(!/^[0-9a-fA-F]{12}$/.test(h))throw new FErr(`"${v}" is not a valid Ethernet address.`);return h.toLowerCase().match(/../g).join(':');}
+  return v;
+}
+function parseFilter(src){
+  const T=tokenize(src);let i=0;const pk=()=>T[i],tk=()=>T[i++];
+  const unexp=t=>new FErr(t?`"${t.v}" was unexpected in this context.`:'Unexpected end of filter expression.');
+  function orE(){let l=andE();while(pk()&&pk().t==='or'){tk();l={k:'or',l,r:andE()};}return l;}
+  function andE(){let l=notE();while(pk()&&pk().t==='and'){tk();l={k:'and',l,r:notE()};}return l;}
+  function notE(){if(pk()&&pk().t==='not'){tk();return{k:'not',e:notE()};}return prim();}
+  function prim(){const t=tk();if(!t)throw unexp();
+    if(t.t==='('){const e=orE();const c=tk();if(!c||c.t!==')')throw unexp(c);return e;}
+    if(t.t==='word'){const name=t.v,typ=FIELDS[name],isP=PROTOS.includes(name);
+      if(!typ&&!isP)throw new FErr(`"${name}" is neither a field nor a protocol name.`);
+      const o=pk();if(o&&o.t==='op'){tk();const v=tk();if(!v)throw unexp();if(v.t!=='word'&&v.t!=='str')throw unexp(v);
+        if(isP&&o.v!=='contains'&&o.v!=='matches')throw new FErr(`"${name}" is a protocol and cannot be compared using "${o.raw||o.v}".`);
+        if(typ==='p')throw new FErr(`"${name}" only indicates that the field is present and cannot be compared using "${o.raw||o.v}".`);
+        return{k:'cmp',name,op:o.v,typ:isP?'proto':typ,val:parseVal(name,isP?undefined:typ,v,o.v)};}
+      return{k:'has',name,isP};}
+    throw unexp(t);}
+  if(!T.length)throw new FErr('Unexpected end of filter expression.');
+  const e=orE();if(i<T.length)throw unexp(T[i]);return e;
+}
+function ip2n(s){return s.split('.').reduce((a,o)=>a*256+Number(o),0);}
+function evalF(e,p){
+  switch(e.k){case 'or':return evalF(e.l,p)||evalF(e.r,p);case 'and':return evalF(e.l,p)&&evalF(e.r,p);case 'not':return !evalF(e.e,p);
+    case 'has':return e.isP?p.P.has(e.name):p.F[e.name]!==undefined;}
+  if(e.typ==='proto'){const s=p.P.has(e.name)?p.str:'';return e.op==='contains'?s.includes(e.val):new RegExp(e.val,'i').test(s);}
+  const raw=p.F[e.name];const vals=raw===undefined?[]:[].concat(raw);
+  const eq=v=>{if(e.typ==='ip'){const n=ip2n(v),d=2**(32-e.val.p);return Math.floor(n/d)===Math.floor(e.val.n/d);}return v===e.val;};
+  switch(e.op){case '==':return vals.some(eq);case '!=':return !vals.some(eq);
+    case '>':return vals.some(v=>(e.typ==='ip'?ip2n(v):v)>(e.typ==='ip'?e.val.n:e.val));case '<':return vals.some(v=>(e.typ==='ip'?ip2n(v):v)<(e.typ==='ip'?e.val.n:e.val));
+    case '>=':return vals.some(v=>(e.typ==='ip'?ip2n(v):v)>=(e.typ==='ip'?e.val.n:e.val));case '<=':return vals.some(v=>(e.typ==='ip'?ip2n(v):v)<=(e.typ==='ip'?e.val.n:e.val));
+    case 'contains':return vals.some(v=>String(v).includes(e.val));case 'matches':{let r;try{r=new RegExp(e.val,'i');}catch(x){return false;}return vals.some(v=>r.test(String(v)));}}
+  return false;
+}
+const FCACHE={};
+function compile(src){src=String(src).trim();if(FCACHE[src])return FCACHE[src];let r;
+  try{const ast=parseFilter(src);r={ok:true,fn:p=>evalF(ast,p)};}catch(x){r={ok:false,err:x instanceof FErr?x.message:'Invalid filter.'};}
+  return FCACHE[src]=r;}
+const setOf=src=>{const c=compile(src);return c.ok?PK.filter(c.fn).map(p=>p.no):null;};
+
+/* ======================================================================
+   BLOQUES
+   ====================================================================== */
+const P1='Comunicación guiada', PR='Comprueba';
+const WS_DONE={open:true,view:'list',iface:'br0',capturing:false,count:11};
+const BLOCKS=[
+/* ---------------------------------------------------------------- 1 */
+{id:1,name:'Capturar con Wireshark',
+ doneMsg:'Wireshark captura los paquetes que pasan por las tarjetas de red del equipo donde se ejecuta. Como PC-2 está en medio del cable, ve toda la conversación de PC-1 con el servidor.',
+ steps:[
+  {ph:P1,start:true,text:'En esta red, <b>PC-1</b> no está conectado directamente al router: su cable pasa por <b>PC-2</b>, que tiene dos tarjetas de red unidas en un <b>puente</b> (<code>br0</code>) y reenvía las tramas sin cambiarlas. Todo lo que envía o recibe PC-1 pasa por PC-2. Vas a usar <b>Wireshark</b> en PC-2 para ver ese tráfico.',seq:[]},
+  {ph:P1,text:'Haz clic en <b>PC-2</b>, en el esquema de la red, para ver su pantalla.',seq:[],q:{type:'act',do:'openPC',dev:'PC2'}},
+  {ph:P1,text:'Es un Ubuntu. Abre <b>Wireshark</b> con su icono azul del panel de la izquierda.',seq:[{screen:'PC2'}],q:{type:'act',do:'openWS'}},
+  {ph:P1,text:'<b>Pantalla de bienvenida:</b> Wireshark muestra las interfaces de red de PC-2. La línea pequeña de la derecha indica si hay tráfico. <code>br0</code> es el <b>puente</b> que une las dos tarjetas: por ahí pasa todo lo de PC-1.',seq:[{ws:{open:true,view:'welcome'}}]},
+  {ph:P1,text:'Haz clic en <code>br0</code> y pulsa el botón azul <b>Iniciar captura</b>, el primero de la barra de iconos. También puedes hacer doble clic en <code>br0</code>.',seq:[],q:{type:'act',do:'start',iface:'br0'}},
+  {ph:P1,text:'<b>Capturando:</b> la lista está vacía porque PC-1 todavía no ha hecho nada. Abajo, la barra de estado indica que la captura está en marcha, y en el esquema PC-2 aparece en rojo.',seq:[{ws:{view:'list',iface:'br0',capturing:true,count:0}}]},
+  {ph:P1,text:'PC-1 abre en su navegador <code>http://www.ejemplo.test/index.html</code>. Antes necesita dos cosas: la MAC de su puerta de enlace (<b>ARP</b>, paquetes 1 y 2) y la IP del servidor (<b>DNS</b>, paquetes 3 y 4). Mira cómo aparecen en Wireshark al pasar por PC-2.',seq:[{cap:[1,4]}]},
+  {ph:P1,text:'<b>Conexión TCP:</b> PC-1 abre una conexión con el servidor, en el puerto 80, con el saludo en tres pasos: <code>SYN</code>, <code>SYN, ACK</code> y <code>ACK</code> (paquetes 5, 6 y 7).',seq:[{cap:[5,7]}]},
+  {ph:P1,text:'<b>HTTP:</b> PC-1 pide la página (<code>GET</code>, paquete 8) y el servidor la envía (<code>200 OK</code>, paquete 10). Los paquetes 9 y 11 son confirmaciones de TCP. Si haces clic en PC-1 verás la página en su navegador.',seq:[{cap:[8,11]},{web:'loaded'}]},
+  {ph:P1,text:'La comunicación ha terminado. Detén la captura con el <b>cuadrado rojo</b> de la barra de iconos.',seq:[],q:{type:'act',do:'stop'}},
+  {ph:P1,text:'<b>Captura detenida.</b> Cada fila es un paquete: número (No.), tiempo desde el primero, origen, destino, protocolo, longitud en bytes e información. Los colores los pone Wireshark según el protocolo.',seq:[{ws:{capturing:false}}]},
+  {ph:PR,text:'¿Por qué Wireshark en PC-2 ha podido ver los paquetes de PC-1?',seq:[],
+   q:{type:'choice',answer:'a',options:[{id:'a',label:'Porque los paquetes de PC-1 pasan por las tarjetas de red de PC-2'},{id:'b',label:'Porque Wireshark puede ver el tráfico de cualquier equipo de Internet'},{id:'c',label:'Porque PC-1 envía una copia de cada paquete a PC-2'}],
+      wrong:{b:'Wireshark solo ve lo que llega a las tarjetas de red del equipo donde se ejecuta. Desde cualquier otro sitio de Internet no verías nada de esta conversación.',c:'PC-1 no sabe nada de PC-2: envía sus tramas al router, y simplemente pasan por PC-2.'}}},
+  {ph:PR,text:'¿Cuántos paquetes se han capturado en total? Míralo en la barra de estado de Wireshark, abajo.',seq:[],
+   q:{type:'value',kind:'int',answer:'11',wrong:{'2':'Esos son los que llevan HTTP. Cuenta todos los paquetes.','7':'Esos son los TCP. Cuenta todos los paquetes.',_:'Mira abajo, en la barra de estado: «Paquetes: …».'}}},
+  {ph:P1,text:'<b>Once paquetes:</b> 2 ARP, 2 DNS, 5 TCP y 2 HTTP según la columna Protocolo. Ninguno iba dirigido a PC-2, pero todos han pasado por él.',seq:[]},
+ ]},
+/* ---------------------------------------------------------------- 2 */
+{id:2,name:'Filtrar los paquetes HTTP',
+ doneMsg:'El filtro de visualización oculta los paquetes que no te interesan, sin borrarlos. Se escribe con nombres de protocolos y campos en minúsculas (<code>http</code>, <code>ip.addr</code>…) y se combina con <code>&&</code>, <code>||</code> y <code>!</code>.',
+ init:{screen:'PC2',web:'loaded',ws:WS_DONE},
+ steps:[
+  {ph:P1,start:true,text:'Con 11 paquetes es fácil, pero una captura real tiene miles. El <b>filtro de visualización</b> (la barra que está debajo de los iconos) oculta los paquetes que no te interesan, sin borrarlos.',seq:[]},
+  {ph:P1,text:'Escribe <code>http</code> en la barra del filtro y pulsa Enter.',seq:[],q:{type:'filter',expect:[8,10],def:'http'}},
+  {ph:P1,text:'<b>Solo HTTP:</b> quedan 2 paquetes, la petición <code>GET</code> y la respuesta <code>200 OK</code>. La barra se pone <b>verde</b> cuando el filtro es válido, y abajo pone «Mostrado: 2». Los otros 9 siguen en la captura: solo están ocultos.',seq:[{filterFrom:1}]},
+  {ph:P1,text:'<b>Un detalle:</b> en la lista sin filtrar, el saludo TCP (5, 6 y 7) también era verde. El color verde de Wireshark marca todo lo que usa el <b>puerto 80</b>, pero el filtro <code>http</code> solo muestra los paquetes que llevan <b>datos</b> HTTP.',seq:[]},
+  {ph:P1,text:'Ahora escribe el filtro mal a propósito: <code>htp</code>, y pulsa Enter.',seq:[],q:{type:'act',do:'badfilter'}},
+  {ph:P1,text:'<b>Barra roja:</b> el filtro no es válido, así que Wireshark no lo aplica y sigue mostrando el anterior. Abajo explica el error: <code>htp</code> no es ni un campo ni un protocolo. Los nombres van en minúsculas: <code>HTTP</code> tampoco valdría.',seq:[{ws:{text:'htp'}}]},
+  {ph:PR,text:'Escribe un filtro que muestre solo los paquetes <b>DNS</b>.',seq:[],q:{type:'filter',expect:[3,4],def:'dns',hint:'El nombre del protocolo, en minúsculas.'}},
+  {ph:P1,text:'<b>Correcto:</b> la consulta (3) y la respuesta (4). Aquí también valdría <code>udp</code>, porque en esta captura DNS es lo único que viaja sobre UDP.',seq:[{filterFrom:6}]},
+  {ph:PR,text:'Muestra todos los paquetes que van al servidor web <b>o vienen de él</b> (<code>198.51.100.20</code>).',seq:[],
+   q:{type:'filter',expect:[5,6,7,8,9,10,11],def:'ip.addr == 198.51.100.20',hint:'Usa <code>ip.addr ==</code> seguido de la IP: <code>ip.addr</code> vale tanto para el origen como para el destino.',
+      why:{'5,7,8,11':'Solo salen los que van al servidor (los de <code>ip.dst</code>). Usa <code>ip.addr</code> para incluir también los que vuelven.','6,9,10':'Solo salen los que vienen del servidor (los de <code>ip.src</code>). Usa <code>ip.addr</code> para incluir también los que van.'}}},
+  {ph:P1,text:'<b>7 paquetes en los dos sentidos.</b> Los filtros se combinan con <code>&&</code> (y), <code>||</code> (o) y <code>!</code> (no). Por ejemplo, <code>tcp && !http</code> muestra los TCP que no llevan HTTP.',seq:[{filterFrom:8}]},
+  {ph:PR,text:'¿Qué filtro mostraría <b>solo la petición GET</b>? Puedes probarlos en Wireshark antes de responder.',seq:[],
+   q:{type:'choice',mono:true,answer:'a',options:[{id:'a',label:'http.request'},{id:'b',label:'http.response'},{id:'c',label:'tcp.port == 80'},{id:'d',label:'arp'}],
+      wrong:{b:'Ese muestra las respuestas del servidor (el 200 OK).',c:'Ese muestra los 7 paquetes de la conexión con el puerto 80, no solo la petición.',d:'Ese muestra los paquetes ARP.'}}},
+  {ph:P1,text:'<code>http.request</code> muestra las peticiones y <code>http.response</code>, las respuestas. Dejo puesto el filtro <code>http</code> para el bloque siguiente.',seq:[{ws:{applied:'http',text:'http'}}]},
+ ]},
+/* ---------------------------------------------------------------- 3 */
+{id:3,name:'Las capas de un paquete',
+ doneMsg:'Wireshark enseña cada paquete capa a capa: <b>Ethernet II</b> (acceso a la red) lleva dentro <b>IPv4</b> (Internet), que lleva <b>TCP</b> (transporte), que lleva <b>HTTP</b> (aplicación). Es el encapsulamiento.',
+ init:{screen:'PC2',web:'loaded',ws:Object.assign({},WS_DONE,{applied:'http',text:'http'})},
+ steps:[
+  {ph:P1,start:true,text:'Ahora vas a abrir un paquete por dentro. Wireshark lo enseña en tres paneles: arriba, la <b>lista</b>; en medio, el <b>detalle</b> capa a capa; abajo, los <b>bytes</b> tal y como viajaron por el cable.',seq:[]},
+  {ph:P1,text:'Haz clic en el paquete <b>8</b>, la petición <code>GET</code>.',seq:[],q:{type:'act',do:'select',no:8}},
+  {ph:P1,text:'<b>Panel de detalle</b> (en medio): cada línea es una capa, de la más externa (arriba) a la más interna (abajo). En el esquema de arriba, el <b>modelo TCP/IP</b> se ilumina con la capa de la línea que selecciones.',seq:[{select:8}]},
+  {ph:P1,text:'Haz clic en la primera línea del detalle: <b>Frame 8</b>.',seq:[],q:{type:'act',do:'node',k:'frame'}},
+  {ph:P1,text:'<b>Frame</b> no es una capa de la red: son datos que añade Wireshark al capturar (número, hora de llegada, tamaño, interfaz). Mira la línea <code>[Protocols in frame: eth:ethertype:ip:tcp:http]</code>: es la lista de capas del paquete, de fuera hacia dentro.',seq:[{node:'frame'},{expand:['frame']}]},
+  {ph:P1,text:'Haz clic en la línea <b>Ethernet II</b>.',seq:[],q:{type:'act',do:'node',k:'eth'}},
+  {ph:P1,text:'<b>Ethernet II → capa de acceso a la red.</b> Lleva la <b>MAC de destino</b> (Cisco_12:34:56), la <b>MAC de origen</b> (la de PC-1) y el campo <b>Type: IPv4</b>, que dice qué va dentro. En el panel de bytes se resaltan los 14 primeros: la cabecera Ethernet.',seq:[{node:'eth'},{expand:['eth']}]},
+  {ph:P1,text:'Haz clic en la línea <b>Internet Protocol Version 4</b>.',seq:[],q:{type:'act',do:'node',k:'ip'}},
+  {ph:P1,text:'<b>Internet Protocol Version 4 → capa de Internet.</b> Lleva la <b>IP de origen</b> (192.168.10.10, PC-1), la <b>IP de destino</b> (198.51.100.20, el servidor: el destino final), el <b>TTL</b> y el campo <b>Protocol: TCP (6)</b>, que dice qué va dentro.',seq:[{node:'ip'},{expand:['ip']}]},
+  {ph:PR,text:'Despliega <b>Transmission Control Protocol</b> con su triángulo y haz clic en el campo del <b>puerto de destino</b>.',seq:[],
+   q:{type:'field',answer:'tcp.dstport',wrong:{'tcp.srcport':'Ese es el puerto de origen: el que eligió PC-1 al azar (51432).','ip.dst':'Esa es la IP de destino, de la capa de Internet. El puerto está en la capa de transporte (TCP).','tcp.stream':'Ese número lo pone Wireshark para agrupar las conversaciones.',_:'Busca la línea «Destination Port» dentro de Transmission Control Protocol.'}}},
+  {ph:P1,text:'<b>Transmission Control Protocol → capa de transporte.</b> Puerto de origen <code>51432</code> (lo eligió PC-1) y de destino <code>80</code> (el del servidor web). También van los números de secuencia y de acuse y las <b>flags</b> (aquí PSH y ACK) con las que TCP controla la conexión.',seq:[{expand:['tcp']},{node:'tcp>tcp.dstport'}]},
+  {ph:P1,text:'Haz clic en la línea <b>Hypertext Transfer Protocol</b>.',seq:[],q:{type:'act',do:'node',k:'http'}},
+  {ph:P1,text:'<b>Hypertext Transfer Protocol → capa de aplicación.</b> Es el mensaje que escribió el navegador, en texto: <code>GET /index.html HTTP/1.1</code>, el <code>Host</code> (el nombre de la web), el navegador (<code>User-Agent</code>)… En el panel de bytes, a la derecha, se puede leer tal cual.',seq:[{node:'http'},{expand:['http']}]},
+  {ph:PR,text:'La trama de este paquete va dirigida a la MAC <code>00:00:0c:12:34:56</code>. ¿De quién es esa MAC?',seq:[],
+   q:{type:'choice',answer:'a',options:[{id:'a',label:'Del router R1, la puerta de enlace de PC-1'},{id:'b',label:'Del servidor web'},{id:'c',label:'De PC-2'}],
+      wrong:{b:'El servidor está en otra red: la trama va a la puerta de enlace, el router. El servidor solo aparece en la IP de destino.',c:'PC-2 es un puente transparente: las tramas pasan por él, pero no van dirigidas a él.'}}},
+  {ph:PR,text:'En la capa HTTP, señala el campo donde se ve el <b>nombre de la web</b> que pide el navegador.',seq:[],
+   q:{type:'field',answer:'http.host',wrong:{'http.request.uri':'Esa es la ruta del recurso dentro de la web (/index.html). El nombre de la web va en otra cabecera.','http.user_agent':'Ese es el navegador que hace la petición.','http.request.line':'Esa línea no es la del nombre de la web.','http.request.full_uri':'Esa línea la calcula Wireshark juntando dos cabeceras. Busca la cabecera que envía el navegador.',_:'Busca la cabecera que empieza por «Host:».'}}},
+  {ph:P1,text:'<b>Encapsulamiento:</b> HTTP (aplicación) va dentro de TCP (transporte), que va dentro de IPv4 (Internet), que va dentro de una trama Ethernet II (acceso a la red). Cada capa añade su cabecera delante de lo que le entrega la capa de arriba.',seq:[{node:'http>http.host'}]},
+ ]},
+/* ---------------------------------------------------------------- 4 */
+{id:4,name:'HTTP viaja sin cifrar',
+ doneMsg:'Con HTTP, cualquiera que esté en el camino puede leer las peticiones y las páginas. Con HTTPS seguiría viendo las capas de acceso a la red, Internet y transporte, pero la de aplicación iría cifrada.',
+ init:{screen:'PC2',web:'loaded',ws:Object.assign({},WS_DONE,{applied:'http',text:'http',exp:['http']})},
+ steps:[
+  {ph:P1,start:true,text:'HTTP viaja <b>sin cifrar</b>: cualquiera que esté en el camino, como PC-2, puede leerlo todo. Ahora vas a ver la respuesta del servidor.',seq:[]},
+  {ph:P1,text:'Selecciona el paquete <b>10</b>, <code>HTTP/1.1 200 OK</code>.',seq:[],q:{type:'act',do:'select',no:10}},
+  {ph:P1,text:'<b>La respuesta:</b> en HTTP están el código <code>200 OK</code> (todo ha ido bien), el servidor, el tipo de contenido (<code>text/html</code>) y su tamaño. Debajo, <b>Line-based text data</b> contiene la página web entera, en texto plano.',seq:[{select:10},{expand:['http','data-text-lines']},{node:'data-text-lines'}]},
+  {ph:PR,text:'¿Qué <b>título</b> tiene la página web? Es el texto que va entre <code>&lt;title&gt;</code> y <code>&lt;/title&gt;</code>.',seq:[],
+   q:{type:'value',kind:'text',answer:'Instituto de ejemplo',wrong:{_:'Busca la etiqueta <code>&lt;title&gt;</code> en Line-based text data o en la columna de texto del panel de bytes.'}}},
+  {ph:P1,text:'Lo has leído desde PC-2 sin ser el destinatario. Si la web usara <b>HTTPS</b> (puerto 443), Wireshark solo vería datos cifrados en la capa de aplicación.',seq:[]},
+  {ph:P1,text:'Wireshark puede juntar toda la conversación. Haz clic con el <b>botón derecho</b> en el paquete y elige <b>Seguir › Flujo TCP</b> (también está en el menú <b>Analizar</b>).',seq:[],q:{type:'act',do:'follow'}},
+  {ph:P1,text:'<b>Seguir flujo TCP:</b> en rojo, lo que envió el cliente (PC-1); en azul, lo que contestó el servidor. Mira la barra del filtro: Wireshark ha puesto <code>tcp.stream eq 0</code> para mostrar solo esta conversación. Cierra la ventana cuando quieras.',seq:[{follow:true}]},
+  {ph:PR,text:'¿Qué cambiaría si esta web usara <b>HTTPS</b> en lugar de HTTP?',seq:[],
+   q:{type:'choice',answer:'a',options:[{id:'a',label:'PC-2 seguiría capturando los paquetes, pero no podría leer su contenido'},{id:'b',label:'Los paquetes ya no pasarían por PC-2'},{id:'c',label:'Wireshark no podría capturar ningún paquete'}],
+      wrong:{b:'HTTPS no cambia el camino: los paquetes siguen pasando por PC-2.',c:'Wireshark seguiría capturando; lo que no podría es leer los datos, porque irían cifrados.'}}},
+  {ph:PR,text:'Con HTTPS, ¿qué podría seguir viendo PC-2 en Wireshark?',seq:[],
+   q:{type:'choice',answer:'a',options:[{id:'a',label:'Las MAC, las IP de origen y destino y los puertos'},{id:'b',label:'El título de la página'},{id:'c',label:'Las cabeceras HTTP, como Host o User-Agent'}],
+      wrong:{b:'El título va en la página, dentro de la capa de aplicación, que con HTTPS viaja cifrada.',c:'Las cabeceras HTTP son de la capa de aplicación, que con HTTPS viaja cifrada.'}}},
+  {ph:P1,text:'<b>Exacto.</b> HTTPS cifra la capa de aplicación, pero las cabeceras de las capas de acceso a la red, Internet y transporte tienen que ir sin cifrar: si no, los equipos de la red no sabrían a dónde llevar el paquete.',seq:[]},
+ ]},
+/* ---------------------------------------------------------------- 5 */
+{id:5,name:'Exploración libre',free:true,
+ intro:'Wireshark tiene cargada la captura. Prueba filtros, abre paquetes y consigue estos objetivos. Con el botón verde de la barra de iconos puedes volver a capturar.',
+ init:{screen:'PC2',web:'loaded',ws:WS_DONE},
+ objs:[
+  {id:'arp',text:'Muestra solo los paquetes <b>ARP</b>.',hint:'El nombre del protocolo, en minúsculas.',test:ev=>ev.some(e=>e.type==='filter'&&e.set==='1,2')},
+  {id:'syn',text:'Muestra solo los dos paquetes con la flag <b>SYN</b> del saludo TCP.',hint:'<code>tcp.flags.syn == 1</code>',test:ev=>ev.some(e=>e.type==='filter'&&e.set==='5,6')},
+  {id:'srv',text:'Muestra solo lo que el <b>servidor</b> envía a PC-1.',hint:'<code>ip.src ==</code> seguido de la IP del servidor.',test:ev=>ev.some(e=>e.type==='filter'&&e.set==='6,9,10')},
+  {id:'and',text:'Aplica un filtro que combine dos condiciones con <code>&&</code> o <code>||</code>.',hint:'Por ejemplo, <code>tcp && !http</code>.',test:ev=>ev.some(e=>e.type==='filter'&&/&&|\|\||\band\b|\bor\b/.test(e.text))},
+  {id:'host',text:'Selecciona el campo <b>Host</b> de la petición GET y mira sus bytes.',hint:'Paquete 8 › Hypertext Transfer Protocol › Host.',test:ev=>ev.some(e=>e.type==='node'&&e.f==='http.host')},
+ ]},
+];
+
+/* ======================================================================
+   ESCENA Y ACCIONES
+   ====================================================================== */
+function wsBlank(){return{open:false,view:'welcome',ifSel:null,iface:null,capturing:false,count:0,text:'',applied:'',sel:null,exp:[],node:null,follow:false,prevApplied:''};}
+function blankScene(){return{screen:null,web:'blank',ws:wsBlank(),sob:[],fresh:{},animEnd:0};}
+function sceneFromInit(B){const s=blankScene();const I=B&&B.init?clone(B.init):{};if(I.screen)s.screen=I.screen;if(I.web)s.web=I.web;if(I.ws)Object.assign(s.ws,I.ws);return s;}
+const XS={PC1:60,PC2:190,RT:320,WAN:450,SRV:580};
+const PXMS=0.5;
+const ACT={
+  screen(s,v){s.screen=v;},
+  web(s,v){s.web=v;},
+  ws(s,v){Object.assign(s.ws,clone(v));},
+  select(s,v){s.ws.sel=v;},
+  node(s,v){s.ws.node=v;},
+  expand(s,v){v.forEach(k=>{if(!s.ws.exp.includes(k))s.ws.exp.push(k);});},
+  follow(s){s.ws.follow=true;s.ws.prevApplied=s.ws.applied;s.ws.applied='tcp.stream eq 0';s.ws.text='tcp.stream eq 0';},
+  filterFrom(s,v,t,ctx){const q=ctx&&ctx.B.steps[v].q,a=ctx&&ctx.st.ans[v];const f=(a&&a.filter)||(q&&q.def)||'';s.ws.applied=f;s.ws.text=f;},
+  cap(s,v,t){let tt=t;
+    for(let n=v[0];n<=v[1];n++){const p=PKN(n),x0=XS[p.mv[0]],x1=XS[p.mv[1]],d=Math.abs(x1-x0)/PXMS,frac=Math.abs(XS.PC2-x0)/Math.abs(x1-x0);
+      s.sob.push({no:n,x0,x1,t:tt,d});s.fresh['row:'+n]=Math.round(tt+d*frac);tt+=d+180;}
+    s.ws.count=Math.max(s.ws.count,v[1]);return tt-t;},
+};
+function applyStep(s,step,ctx){
+  s.fresh={};s.sob=[];
+  let t=0,end=0;
+  for(const a of (step.seq||[])){const k=Object.keys(a).find(x=>x!=='wait');const ret=ACT[k](s,a[k],t,ctx)||0;end=Math.max(end,t+ret);t+=ret;}
+  s.animEnd=end?end+400:0;
+}
+function sceneAt(B,idx,st){const s=sceneFromInit(B);for(let i=0;i<=idx;i++)applyStep(s,B.steps[i],{B,st});s._b=B.id;s._i=idx;return s;}
+
+/* ======================================================================
+   DIBUJO DE LA TIRA DE RED (con el modelo TCP/IP)
+   ====================================================================== */
+const SOBCLS={ARP:'l2',DNS:'l7',HTTP:'l7',TCP:'l4'};
+function devSVG(id){const D=NET.dev[id],[x,y]=D.at,s=scene;let g='';
+  if(D.type==='pc')g=`<rect class="mon-r" x="${x-28}" y="${y-24}" width="56" height="38" rx="4"/><rect class="scr" x="${x-24}" y="${y-20}" width="48" height="28" rx="2"/><text class="prm mono" x="${x-19}" y="${y-2}">&gt;_</text><rect class="stand" x="${x-4}" y="${y+14}" width="8" height="6"/><rect class="stand" x="${x-14}" y="${y+20}" width="28" height="3" rx="1.5"/>`;
+  else if(D.type==='router')g=`<circle class="rt" cx="${x}" cy="${y}" r="22"/><path class="rta" d="M${x} ${y-6}V${y-15}m-4 4l4-4 4 4M${x} ${y+6}V${y+15}m-4-4l4 4 4-4M${x-6} ${y}H${x-15}m4-4l-4 4 4 4M${x+6} ${y}H${x+15}m-4-4l4 4-4 4"/>`;
+  else if(D.type==='server')g=`<rect class="srv" x="${x-17}" y="${y-24}" width="34" height="48" rx="4"/><rect class="slot" x="${x-11}" y="${y-16}" width="22" height="3" rx="1.5"/><rect class="slot" x="${x-11}" y="${y-8}" width="22" height="3" rx="1.5"/><rect class="slot" x="${x-11}" y="${y}" width="22" height="3" rx="1.5"/><circle class="led" cx="${x+9}" cy="${y+15}" r="2.5"/>`;
+  else g=`<path class="cld" d="M${x-40} ${y+18}h80a15 15 0 0 0 2-30a22 22 0 0 0-39-12a18 18 0 0 0-33 5a15 15 0 0 0-10 37z"/><text class="cldt" x="${x}" y="${y+8}">Internet</text>`;
+  const rec=id==='PC2'&&s.ws.capturing;
+  const lab=D.type==='cloud'?'':`<text class="dname" x="${x}" y="${y+40}">${D.name}</text><text class="dsub${rec?' rec':''}" x="${x}" y="${y+55}">${rec?'● capturando en br0':D.sub}</text>`;
+  const click=(id==='PC1'||id==='PC2');
+  return `<g class="${click?'node':''}"${click?` data-node="${id}"`:''}><title>${D.name}${click?': haz clic para ver su pantalla':''}</title>${rec?`<circle class="capring" cx="${x}" cy="${y-4}" r="36"/>`:''}${g}${lab}</g>`;}
+function renderStrip(anim){
+  const s=scene,o=[];
+  const RAD={PC1:30,PC2:30,RT:24,WAN:42,SRV:20};
+  NET.links.forEach(([a,b,w])=>o.push(`<line class="lk${w?' wan':''}" x1="${XS[a]+RAD[a]}" y1="96" x2="${XS[b]-RAD[b]}" y2="96"/>`));
+  Object.keys(NET.dev).forEach(d=>o.push(devSVG(d)));
+  const q=curQ();if(q&&q.type==='act'&&q.do==='openPC'&&!animating){const[x,y]=NET.dev[q.dev].at;o.push(`<circle class="hint" cx="${x}" cy="${y-2}" r="40"/>`);}
+  if(anim)s.sob.forEach(b=>{const p=PKN(b.no);o.push(`<g class="sob ${SOBCLS[p.proto]}" data-sob="${b.no}" transform="translate(${b.x0},40)" style="opacity:0"><rect x="-23" y="-9" width="46" height="18" rx="4"/><text x="0" y="0">${p.proto}</text></g>`);});
+  // Modelo TCP/IP
+  const w=s.ws,p=w.sel&&w.view==='list'?PKN(w.sel):null,n=p&&w.node?p.map[w.node]:null,act=n?LAYER_OF[n.top]:null;
+  const rows=[['app','Aplicación','HTTP · DNS'],['tr','Transporte','TCP · UDP'],['inet','Internet','IPv4'],['link','Acceso a la red','Ethernet · ARP']];
+  o.push(`<text class="stkcap" x="680" y="15">MODELO TCP/IP${p?` · PAQUETE ${p.no}`:''}</text>`);
+  rows.forEach(([k,lab,gen],i)=>{const y=22+i*38,pr=p?p.lay[k]:gen;
+    o.push(`<g class="stk ${k}${act===k?' on':''}${p&&pr!=='—'?' has':''}"><rect x="680" y="${y}" width="208" height="34" rx="6"/><text class="ln" x="692" y="${y+21}">${lab}</text><text class="pr mono" x="878" y="${y+21}">${esc(pr)}</text></g>`);});
+  const svg=$('#stage');svg.innerHTML=o.join('');
+  if(anim)s.sob.forEach(b=>{const el=svg.querySelector(`[data-sob="${b.no}"]`);if(!el||!el.animate)return;
+    try{el.animate([{transform:`translate(${b.x0}px,40px)`,opacity:0},{transform:`translate(${b.x0+(b.x1-b.x0)*.06}px,40px)`,opacity:1,offset:.06},{transform:`translate(${b.x0+(b.x1-b.x0)*.94}px,40px)`,opacity:1,offset:.94},{transform:`translate(${b.x1}px,40px)`,opacity:0}],{duration:b.d,delay:b.t,fill:'both',easing:'linear'});}catch(e){}});
+}
+
+/* ======================================================================
+   PANTALLA DEL EQUIPO Y VENTANA DEL ANALIZADOR
+   ====================================================================== */
+const IC={
+  start:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#2f7bd8"/><path d="M3 9h2l1.5-4 2 6 1.5-3H13" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>',
+  stop:'<svg width="16" height="16" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="#d9312b"/></svg>',
+  restart:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#3aa048"/><path d="M11.5 8a3.5 3.5 0 1 1-1-2.5M11 3.5v2.5H8.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>',
+  opts:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="#666" stroke-width="2"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2" stroke="#666" stroke-width="1.6"/></svg>',
+  open:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 4h5l1.5 1.5h6.5v8h-13z" fill="#e7b44c" stroke="#a87b1f"/></svg>',
+  save:'<svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="#6b8fc7"/><rect x="4.5" y="2" width="7" height="4" fill="#e9eef7"/><rect x="4" y="9" width="8" height="5" fill="#fff"/></svg>',
+  close:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="#666" stroke-width="1.8"/></svg>',
+  reload:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M12 2v3H9" stroke="#3b78c4" stroke-width="1.8" fill="none"/></svg>',
+  find:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="#555" stroke-width="1.8"/><path d="M10.5 10.5l4 4" stroke="#555" stroke-width="2"/></svg>',
+  back:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" stroke="#3b78c4" stroke-width="2" fill="none"/></svg>',
+  fwd:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" stroke="#3b78c4" stroke-width="2" fill="none"/></svg>',
+  first:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 3v10M12 3L7 8l5 5" stroke="#3b78c4" stroke-width="2" fill="none"/></svg>',
+  last:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M12 3v10M4 3l5 5-5 5" stroke="#3b78c4" stroke-width="2" fill="none"/></svg>',
+  auto:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 4h10M3 7h10M3 10h6M11 9v5M9 12l2 2 2-2" stroke="#555" stroke-width="1.5" fill="none"/></svg>',
+  color:'<svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="3" fill="#e4ffc7" stroke="#999" stroke-width=".6"/><rect x="2" y="6.5" width="12" height="3" fill="#e7e6ff" stroke="#999" stroke-width=".6"/><rect x="2" y="10" width="12" height="3" fill="#daeeff" stroke="#999" stroke-width=".6"/></svg>',
+  zin:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="#555" stroke-width="1.6"/><path d="M5 7h4M7 5v4M10.5 10.5l3.5 3.5" stroke="#555" stroke-width="1.6"/></svg>',
+  zout:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="#555" stroke-width="1.6"/><path d="M5 7h4M10.5 10.5l3.5 3.5" stroke="#555" stroke-width="1.6"/></svg>',
+  bm:'<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5h8v11L7 9.5l-4 3z" fill="#7aa0d8" stroke="#3b6aa8" stroke-width=".8"/></svg>',
+  apply:'<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7h9M7.5 3.5L11 7l-3.5 3.5" stroke="#3b78c4" stroke-width="1.8" fill="none"/></svg>',
+  wsapp:'<svg width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="5" fill="#1d5fb4"/><path d="M3 13h3l2-6 3 9 2-5h6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>',
+  browser:'<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#2b5c9e"/><path d="M2 11h18M11 2c3 3 3 15 0 18M11 2c-3 3-3 15 0 18" stroke="#cfe3ff" stroke-width="1.2" fill="none"/></svg>',
+  term:'<svg width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="3" width="20" height="16" rx="3" fill="#2a2a31" stroke="#666"/><path d="M5 8l3 3-3 3M10 14h5" stroke="#4ec931" stroke-width="1.6" fill="none"/></svg>',
+  files:'<svg width="22" height="22" viewBox="0 0 22 22"><path d="M2 6h7l2 2h9v11H2z" fill="#e7b44c"/></svg>',
+};
+const TOOLS=[['start','Iniciar captura'],['stop','Detener la captura'],['restart','Reiniciar la captura'],['opts','Opciones de captura'],'|',['open','Abrir'],['save','Guardar'],['close','Cerrar'],['reload','Recargar'],'|',['find','Buscar un paquete'],['back','Ir al paquete anterior'],['fwd','Ir al paquete siguiente'],['first','Ir al primer paquete'],['last','Ir al último paquete'],['auto','Desplazamiento automático'],'|',['color','Colorear la lista de paquetes'],['zin','Ampliar'],['zout','Reducir']];
+const MENUS=['Archivo','Editar','Visualización','Ir','Captura','Analizar','Estadísticas','Telefonía','Inalámbrico','Herramientas','Ayuda'];
+const IFACES=[['br0',1],['enp0s3',1],['enp0s8',1],['any',1],['Loopback: lo',0],['nflog',0],['nfqueue',0]];
+const IFWRONG={'enp0s3':'enp0s3 es la tarjeta que va hacia PC-1: también verías su tráfico, pero en este ejercicio vamos a capturar en <code>br0</code>, el puente que une las dos tarjetas.','enp0s8':'enp0s8 es la tarjeta que va hacia el router: también verías el tráfico, pero en este ejercicio vamos a capturar en <code>br0</code>, el puente que une las dos tarjetas.','any':'<code>any</code> captura de todas las interfaces a la vez y verías cada paquete repetido. Usa <code>br0</code>.','Loopback: lo':'<code>lo</code> es la interfaz de bucle local: solo ve el tráfico de PC-2 consigo mismo.','nflog':'Esa es una interfaz especial del cortafuegos de Linux, no una tarjeta de red.','nfqueue':'Esa es una interfaz especial del cortafuegos de Linux, no una tarjeta de red.'};
+let deskSig='';
+function spark(on,i){if(!on)return '<svg width="90" height="16"><path d="M0 14H90" stroke="#999" fill="none"/></svg>';let d='M0 14';for(let x=6;x<=90;x+=6){const y=14-(((x*7+i*13)%11)*(x%18===0?1:.6));d+=`L${x} ${y.toFixed(1)}`;}return `<svg width="90" height="16"><path d="${d}" stroke="#3a7d3a" stroke-width="1.2" fill="none"/></svg>`;}
+function renderDesk(anim){
+  const s=scene,d=$('#desk'),w=s.ws;
+  const sig=`${s.screen}|${s.screen==='PC2'?w.open:''}|${s.web}`;
+  if(sig!==deskSig){deskSig=sig;wsBodySig='';
+    if(!s.screen){d.innerHTML=`<div class="dempty"><div>Haz clic en un ordenador del esquema de arriba para ver su pantalla.</div><div class="vrow" style="justify-content:center"><button class="btn2" data-scr="PC1">Ver PC-1</button><button class="btn2" data-scr="PC2">Ver PC-2</button></div></div>`;}
+    else{const pc=s.screen;
+      d.innerHTML=`<div class="dtop"><b>Actividades</b><span>${pc==='PC1'?'PC-1':'PC-2'}</span><span>mié 19:20</span></div><div class="dbody"><div class="dock">
+        <button title="Navegador web" data-app="browser" class="${pc==='PC1'?'run':''}">${IC.browser}</button><button title="Terminal" data-app="term">${IC.term}</button>
+        ${pc==='PC2'?`<button title="Wireshark" data-app="ws" id="dockWS" class="${w.open?'run':''}">${IC.wsapp}</button>`:''}<button title="Archivos" data-app="files">${IC.files}</button></div><div class="dmain" id="dmain"></div></div>`;
+      const m=$('#dmain');
+      if(pc==='PC1'){m.innerHTML=s.web==='loaded'?`<div class="ffx"><div class="ffx-tabs"><div class="ffx-tab">Instituto de ejemplo</div></div><div class="ffx-bar">← → ⟳<div class="ffx-url"><span class="ffx-ns">⚠ No seguro</span>www.ejemplo.test/index.html</div></div><div class="ffx-page"><h1>¡Hola desde el servidor web!</h1><p>Esta página ha viajado por HTTP, sin cifrar.</p></div></div>`
+        :`<div class="ffx"><div class="ffx-tabs"><div class="ffx-tab">Nueva pestaña</div></div><div class="ffx-bar">← → ⟳<div class="ffx-url" style="color:#8f8f9d">Buscar o introducir dirección</div></div><div class="ffx-blank">PC-1 todavía no ha abierto ninguna página.</div></div>`;}
+      else if(w.open){m.innerHTML=`<div class="ws" id="ws"><div class="ws-title"><span id="wsTitle"></span><div class="ws-wb"><button title="Minimizar" data-w="min">–</button><button title="Maximizar">□</button><button class="x" title="Cerrar" data-w="min">×</button></div></div>
+        <div class="ws-menu" id="wsMenu">${MENUS.map(x=>`<button data-menu="${x}">${x}</button>`).join('')}</div>
+        <div class="ws-tool" id="wsTool">${TOOLS.map(t=>t==='|'?'<span class="sep"></span>':`<button data-t="${t[0]}" title="${t[1]}">${IC[t[0]]}</button>`).join('')}</div>
+        <div class="ws-filter"><div class="ws-fb" id="wsFb"><button title="Filtros guardados">${IC.bm}</button><input id="wsf" placeholder="Aplique un filtro de visualización … <Ctrl-/>" autocomplete="off" spellcheck="false" aria-label="Filtro de visualización"><button id="wsfx" title="Limpiar el filtro">✕</button><button id="wsfa" title="Aplicar el filtro">${IC.apply}</button></div></div>
+        <div class="ws-body" id="wsBody"></div><div class="ws-status" id="wsStatus"></div><div id="wsPop"></div></div>`;
+        $('#wsf').value=w.text||'';}
+    }
+  }
+  if(s.screen==='PC2'&&w.open)renderWS(anim);
+}
+function displayed(){const w=scene.ws;const c=w.applied?compile(w.applied):null;return PK.slice(0,w.count).filter(p=>!c||!c.ok||c.fn(p));}
+let wsBodySig='';
+function renderWS(anim){
+  if(!$('#ws'))return;
+  const w=scene.ws,q=curQ();
+  $('#wsTitle').textContent=w.view==='welcome'?'El analizador de red Wireshark':w.capturing?`Capturando de ${w.iface}`:w.iface;
+  // barra de iconos
+  $('#wsTool').querySelectorAll('[data-t]').forEach(b=>{const t=b.dataset.t;
+    b.disabled=t==='start'?(w.capturing||(w.view==='welcome'&&!w.ifSel)):t==='stop'?!w.capturing:t==='restart'?w.view==='welcome':!['opts','find','color','zin','zout','first','last','back','fwd','auto'].includes(t)||w.view==='welcome';
+    b.classList.toggle('hintel',!!(q&&q.type==='act'&&((q.do==='start'&&t==='start'&&w.ifSel===q.iface)||(q.do==='stop'&&t==='stop'))));});
+  const dk=$('#dockWS');if(dk)dk.classList.toggle('hintel',!!(q&&q.type==='act'&&q.do==='openWS'));
+  // filtro
+  const fi=$('#wsf');if(document.activeElement!==fi&&fi.value!==w.text)fi.value=w.text||'';
+  paintFilter();
+  fi.disabled=w.view==='welcome';$('#wsFb').classList.toggle('hintel',!!(q&&(q.type==='filter'||(q.type==='act'&&q.do==='badfilter'))));
+  // cuerpo
+  const body=$('#wsBody');
+  if(w.view==='welcome'){
+    body.innerHTML=`<div class="wl"><h2>Bienvenido a Wireshark</h2><div class="wl-sec"><b>Capturar</b><div class="wl-cf">…usando este filtro: <input disabled placeholder="Introduzca un filtro de captura …"><span>Todas las interfaces mostradas ▾</span></div>
+      <ul class="ifl">${IFACES.map(([n,on],i)=>`<li data-if="${esc(n)}" class="${w.ifSel===n?'sel':''}${q&&q.type==='act'&&q.do==='start'&&n===q.iface&&w.ifSel!==n?' hintel':''}"><span>${esc(n)}</span>${spark(on,i)}</li>`).join('')}</ul></div>
+      <div class="wl-sec"><b>Aprender</b><p class="wl-links">Guía del usuario · Wiki · Preguntas y respuestas · Listas de correo · SharkFest · Comunidad · Donar</p><p class="wl-ver">Está ejecutando Wireshark 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).</p></div></div>`;
+    wsBodySig='welcome';
+  }else{
+    if(wsBodySig!=='list'){body.innerHTML=`<div class="pl" id="pl"></div><div class="pd" id="pd"></div><div class="pb" id="pb"></div><div id="wsFollow"></div>`;wsBodySig='list';}
+    renderList(anim);renderDetail();renderBytes();renderFollow();
+  }
+  renderStatus();
+}
+function paintFilter(){const fi=$('#wsf'),fb=$('#wsFb');if(!fi)return;const v=fi.value.trim();fb.classList.remove('ok','bad');if(v){fb.classList.add(compile(v).ok?'ok':'bad');}}
+function renderList(anim){
+  const w=scene.ws,q=curQ(),rows=displayed(),F=anim?scene.fresh:{};
+  const pl=$('#pl');
+  pl.innerHTML=`<table><colgroup><col style="width:44px"><col style="width:78px"><col style="width:150px"><col style="width:150px"><col style="width:66px"><col style="width:64px"><col></colgroup>
+    <thead><tr><th>No.</th><th>Tiempo</th><th>Origen</th><th>Destino</th><th>Protocolo</th><th>Longitud</th><th>Información</th></tr></thead><tbody>${
+    rows.map(p=>{const k='row:'+p.no;const hint=q&&q.type==='act'&&q.do==='select'&&q.no===p.no&&w.sel!==p.no;
+      return `<tr class="c-${p.color}${w.sel===p.no?' sel':''}${hint?' hintel':''}" data-no="${p.no}"${k in F?` data-fx="in" style="animation-delay:${F[k]}ms"`:''}><td>${p.no}</td><td>${p.t.toFixed(6)}</td><td>${esc(p.src)}</td><td>${esc(p.dst)}</td><td>${p.proto}</td><td>${p.len}</td><td>${esc(p.info)}</td></tr>`;}).join('')}</tbody></table>${rows.length?'':`<div class="empty">${w.count?'Ningún paquete coincide con el filtro.':''}</div>`}`;
+  if(anim)Object.entries(F).forEach(([k,t])=>{if(k.startsWith('row:'))setTimeout(()=>{const el=$('#pl');if(el)el.scrollTop=el.scrollHeight;},t+50);});
+}
+function treeHTML(nodes,depth,w,q){return nodes.map(n=>{const open=w.exp.includes(n.key),has=n.k.length;
+  const hint=q&&q.type==='act'&&q.do==='node'&&q.k===n.key&&w.node!==n.key;
+  return `<div class="tl${w.node===n.key?' sel':''}${hint?' hintel':''}" data-k="${esc(n.key)}" style="padding-left:${depth*16}px"><span class="ar" data-tog="${esc(n.key)}">${has?(open?'▾':'▸'):''}</span><span>${esc(n.t)}</span></div>`+(has&&open?treeHTML(n.k,depth+1,w,q):'');}).join('');}
+function renderDetail(){const w=scene.ws,pd=$('#pd');if(!pd)return;const p=w.sel&&displayed().some(x=>x.no===w.sel)?PKN(w.sel):null;pd.innerHTML=p?treeHTML(p.tree,0,w,curQ()):'';const sl=pd.querySelector('.tl.sel');if(sl){const y=sl.getBoundingClientRect().top-pd.getBoundingClientRect().top;if(y<0||y>pd.clientHeight-22)pd.scrollTop+=y-Math.round(pd.clientHeight/3);}}
+function renderBytes(){
+  const w=scene.ws,pb=$('#pb');if(!pb)return;const p=w.sel&&displayed().some(x=>x.no===w.sel)?PKN(w.sel):null;if(!p){pb.innerHTML='';return;}
+  const n=w.node?p.map[w.node]:null,r=n&&n.r;let out='';
+  for(let i=0;i<p.b.length;i+=16){let hex='',asc='';
+    for(let j=0;j<16;j++){const k=i+j;const sp=j===8?' ':'';
+      if(k<p.b.length){const hl=r&&k>=r[0]&&k<r[0]+r[1],hx=h2(p.b[k]),ch=p.b[k]>=32&&p.b[k]<127?String.fromCharCode(p.b[k]):'.';
+        hex+=sp+(hl?`<span class="h">${hx}</span>`:hx)+(j<15?' ':'');asc+=hl?`<span class="h">${esc(ch)}</span>`:esc(ch);}
+      else hex+=sp+'  '+(j<15?' ':'');}
+    out+=`<div>${i.toString(16).padStart(4,'0')}  ${hex}  ${asc}</div>`;}
+  pb.innerHTML=out;const f=pb.querySelector('.h');if(f){const y=f.getBoundingClientRect().top-pb.getBoundingClientRect().top;if(y<0||y>pb.clientHeight-20)pb.scrollTop=Math.max(0,pb.scrollTop+y-20);}
+}
+function renderStatus(){
+  const w=scene.ws,st=$('#wsStatus');if(!st)return;let left='',e=false;
+  const v=$('#wsf')?$('#wsf').value.trim():'';const c=v?compile(v):null;
+  if(w.view==='welcome')left='Listo para cargar o capturar';
+  else if(c&&!c.ok){left=c.err;e=true;}
+  else if(w.capturing)left=`${w.iface}: &lt;captura en directo en curso&gt;`;
+  else{const p=w.sel?PKN(w.sel):null,n=p&&w.node?p.map[w.node]:null;
+    if(n&&n.f){const nm=FNAME[n.f]||n.t.replace(/^[01.\s]+= /,'').split(':')[0].replace(/^\[|\]$/g,'');left=`${esc(nm)} (${esc(n.f)})${n.r?`, ${n.r[1]} byte${n.r[1]>1?'s':''}`:''}`;}
+    else left=`Archivo: /tmp/wireshark_br0_20261118192015.pcapng`;}
+  const tot=w.count,dis=displayed().length;
+  const mid=w.view==='welcome'?'Sin paquetes':`Paquetes: ${tot}${w.capturing?'':` · Mostrado: ${dis} (${tot?(100*dis/tot).toFixed(1).replace('.',','):'0'}%)`}`;
+  st.innerHTML=`<span class="dot${w.capturing?' on':''}"></span><span class="sl${e?' e':''}">${left}</span><span>${mid}</span><span>Perfil: Default</span>`;
+}
+function renderFollow(){
+  const w=scene.ws,el=$('#wsFollow');if(!el)return;
+  if(!w.follow){el.innerHTML='';return;}
+  const reqT=esc(REQ),resT=esc(RESH+BODY);
+  el.innerHTML=`<div class="wsf"><div class="wsf-t">Wireshark · Seguir flujo TCP (tcp.stream eq 0) · br0</div><pre><span class="cli">${reqT}</span><span class="srv">${resT}</span></pre>
+    <div class="wsf-f"><span>Paquete 8. 1 paquete del cliente, 1 paquete del servidor, 1 turno. Haga clic para seleccionar.</span><span class="sp"></span><span>Conversación completa (${REQB.length+RESB.length} bytes) ▾</span><span>Mostrar como: ASCII ▾</span></div>
+    <div class="wsf-f"><span>Buscar: <input style="width:160px" disabled></span><span class="sp"></span><button disabled>Filtrar este flujo</button><button disabled>Imprimir</button><button disabled>Guardar como…</button><button data-fw="back">Atrás</button><button data-fw="close">Cerrar</button></div></div>`;
+}
+function showMenu(html,x,y){const pop=$('#wsPop');pop.innerHTML=`<div class="wsm" style="left:${x}px;top:${y}px">${html}</div>`;}
+function hideMenu(){const pop=$('#wsPop');if(pop)pop.innerHTML='';document.querySelectorAll('.ws-menu .on').forEach(b=>b.classList.remove('on'));}
+function followOK(){const w=scene.ws;const p=w.sel?PKN(w.sel):null;return !!(p&&p.P.has('tcp')&&w.view==='list'&&!w.capturing);}
+function menuHTML(name){const w=scene.ws,fo=followOK();
+  const it=(t,k,dis,sc)=>`<div class="${dis?'dis':''}"${dis?'':` data-m="${k}"`}><span>${t}</span><span>${sc||''}</span></div>`;
+  if(name==='Captura')return it('Opciones…','',1,'Ctrl+K')+it('Iniciar','start',w.capturing||(w.view==='welcome'&&!w.ifSel),'Ctrl+E')+it('Detener','stop',!w.capturing,'Ctrl+E')+it('Reiniciar','restart',w.view==='welcome','Ctrl+R')+it('Filtros de captura…','',1)+'<hr>'+it('Actualizar interfaces','',1,'F5');
+  if(name==='Analizar')return it('Mostrar filtros…','',1)+it('Mostrar macros de filtro…','',1)+'<hr>'+it('Aplicar como columna','',1,'Ctrl+Mayús+I')+it('Aplicar como filtro','',1)+it('Preparar como filtro','',1)+it('Filtros de conversación','',1)+'<hr>'+it('Habilitar protocolos…','',1,'Ctrl+Mayús+E')+it('Decodificar como…','',1,'Ctrl+Mayús+U')+'<hr>'+it('Seguir › Flujo TCP','follow',!fo,'Ctrl+Alt+Mayús+T')+it('Seguir › Flujo UDP','',1,'Ctrl+Alt+Mayús+U')+it('Seguir › Flujo HTTP','follow',!fo,'Ctrl+Alt+Mayús+H')+'<hr>'+it('Información experta','',1);
+  return it('(este menú no se usa en el ejercicio)','',1);}
+function ctxHTML(){const fo=followOK();const it=(t,k,dis)=>`<div class="${dis?'dis':''}"${dis?'':` data-m="${k}"`}><span>${t}</span><span></span></div>`;
+  return it('Marcar/Desmarcar paquete','',1)+it('Ignorar/No ignorar paquete','',1)+it('Establecer/Anular referencia de tiempo','',1)+'<hr>'+it('Aplicar como filtro ▸','',1)+it('Preparar como filtro ▸','',1)+it('Colorear conversación ▸','',1)+'<hr>'+it('Seguir › Flujo TCP','follow',!fo)+it('Seguir › Flujo UDP','',1)+it('Seguir › Flujo HTTP','follow',!fo)+'<hr>'+it('Copiar ▸','',1);}
+
+/* ======================================================================
+   ACCIONES DEL ALUMNO Y VALIDACIÓN
+   ====================================================================== */
+let FREEEV=[];
+function okAdvance(ans){const st=bst();if(ans)st.ans[st.step]=ans;hideErr();go(st.step+1,true);return{ok:true};}
+function act(kind,data){
+  const B=blk(),q=curQ(),w=scene.ws;
+  if(animating&&!B.free)return{busy:true};
+  if(kind==='openPC'){scene.screen=data;draw(false);if(q&&q.type==='act'&&q.do==='openPC'&&data===q.dev)return okAdvance();return{ok:true};}
+  if(kind==='openWS'){w.open=true;draw(false);if(q&&q.type==='act'&&q.do==='openWS')return okAdvance();return{ok:true};}
+  if(kind==='ifsel'){w.ifSel=data;renderWS(false);return{ok:true};}
+  if(kind==='start'){const iface=data||w.ifSel;
+    if(B.free){w.view='list';w.iface='br0';w.capturing=false;w.sel=null;w.node=null;w.follow=false;w.count=0;applyStep(scene,{seq:[{cap:[1,11]}]},null);draw(true);return{ok:true};}
+    if(q&&q.type==='act'&&q.do==='start'){if(iface===q.iface)return okAdvance();const m=IFWRONG[iface]||'Usa la interfaz <code>br0</code>.';showErr(m);return{bad:m};}
+    const m=w.view==='welcome'?'Todavía no: la guía te dirá cuándo empezar a capturar.':'En este bloque no hace falta volver a capturar. Puedes hacerlo en «Exploración libre».';showErr(m);return{bad:m};}
+  if(kind==='stop'){if(q&&q.type==='act'&&q.do==='stop')return okAdvance();if(w.capturing){const m='Espera: todavía falta tráfico por pasar. La guía te dirá cuándo detener la captura.';showErr(m);return{bad:m};}return{};}
+  if(kind==='restart'){if(B.free)return act('start','br0');const m='En este bloque no hace falta volver a capturar. Puedes hacerlo en «Exploración libre».';showErr(m);return{bad:m};}
+  if(kind==='select'){const no=data;w.sel=no;w.node=null;hideMenu();renderWS(false);renderStrip(false);
+    if(q&&q.type==='act'&&q.do==='select'){if(no===q.no)return okAdvance();const p=PKN(no);const m=`Ese es el paquete ${no} (${esc(p.info)}). La guía pide el paquete <b>${q.no}</b>.`;showErr(m);return{bad:m};}
+    return{ok:true};}
+  if(kind==='toggle'){const i=w.exp.indexOf(data);if(i>=0)w.exp.splice(i,1);else w.exp.push(data);renderDetail();return{ok:true};}
+  if(kind==='node'){const p=w.sel?PKN(w.sel):null;const n=p&&p.map[data];if(!n)return{bad:'no node'};w.node=data;renderDetail();renderBytes();renderStatus();renderStrip(false);
+    if(B.free){if(n.f){FREEEV.push({type:'node',f:n.f});freeCheck();}return{ok:true};}
+    if(q&&q.type==='act'&&q.do==='node'){if(data===q.k)return okAdvance();if(!data.includes('>')){const m=`Esa es la línea <b>${esc(n.t.split(',')[0])}</b>. La guía pide otra.`;showErr(m);return{bad:m};}return{ok:true};}
+    if(q&&q.type==='field'){if(!data.includes('>'))return{ok:true};if(n.f===q.answer)return okAdvance();const m=(q.wrong&&(q.wrong[n.f]||q.wrong._))||'Ese no es el campo.';showErr(m);return{bad:m};}
+    return{ok:true};}
+  if(kind==='filter'){const text=String(data).trim();w.text=text;
+    if(!text){w.applied='';renderWS(false);if(q&&q.type==='filter'){const m='Escribe un filtro antes de pulsar Enter.';showErr(m,true);return{fmt:m};}return{ok:true};}
+    const c=compile(text);
+    if(!c.ok){renderWS(false);
+      if(q&&q.type==='act'&&q.do==='badfilter')return okAdvance();
+      if(q&&q.type==='filter'){const m=`Wireshark no acepta ese filtro: <code>${esc(c.err)}</code> Revisa que los nombres estén bien escritos y en minúsculas.`;showErr(m,true);return{fmt:m};}
+      return{bad:c.err};}
+    w.applied=text;if(w.sel&&!displayed().some(p=>p.no===w.sel)){w.sel=null;w.node=null;}renderWS(false);renderStrip(false);
+    const set=PK.slice(0,w.count).filter(c.fn).map(p=>p.no).join(',');
+    if(B.free){FREEEV.push({type:'filter',text,set});freeCheck();return{ok:true,set};}
+    if(q&&q.type==='act'&&q.do==='badfilter'){const m='Ese filtro es válido (la barra está verde). Escribe uno mal a propósito, por ejemplo <code>htp</code>.';showErr(m);return{bad:m};}
+    if(q&&q.type==='filter'){if(set===q.expect.join(','))return okAdvance({filter:text});
+      const n=set?set.split(',').length:0;const m=(q.why&&q.why[set])||`Tu filtro muestra ${n} paquete${n===1?'':'s'}${n?` (${set.replace(/,/g,', ')})`:''}, y el que se pide muestra ${q.expect.length} (${q.expect.join(', ')}).${q.hint?' '+q.hint:''}`;showErr(m);return{bad:m,set};}
+    return{ok:true,set};}
+  if(kind==='follow'){hideMenu();if(!followOK())return{bad:'no tcp'};w.follow=true;w.prevApplied=w.applied;w.applied='tcp.stream eq 0';w.text='tcp.stream eq 0';renderWS(false);
+    if(q&&q.type==='act'&&q.do==='follow')return okAdvance();return{ok:true};}
+  if(kind==='followClose'){w.follow=false;if(data==='back'){w.applied=w.prevApplied;w.text=w.prevApplied;}renderWS(false);return{ok:true};}
+  return{};
+}
+const NORM={int(s){s=String(s).trim().replace(/\./g,'');if(!/^\d+$/.test(s))return{err:'Escribe un número entero.'};return{v:String(Number(s))};},
+  text(s){const v=String(s).trim().replace(/^["'«]|["'»]$/g,'').replace(/\s+/g,' ').toLowerCase();if(!v)return{err:'Escribe una respuesta.'};return{v};}};
+function check(q,raw){
+  if(q.type==='choice')return raw===q.answer?{ok:true}:{bad:(q.wrong&&(q.wrong[raw]||q.wrong._))||'No es la respuesta correcta.'};
+  if(q.type==='value'){const n=NORM[q.kind](raw);if(n.err)return{fmt:n.err};if(n.v===NORM[q.kind](q.answer).v)return{ok:true};
+    const k=Object.keys(q.wrong||{}).find(x=>x!=='_'&&NORM[q.kind](x).v===n.v);return{bad:(k&&q.wrong[k])||(q.wrong&&q.wrong._)||'No es correcto.'};}
+  return{bad:'?'};
+}
+function submit(v){if(animating)return{busy:true};const q=curQ();if(!q)return{noq:true};const r=check(q,v);
+  if(r.ok)return okAdvance();showErr(r.fmt||r.bad,!!r.fmt);const i=$('#qin');if(i){i.focus();i.select();}return r;}
+
+/* ======================================================================
+   ESTADO, PERSISTENCIA Y NAVEGACIÓN
+   ====================================================================== */
+function blankState(){const b={};BLOCKS.forEach(B=>{b[B.id]=B.free?{done:[]}:{step:0,max:0,ans:{}};});return{cur:1,b};}
+function loadState(){
+  let raw=null;
+  try{if(SIMHOST){raw=typeof SIMHOST.state==='function'?SIMHOST.state():SIMHOST.state;}else raw=localStorage.getItem(STORE);}catch(e){}
+  let o=null;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){o=null;}
+  const s=blankState();if(!o||typeof o!=='object'||!o.b||typeof o.b!=='object')return s;
+  if(BLOCKS.some(B=>B.id===o.cur))s.cur=o.cur;
+  BLOCKS.forEach(B=>{const v=o.b[B.id];if(!v||typeof v!=='object')return;
+    if(B.free){const ids=B.objs.map(x=>x.id);s.b[B.id]={done:(Array.isArray(v.done)?v.done:[]).filter(d=>ids.includes(d))};}
+    else{const L=B.steps.length-1,cl=x=>Math.max(0,Math.min(L,Number.isInteger(x)?x:0));const max=cl(v.max);
+      s.b[B.id]={step:Math.min(cl(v.step),max),max,ans:(v.ans&&typeof v.ans==='object'&&!Array.isArray(v.ans))?v.ans:{}};}});
+  return s;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+let scene=blankScene(),animating=false,animT=null,gmin=false;
+const blk=()=>BLOCKS.find(B=>B.id===state.cur);
+const bst=()=>state.b[state.cur];
+function curQ(){const B=blk();if(!B||B.free)return null;const S=B.steps[bst().step];return S&&S.q||null;}
+function draw(anim){clearTimeout(animT);animating=!!anim&&scene.animEnd>0;renderStrip(animating);renderDesk(animating);renderGuide();renderTabs();
+  if(animating)animT=setTimeout(()=>{animating=false;renderStrip(false);renderDesk(false);renderGuide();},scene.animEnd);}
+function go(idx,anim){const B=blk(),st=bst();
+  const fwd=idx===st.step+1&&scene._b===B.id&&scene._i===st.step;
+  st.step=idx;st.max=Math.max(st.max,idx);
+  if(fwd){applyStep(scene,B.steps[idx],{B,st});scene._i=idx;}else scene=sceneAt(B,idx,st);
+  hideErr();draw(anim);save();}
+function enterBlock(n){state.cur=n;hideErr();const B=blk();
+  if(B.free){scene=sceneFromInit(B);scene._b=B.id;FREEEV=[];draw(false);save();}else{scene._b=null;go(bst().step,false);}}
+function next(){if(animating)return;const B=blk();if(B.free)return;const st=bst(),S=B.steps[st.step];if(S.q||st.step>=B.steps.length-1)return;go(st.step+1,true);}
+function prev(){if(animating)return;const B=blk();if(B.free)return;const st=bst();if(st.step<=0)return;go(st.step-1,false);}
+function freeCheck(){const st=bst(),B=blk();const nd=B.objs.filter(o=>st.done.includes(o.id)||o.test(FREEEV)).map(o=>o.id);if(nd.length!==st.done.length){st.done=nd;save();renderTabs();renderGuide();}}
+
+/* ======================================================================
+   GUÍA
+   ====================================================================== */
+function renderGuide(){
+  const g=$('#guide'),B=blk(),st=bst();
+  $('#stagewrap').classList.toggle('gmin',gmin);
+  if(B.free)return renderFreeGuide(g,B,st);
+  const i=st.step,N=B.steps.length,S=B.steps[i],q=S.q,last=i===N-1;
+  g.className='guide'+(q&&S.ph===PR?' q':'')+(last?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · ${last?'¡Completado!':`Paso ${i+1} de ${N}`} ▸</button>`;return;}
+  const dis=animating?' disabled':'';
+  let h=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip ${S.ph===PR?'pr':'p1'}">${S.ph}</span><span>Paso ${i+1} de ${N}</span></div>
+  <div class="g-bar"><i style="width:${(i/(N-1)*100).toFixed(1)}%"></i></div><div class="g-t">${S.text}</div>`;
+  if(q){const doIt=S.ph===P1&&(q.type==='act'||q.type==='filter');
+    h+=`<div class="g-q${doIt?' do':''}"><div class="g-r">${doIt?'HAZLO':'RESPONDE'}</div>`;
+    if(q.type==='choice')h+=`<div class="opts">${q.options.map(o=>`<button class="opt${q.mono?' mono':''}" data-a="opt" data-v="${esc(o.id)}"${dis}>${esc(o.label)}</button>`).join('')}</div>`;
+    else if(q.type==='value')h+=`<div class="vrow"><input id="qin" class="mono" placeholder="${q.kind==='int'?'un número':'tu respuesta'}" autocomplete="off" spellcheck="false" aria-label="Tu respuesta"${dis}><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    else if(q.type==='filter')h+=`<p class="g-i">Escribe el filtro en la barra de Wireshark (la que dice «Aplique un filtro de visualización») y pulsa Enter.</p>`;
+    else if(q.type==='field')h+=`<p class="g-i">Haz clic en la línea del campo, en el panel de detalle de Wireshark.</p>`;
+    else if(q.do==='openPC')h+=`<p class="g-i">Haz clic en el equipo, en el esquema de la red.</p>`;
+    else h+=`<p class="g-i">Hazlo en la pantalla de PC-2.</p>`;
+    h+=`</div>`;if(q.hint)h+=`<div class="g-hint"><b>Pista:</b> ${q.hint}</div>`;}
+  if(last){const nb=BLOCKS.find(x=>x.id===B.id+1);
+    h+=`<div class="g-done"><b>¡Bloque completado!</b><p>${B.doneMsg}</p>${nb?`<button class="btn" data-a="nextblk">Ir al bloque siguiente ▸</button>`:''}</div>`;}
+  h+=`<div class="g-n">${i>0?`<button class="btn2" data-a="prev"${dis}>◀ Anterior</button>`:'<span></span>'}${(!q&&!last)?`<button class="btn" data-a="next"${dis}>${S.start?'Iniciar ▶':'Siguiente ▶'}</button>`:''}</div>`;
+  g.innerHTML=h;
+}
+function renderFreeGuide(g,B,st){
+  const p=progress(B),all=p.n>=p.total;g.className='guide'+(all?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · Objetivos ${p.n} de ${p.total} ▸</button>`;return;}
+  g.innerHTML=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip p1">Exploración libre</span><span>Objetivos ${p.n} de ${p.total}</span></div>
+  <div class="g-bar"><i style="width:${(p.n/p.total*100).toFixed(1)}%"></i></div><div class="g-t">${B.intro}</div>
+  <ul class="objs">${B.objs.map(o=>{const ok=st.done.includes(o.id);return `<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i><span><span class="ot">${o.text}</span>${ok?'':`<small>Pista: ${o.hint}</small>`}</span></li>`;}).join('')}</ul>
+  <div class="cheat"><b style="color:#cfcfd6">Filtros útiles:</b> <code>http</code> <code>dns</code> <code>arp</code> <code>tcp.port == 80</code> <code>ip.src == …</code> <code>ip.dst == …</code> <code>tcp.flags.syn == 1</code> <code>http.request.method == "GET"</code> <code>frame.len &gt; 100</code> <code>!arp</code></div>
+  ${all?`<div class="g-done"><b>¡Bloque completado!</b><p>Has conseguido todos los objetivos. Puedes seguir probando filtros todo lo que quieras.</p></div>`:''}`;
+}
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),on=B.id===state.cur,dn=p.n>=p.total;
+    return `<button class="tab${on?' on':''}${dn?' done':''}" data-b="${B.id}" title="${B.id} - ${esc(B.name)}"><span class="n">${dn?'✓':B.id}</span><span class="nm">${B.id} - ${esc(B.name)}</span><span class="pg">${p.n}/${p.total}</span></button>`;}).join('');
+}
+let errT=null;
+function showErr(msg,fmt){const e=$('#err');clearTimeout(errT);
+  e.innerHTML=`<button class="ex" data-a="xerr" aria-label="Cerrar">×</button><b>✗ ${fmt?'Formato no válido':'Respuesta incorrecta'}</b><div>${msg}</div>`;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');errT=setTimeout(hideErr,7000);}
+function hideErr(){clearTimeout(errT);const e=$('#err');if(e)e.classList.remove('show');}
+
+/* ======================================================================
+   EVENTOS
+   ====================================================================== */
+$('#hTitle').textContent=TITLE;$('#hSub').textContent=SUBTITLE;$('#winTitle').textContent=NET.label;
+$('#err').addEventListener('click',e=>{if(e.target.closest('[data-a="xerr"]'))hideErr();});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b)enterBlock(+b.dataset.b);});
+$('#guide').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='next')next();else if(a==='prev')prev();else if(a==='min'){gmin=true;renderGuide();}else if(a==='max'){gmin=false;renderGuide();}
+  else if(a==='nextblk')enterBlock(blk().id+1);else if(a==='opt')submit(b.dataset.v);else if(a==='check')submit($('#qin').value);});
+$('#stage').addEventListener('click',e=>{const n=e.target.closest('[data-node]');if(n)act('openPC',n.dataset.node);});
+$('#desk').addEventListener('click',e=>{
+  const t=e.target;
+  const scr=t.closest('[data-scr]');if(scr){act('openPC',scr.dataset.scr);return;}
+  const app=t.closest('[data-app]');if(app){if(app.dataset.app==='ws')act('openWS');return;}
+  const wb=t.closest('[data-w]');if(wb){scene.ws.open=false;draw(false);return;}
+  const mi=t.closest('[data-m]');if(mi){const m=mi.dataset.m;hideMenu();if(m==='follow')act('follow');else if(m==='start')act('start',scene.ws.ifSel||'br0');else if(m==='stop')act('stop');else if(m==='restart')act('restart');return;}
+  if(t.closest('.wsm'))return;
+  const mn=t.closest('[data-menu]');if(mn){const open=mn.classList.contains('on');hideMenu();if(!open){mn.classList.add('on');const r=mn.getBoundingClientRect(),wr=$('#ws').getBoundingClientRect();showMenu(menuHTML(mn.dataset.menu),r.left-wr.left,r.bottom-wr.top);}return;}
+  hideMenu();
+  const tb=t.closest('[data-t]');if(tb&&!tb.disabled){const k=tb.dataset.t;if(k==='start')act('start',scene.ws.view==='welcome'?scene.ws.ifSel:'br0');else if(k==='stop')act('stop');else if(k==='restart')act('restart');return;}
+  if(t.closest('#wsfx')){$('#wsf').value='';act('filter','');return;}
+  if(t.closest('#wsfa')){act('filter',$('#wsf').value);return;}
+  const fw=t.closest('[data-fw]');if(fw){act('followClose',fw.dataset.fw);return;}
+  const li=t.closest('[data-if]');if(li){act('ifsel',li.dataset.if);return;}
+  const tg=t.closest('[data-tog]');if(tg&&tg.textContent){act('toggle',tg.dataset.tog);return;}
+  const tl=t.closest('[data-k]');if(tl){act('node',tl.dataset.k);return;}
+  const tr=t.closest('tr[data-no]');if(tr){act('select',+tr.dataset.no);return;}
+});
+$('#desk').addEventListener('dblclick',e=>{
+  const li=e.target.closest('[data-if]');if(li){act('start',li.dataset.if);return;}
+  const tl=e.target.closest('[data-k]');if(tl&&!e.target.closest('[data-tog]')){act('toggle',tl.dataset.k);}
+});
+$('#desk').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-no]');if(!tr)return;e.preventDefault();
+  act('select',+tr.dataset.no);const wr=$('#ws').getBoundingClientRect();showMenu(ctxHTML(),Math.min(e.clientX-wr.left,wr.width-260),Math.min(e.clientY-wr.top,wr.height-240));});
+$('#desk').addEventListener('input',e=>{if(e.target.id==='wsf'){paintFilter();renderStatus();}});
+$('#desk').addEventListener('keydown',e=>{if(e.target.id==='wsf'&&e.key==='Enter'){e.preventDefault();e.stopPropagation();act('filter',e.target.value);}});
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;
+  if(e.key==='Escape'){hideErr();hideMenu();return;}
+  if(tg==='INPUT'){if(e.key==='Enter'&&e.target.id==='qin'){e.preventDefault();submit(e.target.value);}return;}
+  if(tg==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();next();}else if(e.key==='ArrowLeft'){e.preventDefault();prev();}});
+let resetArm=null;
+$('#reset').addEventListener('click',()=>{const btn=$('#reset');
+  if(!resetArm){btn.textContent='¿Seguro? Pulsa otra vez';btn.classList.add('arm');resetArm=setTimeout(()=>{resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');const B=blk();state.b[B.id]=B.free?{done:[]}:{step:0,max:0,ans:{}};enterBlock(B.id);});
+
+/* ---------- API de pruebas ---------- */
+const ANS={openPC:q=>({act:'openPC',data:q.dev}),openWS:()=>({act:'openWS'}),start:q=>({act:'start',data:q.iface}),stop:()=>({act:'stop'}),select:q=>({act:'select',data:q.no}),node:q=>({act:'node',data:q.k}),follow:()=>({act:'follow'}),badfilter:()=>({act:'filter',data:'htp'})};
+window.__SIM={
+  state(){const B=blk(),st=bst();
+    if(B.free)return{block:B.id,free:true,step:st.done.length,max:st.done.length,total:B.objs.length,animating,question:false,done:st.done.slice()};
+    const S=B.steps[st.step],q=S.q;let answer=null;
+    if(q){if(q.type==='act')answer=ANS[q.do](q);else if(q.type==='filter')answer={act:'filter',data:q.def};
+      else if(q.type==='field'){const p=PKN(scene.ws.sel||8);const k=Object.keys(p.map).find(x=>p.map[x].f===q.answer&&x.includes('>'));answer={act:'field',data:k};}
+      else answer=q.answer;}
+    return{block:B.id,step:st.step,max:st.max,total:B.steps.length-1,animating,question:!!q,qtype:q?q.type:null,do:q&&q.do||null,options:q&&q.options?q.options.map(o=>o.id):null,kind:q&&q.kind||null,answer,text:S.text};},
+  enter(n){enterBlock(n);},next(){next();},prev(){prev();},
+  answer(v){if(v&&typeof v==='object'&&v.act){if(v.act==='field'){const p=PKN(scene.ws.sel||8);const k=v.data||'';const toOpen=k.split('>')[0];if(!scene.ws.exp.includes(toOpen))scene.ws.exp.push(toOpen);return act('node',k);}return act(v.act,v.data);}
+    if(curQ()&&curQ().type==='value'){const i=$('#qin');if(i)i.value=v;}return submit(v);},
+  act(k,d){return act(k,d);},
+  scene(){return scene;},
+  packets(){return PK.map(p=>({no:p.no,len:p.len,proto:p.proto,info:p.info}));},
+  setOf(f){return setOf(f);},compile(f){const c=compile(f);return{ok:c.ok,err:c.err||null};},
+  progress(){return reportProgress();},
+};
+
+/* ---------- Arranque (contrato SIM v1) ---------- */
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();reportProgress();enterBlock(state.cur||1);
+})();
+}
+</script>
+</body>
+</html>

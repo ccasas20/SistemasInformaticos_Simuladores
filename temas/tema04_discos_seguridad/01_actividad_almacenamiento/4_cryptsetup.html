@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tema 4 · Actividad 1: Cifrar particiones con cryptsetup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;
+  --ok:#2ea043;--err:#c62828;
+  --ui:'Ubuntu',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,'Liberation Mono',monospace;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+/* El simulador imita una terminal de Ubuntu: es oscuro en los dos modos */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--page:#16161a;--panel:#1f1f24}}
+:root[data-theme="dark"]{--page:#16161a;--panel:#1f1f24}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:var(--ui);font-size:14px;display:flex;flex-direction:column}
+button{font-family:var(--ui)}
+:focus-visible{outline:2px solid var(--orange2);outline-offset:2px}
+
+.top{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);color:#fff;font-family:var(--mono);font-weight:700;font-size:18px;display:grid;place-items:center;flex:none}
+.t1{font-weight:500;font-size:15px}
+.t2{color:var(--muted);font-size:12.5px;margin-top:2px}
+.tabs{display:flex;gap:8px;margin-left:auto}
+.tab{display:flex;align-items:center;gap:10px;background:#29292f;border:1px solid var(--orange);border-radius:22px;padding:5px 14px 5px 5px;color:var(--txt)}
+.tab .num{width:26px;height:26px;border-radius:50%;background:var(--orange);color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
+.tab.done{border-color:var(--ok)}
+.tab.done .num{background:var(--ok)}
+.tab .bname{font-size:13.5px;font-weight:500}
+.tab .prog{font-family:var(--mono);color:var(--muted);font-size:13px}
+.btns{display:flex;gap:8px}
+.btn{background:transparent;color:var(--txt);border:1px solid #44444d;border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--orange);color:#fff}
+.btn.arm{background:var(--err);border-color:#ff8a80;color:#fff}
+.btn[hidden]{display:none}
+
+.wrap{flex:1;min-height:0;padding:16px;display:flex}
+.win{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);position:relative}
+.tbar{height:36px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;flex:none;user-select:none}
+.tbar .dots{position:absolute;right:12px;display:flex;gap:8px}
+.tbar .dots i{width:14px;height:14px;border-radius:50%;background:#4a4a4a;display:block}
+.tbar .dots i:last-child{background:var(--orange)}
+.tarea{flex:1;min-height:0;position:relative;display:flex}
+#term{flex:1;min-height:0;min-width:0;overflow:auto;padding:12px 14px 18px;font-family:var(--mono);font-size:16px;line-height:1.28;color:var(--term-fg);cursor:text}
+#screen{width:max-content;min-width:100%}
+#out .l,#line{white-space:pre;min-height:1.28em}
+.p-u{color:var(--green);font-weight:700}
+.p-d{color:var(--blue);font-weight:700}
+.c-dir{color:var(--blue);font-weight:700}
+.c-dev{color:#fce94f;font-weight:700;background:#000}
+.c-ln{color:var(--cyan);font-weight:700}
+.c-exe{color:var(--green);font-weight:700}
+#line{display:flex;align-items:baseline}
+#line[hidden]{display:none}
+#cmd{flex:1;min-width:6ch;background:transparent;border:0;outline:0;padding:0;margin:0;color:var(--term-fg);font:inherit;caret-color:var(--term-fg)}
+#cmd::selection{background:#4a4a55}
+#cmd.secret{color:transparent}
+#cmd.secret::selection{background:transparent}
+
+/* nano */
+#nano{position:absolute;inset:0;background:var(--term-bg);display:flex;flex-direction:column;font-family:var(--mono);font-size:16px;line-height:1.28;color:var(--term-fg);z-index:4}
+#nano[hidden]{display:none}
+.nn-top{background:#d3d7cf;color:#000;display:grid;grid-template-columns:1fr auto 1fr;padding:0 10px;white-space:pre;flex:none}
+.nn-top span:nth-child(3){text-align:right}
+#nnText{flex:1;min-height:0;background:transparent;color:var(--term-fg);border:0;outline:0;resize:none;font:inherit;padding:2px 10px;white-space:pre;overflow:auto;tab-size:8;caret-color:var(--term-fg)}
+.nn-status{min-height:1.28em;text-align:center;white-space:pre;flex:none}
+.nn-status b{background:#d3d7cf;color:#000;font-weight:400;padding:0 2px}
+.nn-status.prompt{text-align:left;background:#d3d7cf;color:#000;padding:0 10px}
+.nn-keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:2px 6px 6px;flex:none}
+.nn-keys button{background:transparent;border:0;color:var(--term-fg);font:inherit;text-align:left;padding:1px 4px;cursor:pointer;white-space:pre;overflow:hidden;text-overflow:ellipsis;border-radius:3px}
+.nn-keys button:hover{background:#26262c}
+.nn-keys button b{background:#d3d7cf;color:#000;font-weight:400}
+.nn-keys button.on{outline:1px solid var(--orange)}
+
+/* Guía */
+.guide{position:absolute;top:50px;right:16px;width:400px;max-width:calc(100% - 32px);background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:5;max-height:calc(100% - 66px);overflow:auto}
+.g-head{display:flex;align-items:center;gap:8px}
+.g-blk{font-weight:500;font-size:13px;flex:1;min-width:0}
+.g-min{background:transparent;border:1px solid #44444d;color:var(--muted);border-radius:6px;width:28px;height:24px;cursor:pointer;font-size:14px;line-height:1}
+.g-min:hover{color:#fff;border-color:var(--orange)}
+.g-meta{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.chip{font-size:12px;padding:2px 9px;border-radius:12px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.bar{height:4px;background:#2e2e35;border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .25s}
+.g-text{font-size:14px;line-height:1.5;margin:12px 0 0}
+.g-text code{font-family:var(--mono);font-size:14.5px;background:#2a2a31;padding:0 4px;border-radius:4px}
+.g-text pre{font-family:var(--mono);font-size:14.5px;background:#000;border:1px dashed #555;border-radius:6px;padding:7px 10px;margin:8px 0;white-space:pre;overflow-x:auto;color:#fff}
+.g-lab{font-size:11.5px;letter-spacing:.06em;color:var(--muted);margin-top:14px}
+.g-cmd{font-family:var(--mono);font-size:17px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;margin-top:6px;white-space:pre-wrap;word-break:break-all;color:#fff}
+.g-cmd .pre{color:#777}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.guide.min .g-text,.guide.min .g-lab,.guide.min .g-meta,.guide.min .bar{display:none}
+.guide.min .g-cmd{margin-top:8px}
+.guide.done{border-color:var(--ok);background:rgba(18,38,24,.97)}
+.guide.done .bar i{background:var(--ok)}
+
+.errc{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 13px 16px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.errc[hidden]{display:none}
+.errc.shake{animation:shake .4s}
+.errc.info{background:#3a2a14;border-color:#c9822f}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+.errc b.h{display:block;font-size:14.5px}
+.errc .m{font-size:13.5px;margin-top:4px;line-height:1.45}
+.errc .c{font-family:var(--mono);font-size:16px;background:rgba(0,0,0,.35);border-radius:6px;padding:6px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-all}
+.errc .x{position:absolute;top:8px;right:10px;background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+.errc code{font-family:var(--mono)}
+@media (prefers-reduced-motion:reduce){.errc.shake{animation:none}.bar i{transition:none}}
+
+@media (max-width:820px){
+  body{height:auto;min-height:100%}
+  .top{padding:10px 12px;gap:10px}
+  .brand{width:100%}
+  .tabs{order:2;margin-left:0}
+  .tab .bname{display:none}
+  .btns{order:3;margin-left:auto}
+  .wrap{padding:10px;flex-direction:column}
+  .win{flex:none}
+  .guide{position:static;width:auto;max-width:none;max-height:none;margin:10px;border-radius:10px}
+  .tarea{height:62vh;flex:none}
+  #term{font-size:13.5px;padding:10px}
+  #nano{font-size:13.5px}
+  .nn-keys{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g-cmd{font-size:15.5px}
+  .errc{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">&gt;_</div>
+    <div>
+      <div class="t1">Tema 4 · Actividad 1: Montaje de discos</div>
+      <div class="t2">Simulador de terminal · Ubuntu Server</div>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Bloques">
+    <div class="tab" id="tab1"><span class="num">1</span><span class="bname">1 - Encriptación</span><span class="prog" id="tprog">0/0</span></div>
+  </nav>
+  <div class="btns">
+    <button class="btn" id="bReset" type="button">Reiniciar bloque</button>
+    <button class="btn" id="bDown" type="button" hidden>Descargar registro</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="win" aria-label="Terminal">
+    <div class="tbar"><span id="ttl">alumno@ubuntu-server: ~</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <aside class="guide" id="guide" aria-live="polite"></aside>
+    <div class="tarea">
+      <div id="term">
+        <div id="screen">
+          <div id="out"></div>
+          <div id="line"><span id="pr"></span><input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Línea de comandos"></div>
+        </div>
+      </div>
+      <div id="nano" hidden>
+        <div class="nn-top"><span>  GNU nano 7.2</span><span id="nnFile"></span><span id="nnMod"></span></div>
+        <textarea id="nnText" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off" aria-label="Editor nano"></textarea>
+        <div class="nn-status" id="nnStatus"></div>
+        <div class="nn-keys" id="nnKeys"></div>
+      </div>
+    </div>
+    <div class="errc" id="err" role="alert" hidden></div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+/* =================== Utilidades =================== */
+const KiB=1024,MiB=1024*KiB,GiB=1024*MiB;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=n=>String(n).padStart(2,'0');
+
+/* =================== Contenido pedagógico =================== */
+const STORE='simLinux_T4A1_cryptsetup_v1';
+const NAME=/^[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ+.\-]*$/;
+const MAPN=/^[A-Za-z0-9_][A-Za-z0-9_+.\-]*$/;
+const DEFS={
+  punto:{label:'cifrado',re:NAME},
+  nombre:{label:'PCIFRADA',re:MAPN},
+  archivo:{label:'confidencial.txt',re:NAME},
+  clave:{label:'tu contraseña',secret:true},
+  nombre2:{label:'BOVEDA',re:MAPN},
+  clave2:{label:'otra contraseña',secret:true},
+  punto2:{label:'boveda',re:NAME}
+};
+const P1='Comandos de clase',PR='Práctica';
+const S=(phase,text,cmd,o)=>Object.assign({phase,text,cmd},o||{});
+// Respuesta a una pregunta del programa: kind = YES | newpass | verify | pass | wrong
+const A=(phase,text,kind,v,show)=>({phase,text,ask:true,kind,v,show});
+const NANO_HELP=' Guarda con <b>Ctrl+O</b> → <b>Enter</b> y sal con <b>Ctrl+X</b> (también puedes pulsar los atajos de abajo).';
+const HIDDEN=' Al escribirla no se ve nada en pantalla: es normal.';
+
+const BLOCK={id:1,name:'Encriptación',steps:[
+  S(P1,'El disco <code>sdb</code> tiene dos particiones sin montar: <code>sdb1</code> con ext4 y <code>sdb2</code> sin formato. Vas a cifrar <code>sdb1</code> para protegerla con una contraseña.','lsblk -f /dev/sdb',{sudoOpt:true}),
+  S(P1,'<b>cryptsetup luksFormat</b> cifra la partición. Ojo: borra todo lo que tuviera. La partición no puede estar montada.','sudo cryptsetup luksFormat /dev/sdb1'),
+  A(P1,'cryptsetup avisa de que va a borrar los datos (y de que había un ext4). Para confirmar hay que escribir <b>YES</b> en mayúsculas.','YES',null,'YES'),
+  A(P1,'Elige la contraseña del disco: al menos 8 caracteres. La necesitarás cada vez que quieras abrirlo.'+HIDDEN,'newpass','clave','tu contraseña nueva'),
+  A(P1,'Vuelve a escribir la misma contraseña para confirmarla.'+HIDDEN,'verify','clave','la misma contraseña'),
+  S(P1,'Compruébalo: el FSTYPE de <code>sdb1</code> ahora es <code>crypto_LUKS</code>.','lsblk -f /dev/sdb',{sudoOpt:true}),
+  S(P1,'Crea un punto de montaje. Elige su nombre.','sudo mkdir /mnt/«punto»',{fresh:['/mnt/{punto}']}),
+  S(P1,'Intenta montar la partición cifrada directamente. <b>Verás un error: es lo esperado.</b> Mount no sabe leer un disco cifrado.','sudo mount /dev/sdb1 /mnt/«punto»'),
+  S(P1,'Primero hay que abrirla. <b>luksOpen</b> descifra la partición y le da un nombre temporal; con ese nombre la gestionarás sin repetir la contraseña. Elige el nombre.','sudo cryptsetup luksOpen /dev/sdb1 «nombre»',{alts:['sudo cryptsetup open /dev/sdb1 «nombre»'],fresh:['/dev/mapper/{nombre}']}),
+  A(P1,'Escribe la contraseña del disco.'+HIDDEN,'pass','clave','tu contraseña'),
+  S(P1,'Al abrirla se crea un archivo en <code>/dev/mapper</code> con el nombre que pusiste. Ese es el dispositivo descifrado.','ls -l /dev/mapper',{sudoOpt:true}),
+  S(P1,'En el árbol, debajo de <code>sdb1</code> cuelga ahora <code>«nombre»</code>, de tipo <code>crypt</code>.','lsblk /dev/sdb',{sudoOpt:true}),
+  S(P1,'Antes de montarla hay que darle formato. Se formatea el dispositivo descifrado, <b>no</b> <code>/dev/sdb1</code>.','sudo mkfs.ext4 /dev/mapper/«nombre»'),
+  S(P1,'Ahora sí: monta el dispositivo descifrado.','sudo mount /dev/mapper/«nombre» /mnt/«punto»'),
+  S(P1,'Comprueba que funciona: crea un archivo con <b>nano</b>. Elige su nombre y escribe lo que quieras.'+NANO_HELP,'sudo nano /mnt/«punto»/«archivo»',{fresh:['/mnt/{punto}/{archivo}'],nano:true}),
+  S(P1,'Compruébalo.','cat /mnt/«punto»/«archivo»',{sudoOpt:true}),
+  S(P1,'Cuando termines de trabajar, desmonta la partición.','sudo umount /mnt/«punto»',{alts:['sudo umount /dev/mapper/«nombre»','sudo umount -l /mnt/«punto»']}),
+  S(P1,'Y ciérrala con <b>luksClose</b>. A partir de ahora, quien quiera ver los datos tendrá que abrirla con la contraseña.','sudo cryptsetup luksClose «nombre»',{alts:['sudo cryptsetup close «nombre»']}),
+  S(P1,'Compruébalo: <code>«nombre»</code> ya no está en <code>/dev/mapper</code>.','ls -l /dev/mapper',{sudoOpt:true}),
+
+  S(PR,'Ahora cifra tú <code>sdb2</code>.','sudo cryptsetup luksFormat /dev/sdb2'),
+  A(PR,'Confirma en mayúsculas. Esta vez no hay aviso de ext4: la partición no tenía formato.','YES',null,'YES'),
+  A(PR,'Elige una contraseña <b>distinta</b> de la de <code>sdb1</code>, de al menos 8 caracteres.'+HIDDEN,'newpass','clave2','otra contraseña nueva'),
+  A(PR,'Confírmala.'+HIDDEN,'verify','clave2','la misma contraseña'),
+  S(PR,'Ábrela. <b>cryptsetup open</b> es la forma actual de <code>luksOpen</code>: hace lo mismo. Elige otro nombre.','sudo cryptsetup open /dev/sdb2 «nombre2»',{alts:['sudo cryptsetup luksOpen /dev/sdb2 «nombre2»'],fresh:['/dev/mapper/{nombre2}'],differ:{nombre2:'nombre'}}),
+  A(PR,'Escribe la contraseña de <code>sdb2</code>.'+HIDDEN,'pass','clave2','la contraseña de sdb2'),
+  S(PR,'Dale formato ext4 al dispositivo descifrado.','sudo mkfs.ext4 /dev/mapper/«nombre2»'),
+  S(PR,'Crea su punto de montaje. Elige su nombre.','sudo mkdir /mnt/«punto2»',{fresh:['/mnt/{punto2}']}),
+  S(PR,'Móntalo.','sudo mount /dev/mapper/«nombre2» /mnt/«punto2»'),
+  S(PR,'Guarda algo dentro: copia <code>/etc/hostname</code>.','sudo cp /etc/hostname /mnt/«punto2»'),
+  S(PR,'Compara las dos: <code>sdb1</code> está cerrada (solo se ve crypto_LUKS) y <code>sdb2</code> está abierta, con su ext4 montado.','lsblk -f /dev/sdb',{sudoOpt:true}),
+  S(PR,'Desmonta <code>sdb2</code>.','sudo umount /mnt/«punto2»',{alts:['sudo umount /dev/mapper/«nombre2»']}),
+  S(PR,'Y ciérrala con <b>close</b>, la forma actual de <code>luksClose</code>.','sudo cryptsetup close «nombre2»',{alts:['sudo cryptsetup luksClose «nombre2»']}),
+  S(PR,'Vuelve a abrir <code>sdb1</code> para comprobar que tus datos siguen ahí.','sudo cryptsetup luksOpen /dev/sdb1 «nombre»',{alts:['sudo cryptsetup open /dev/sdb1 «nombre»']}),
+  A(PR,'Esta vez <b>equivócate a propósito</b>: escribe una contraseña que no sea la de <code>sdb1</code>.'+HIDDEN,'wrong','clave','una contraseña equivocada'),
+  A(PR,'Sin la contraseña no hay acceso. cryptsetup te deja volver a intentarlo: escribe ahora la buena.'+HIDDEN,'pass','clave','la contraseña de sdb1'),
+  S(PR,'Monta el dispositivo descifrado. <b>No lo formatees otra vez</b>: borrarías lo que guardaste.','sudo mount /dev/mapper/«nombre» /mnt/«punto»'),
+  S(PR,'Tu archivo sigue ahí.','cat /mnt/«punto»/«archivo»',{sudoOpt:true}),
+  S(PR,'Desmonta la partición.','sudo umount /mnt/«punto»',{alts:['sudo umount /dev/mapper/«nombre»']}),
+  S(PR,'Y ciérrala.','sudo cryptsetup luksClose «nombre»',{alts:['sudo cryptsetup close «nombre»']}),
+  S(PR,'Repaso final: las dos particiones están cifradas y cerradas.','lsblk -f /dev/sdb',{sudoOpt:true}),
+]};
+const STEPS=BLOCK.steps;
+
+/* =================== Sistema simulado =================== */
+const nD=(o,g,m,t)=>({t:'d',o:o||'root',g:g||'root',m:m==null?0o755:m,ch:{},mt:t});
+const nF=(c,o,g,m,t)=>({t:'f',o:o||'root',g:g||'root',m:m==null?0o644:m,c:c,mt:t});
+const nB=(maj,min,g,t)=>({t:'b',o:'root',g:g||'disk',m:0o660,maj,min,mt:t});
+const nC=(maj,min,m,t)=>({t:'c',o:'root',g:'root',m,maj,min,mt:t});
+const nL=(target,t)=>({t:'l',o:'root',g:'root',m:0o777,target,mt:t});
+
+let st=null;
+function mkState(seed,base){
+  const R=mulberry32(seed);
+  const hex=n=>{let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(R()*16)];return s};
+  const uuid=()=>hex(8)+'-'+hex(4)+'-4'+hex(3)+'-'+'89ab'[Math.floor(R()*4)]+hex(3)+'-'+hex(12);
+  const lvmid=()=>{const Al='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';const g=n=>{let s='';for(let i=0;i<n;i++)s+=Al[Math.floor(R()*Al.length)];return s};return [6,4,4,4,4,4,6].map(g).join('-')};
+  const inst=base-41*86400000-5*3600000,boot=base-6*60000,prep=base-2*86400000;
+  const s={R,hex,uuid,base,tick:0,cwd:'/home/alumno',ask:null,maps:[],
+    u:{root:uuid(),boot:uuid(),lvm:lvmid()},disks:{},mounts:[]};
+  const root=nD('root','root',0o755,inst);
+  const put=(r,path,node)=>{const parts=path.split('/').filter(Boolean);let d=r;for(let i=0;i<parts.length-1;i++){if(!d.ch[parts[i]])d.ch[parts[i]]=nD('root','root',0o755,inst);d=d.ch[parts[i]]}d.ch[parts[parts.length-1]]=node;return node};
+  ['bin','sbin','lib','lib64'].forEach(n=>put(root,n,nL('usr/'+n,inst)));
+  ['usr/bin','usr/sbin','usr/lib','var/log','var/lib','opt','srv','media','mnt','snap','proc','sys','run','boot','home','etc'].forEach(p=>put(root,p,nD('root','root',0o755,inst)));
+  put(root,'root',nD('root','root',0o700,inst));put(root,'tmp',nD('root','root',0o1777,boot));
+  const home=put(root,'home/alumno',nD('alumno','alumno',0o750,inst));
+  home.ch['.bashrc']=nF('# ~/.bashrc\n','alumno','alumno',0o644,inst);
+  home.ch['.profile']=nF('# ~/.profile\n','alumno','alumno',0o644,inst);
+  put(root,'etc/hostname',nF('ubuntu-server\n','root','root',0o644,inst));
+  const dev=put(root,'dev',nD('root','root',0o755,boot));
+  [['sda',8,0],['sda1',8,1],['sda2',8,2],['sda3',8,3],['sdb',8,16],['sdb1',8,17],['sdb2',8,18]].forEach(([n,a,b])=>dev.ch[n]=nB(a,b,'disk',boot));
+  dev.ch['sr0']=nB(11,0,'cdrom',boot);dev.ch['dm-0']=nB(252,0,'disk',boot);
+  dev.ch['mapper']=nD('root','root',0o755,boot);
+  dev.ch['mapper'].ch['control']=nC(10,236,0o600,boot);
+  dev.ch['mapper'].ch['ubuntu--vg-ubuntu--lv']=nL('../dm-0',boot);
+  s.dev=dev;s.rootfs={root};
+  s.disks.sdb={name:'sdb',size:2*GiB,maj:8,min:16,parts:[
+    {num:1,start:2048,end:2099199,fs:extFs(s,1*GiB,prep)},
+    {num:2,start:2099200,end:4192255,fs:null}]};
+  s.mounts=[{dev:'/dev/mapper/ubuntu--vg-ubuntu--lv',dir:'/',fs:s.rootfs},{dev:'/dev/sda2',dir:'/boot',fs:{root:nD('root','root',0o755,inst)}}];
+  return s;
+}
+function ext4Geo(bytes){
+  const blocks=Math.floor(bytes/4096),groups=Math.ceil(blocks/32768);
+  let ipg=Math.ceil(Math.floor(bytes/16384)/groups);ipg=Math.ceil(ipg/16)*16;
+  const journal=blocks<32768?1024:blocks<262144?4096:blocks<524288?8192:16384;
+  const backups=[];for(let g=1;g<groups;g++){if(g===1||[3,5,7].some(b=>{let x=b;while(x<g)x*=b;return x===g}))backups.push(g*32768)}
+  return {blocks,inodes:ipg*groups,journal,backups,groups};
+}
+function extFs(s,bytes,t){
+  const g=ext4Geo(bytes);
+  const root=nD('root','root',0o755,t);root.ch['lost+found']=Object.assign(nD('root','root',0o700,t),{big:true});
+  return {type:'ext4',ver:'1.0',uuid:s.uuid(),root,fblocks:g.blocks-g.journal-g.inodes*256/4096-g.groups*2-1,resv:Math.floor(g.blocks*.05),base:1};
+}
+const now=()=>st.base+st.tick*41000;
+const partBytes=p=>(p.end-p.start+1)*512;
+const LUKS_HDR=16*MiB;
+
+/* ---- rutas ---- */
+function norm(p){
+  if(p==='~'||p.startsWith('~/'))p='/home/alumno'+p.slice(1);
+  if(!p.startsWith('/'))p=(st.cwd==='/'?'':st.cwd)+'/'+p;
+  const out=[];for(const x of p.split('/')){if(!x||x==='.')continue;if(x==='..')out.pop();else out.push(x)}
+  return '/'+out.join('/');
+}
+function mountFor(path){let best=null;for(const m of st.mounts){if(m.dir==='/'||path===m.dir||path.startsWith(m.dir+'/')){if(!best||m.dir.length>best.dir.length)best=m}}return best}
+function locate(path,noFollow){
+  path=norm(path);const m=mountFor(path);
+  const rest=m.dir==='/'?path:path.slice(m.dir.length);const parts=rest.split('/').filter(Boolean);
+  let n=m.fs.root,par=null;
+  for(let i=0;i<parts.length;i++){
+    if(!n||n.t!=='d')return null;
+    const full=(m.dir==='/'?'':m.dir)+'/'+parts.slice(0,i+1).join('/');
+    const mm=st.mounts.find(x=>x.dir===full);
+    if(mm&&mm!==m&&n.ch[parts[i]])return locate(full+(i<parts.length-1?'/'+parts.slice(i+1).join('/'):''),noFollow);
+    par=n;n=n.ch[parts[i]];
+    if(!n)return {node:null,parent:i===parts.length-1?par:null,name:parts[i],mount:m};
+    if(n.t==='l'&&(!noFollow||i<parts.length-1)){const dir=full.split('/').slice(0,-1).join('/')||'/';return locate(dir+'/'+n.target+(i<parts.length-1?'/'+parts.slice(i+1).join('/'):''),noFollow)}
+  }
+  return {node:n,parent:par,name:parts[parts.length-1]||'',mount:m};
+}
+function lookup(path,noFollow){const l=locate(path,noFollow);return l?l.node:null}
+const dirname=p=>{p=norm(p);const i=p.lastIndexOf('/');return i<=0?'/':p.slice(0,i)};
+const basename=p=>{p=norm(p);return p.slice(p.lastIndexOf('/')+1)};
+function partOf(devpath){const m=/^\/dev\/(sdb)(\d+)$/.exec(devpath);if(!m)return null;const d=st.disks[m[1]];const p=d.parts.find(x=>x.num===+m[2]);return p?{d,p}:null}
+const mapOf=devpath=>{const m=/^\/dev\/mapper\/(.+)$/.exec(devpath)||/^\/dev\/(dm-\d+)$/.exec(devpath);if(!m)return null;return st.maps.find(x=>x.name===m[1]||'dm-'+x.dm===m[1])||null};
+function human(bytes){const u=['B','K','M','G','T'];let e=0;while(e<4&&bytes>=Math.pow(1024,e+1))e++;if(!e)return bytes+'B';const v=bytes/Math.pow(1024,e);let i=Math.floor(v),d=Math.round((v-i)*10);if(d===10){i++;d=0}return i+(d?'.'+d:'')+u[e]}
+function usedBlocks(n){let b=0;for(const k in n.ch){const c=n.ch[k];if(c.t==='d')b+=(c.big?4:1)+usedBlocks(c);else if(c.t==='f')b+=Math.ceil(c.c.length/4096)}return b}
+function fsStats(fs){const used=fs.base+usedBlocks(fs.root);return {avail:Math.max(0,fs.fblocks-used-fs.resv)*4096,pct:Math.round(used*100/fs.fblocks)}}
+const mountOfDev=dev=>{const m=st.mounts.find(x=>x.dev===dev);return m?m.dir:''};
+
+/* =================== Salida =================== */
+const $=id=>document.getElementById(id);
+const OUT=$('out'),TERM=$('term'),IN=$('cmd'),PR_=$('pr');
+let plain=[];
+function outLine(html,txt){const d=document.createElement('div');d.className='l';d.innerHTML=html;OUT.appendChild(d);plain.push(txt!=null?txt:d.textContent)}
+const expTab=l=>{let r='';for(const ch of l){if(ch==='\t'){do r+=' ';while(r.length%8)}else r+=ch}return r};
+function out(text){String(text).split('\n').map(expTab).forEach(l=>outLine(esc(l),l))}
+function outH(html,txt){outLine(html,txt)}
+const cwdShow=()=>st.cwd==='/home/alumno'?'~':st.cwd.startsWith('/home/alumno/')?'~'+st.cwd.slice(12):st.cwd;
+const promptHTML=()=>'<span class="p-u">alumno@ubuntu-server</span>:<span class="p-d">'+esc(cwdShow())+'</span>$ ';
+function setPrompt(){
+  if(st.ask){PR_.textContent=st.ask.prompt;IN.classList.toggle('secret',!!st.ask.secret)}
+  else{PR_.innerHTML=promptHTML();IN.classList.remove('secret')}
+  $('ttl').textContent='alumno@ubuntu-server: '+cwdShow();
+}
+function scrollEnd(){TERM.scrollTop=TERM.scrollHeight;TERM.scrollLeft=0}
+const fmtDate=d=>DOW[d.getUTCDay()]+' '+MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2)+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+':'+p2(d.getUTCSeconds());
+function banner(){
+  const d=new Date(st.base-30000);
+  out(['Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)','',
+  ' * Documentation:  https://help.ubuntu.com',' * Management:     https://landscape.canonical.com',' * Support:        https://ubuntu.com/pro','',
+  ' System information as of '+fmtDate(d).replace(/  /,' ')+' UTC '+d.getUTCFullYear(),'',
+  '  System load:  0.08              Processes:               121',
+  '  Usage of /:   46.3% of 11.21GB  Users logged in:         1',
+  '  Memory usage: 9%                IPv4 address for enp0s3: 10.0.2.15',
+  '  Swap usage:   0%','','Last login: '+fmtDate(new Date(st.base-26*3600000))+' '+d.getUTCFullYear()+' from 10.0.2.2'].join('\n'));
+}
+
+/* =================== Comandos =================== */
+const C={};
+function parseFlags(args){const f=new Set(),order=[],pos=[];for(const a of args){if(a==='--fs'){f.add('f');order.push('f')}else if(/^-[A-Za-z]+$/.test(a)){for(const c of a.slice(1)){f.add(c);order.push(c)}}else pos.push(a)}return {f,order,pos}}
+function devTree(){
+  const sda={name:'sda',mm:[8,0],size:25*GiB,type:'disk',ch:[
+    {name:'sda1',mm:[8,1],size:MiB,type:'part'},
+    {name:'sda2',mm:[8,2],size:2*GiB,type:'part',fstype:'ext4',fsver:'1.0',uuid:st.u.boot,fsavail:'1.7G',fsuse:'5%',mp:'/boot'},
+    {name:'sda3',mm:[8,3],size:23*GiB-3*MiB,type:'part',fstype:'LVM2_member',fsver:'LVM2 001',uuid:st.u.lvm,ch:[
+      {name:'ubuntu--vg-ubuntu--lv',mm:[252,0],size:11.5*GiB,type:'lvm',fstype:'ext4',fsver:'1.0',uuid:st.u.root,fsavail:'5.4G',fsuse:'47%',mp:'/'}]}]};
+  const fsInfo=(r,fs,dev)=>{if(!fs)return;r.fstype=fs.type;r.fsver=fs.ver;r.uuid=fs.uuid;const mp=mountOfDev(dev);if(mp&&fs.root){r.mp=mp;const s=fsStats(fs);r.fsavail=human(s.avail);r.fsuse=s.pct+'%'}};
+  const d=st.disks.sdb;
+  const sdb={name:'sdb',mm:[8,16],size:d.size,type:'disk',ch:d.parts.map(p=>{
+    const r={name:'sdb'+p.num,mm:[8,16+p.num],size:partBytes(p),type:'part',ch:[]};
+    fsInfo(r,p.fs,'/dev/sdb'+p.num);
+    const mp=st.maps.find(x=>x.part===p);
+    if(mp){const c={name:mp.name,mm:[252,mp.dm],size:partBytes(p)-LUKS_HDR,type:'crypt'};fsInfo(c,p.fs.inner,'/dev/mapper/'+mp.name);r.ch.push(c)}
+    return r})};
+  return [sda,sdb,{name:'sr0',mm:[11,0],rm:1,size:1073741312,type:'rom',group:'cdrom'}];
+}
+const COLS={NAME:{a:'l',v:r=>r.pfx+r.name},'MAJ:MIN':{a:'mm',v:r=>r.mm},RM:{a:'r',v:r=>String(r.rm||0)},SIZE:{a:'r',v:r=>human(r.size)},RO:{a:'r',v:()=>'0'},TYPE:{a:'l',v:r=>r.type},MOUNTPOINTS:{a:'l',v:r=>r.mp||''},FSTYPE:{a:'l',v:r=>r.fstype||''},FSVER:{a:'l',v:r=>r.fsver||''},LABEL:{a:'l',v:()=>''},UUID:{a:'l',v:r=>r.uuid||''},FSAVAIL:{a:'r',v:r=>r.fsavail||''},'FSUSE%':{a:'r',v:r=>r.fsuse||''},OWNER:{a:'l',v:()=>'root'},GROUP:{a:'l',v:r=>r.group||'disk'},MODE:{a:'l',v:()=>'brw-rw----'}};
+function flatten(nodes,pfx,acc){nodes.forEach((n,i)=>{const last=i===nodes.length-1;acc.push(Object.assign({},n,{pfx:pfx+(last?'└─':'├─')}));if(n.ch&&n.ch.length)flatten(n.ch,pfx+(last?'  ':'│ '),acc)})}
+function table(cols,rows){
+  const cells=rows.map(r=>cols.map(c=>{const v=COLS[c].v(r);return COLS[c].a==='mm'?String(v[0]).padStart(3)+':'+String(v[1]).padEnd(3):v}));
+  const w=cols.map((c,i)=>Math.max(c.length,...cells.map(r=>r[i].length)));
+  const fmt=(arr,head)=>arr.map((v,i)=>{const a=COLS[cols[i]].a;if(a==='r'||(a==='mm'&&!head))return v.padStart(w[i]);return v.padEnd(w[i])}).join(' ').replace(/\s+$/,'');
+  return [fmt(cols,true)].concat(cells.map(r=>fmt(r))).join('\n');
+}
+C.lsblk=(args,ctx)=>{
+  const {order,pos}=parseFlags(args);let cols=[];const add=c=>{if(!cols.includes(c))cols.push(c)};
+  for(const o of order){if(o==='f')['NAME','FSTYPE','FSVER','LABEL','UUID','FSAVAIL','FSUSE%','MOUNTPOINTS'].forEach(add);else if(o==='m')['NAME','SIZE','OWNER','GROUP','MODE'].forEach(add);else{ctx.err("lsblk: invalid option -- '"+o+"'\nTry 'lsblk --help' for more information.");return 1}}
+  if(!cols.length)cols=['NAME','MAJ:MIN','RM','SIZE','RO','TYPE','MOUNTPOINTS'];
+  let tree=devTree();
+  if(pos.length){const find=(ns,nm)=>{for(const n of ns){if(n.name===nm)return n;if(n.ch){const r=find(n.ch,nm);if(r)return r}}return null};const pick=[];
+    for(const p of pos){const n=find(tree,norm(p).replace(/^\/dev\/(mapper\/)?/,''));if(!n){ctx.err('lsblk: '+p+': not a block device');continue}pick.push(n)}
+    if(!pick.length)return 32;tree=pick}
+  const rows=[];tree.forEach(n=>{rows.push(Object.assign({},n,{pfx:''}));if(n.ch&&n.ch.length)flatten(n.ch,'',rows)});
+  ctx.out(table(cols,rows));return 0;
+};
+
+/* ---- cryptsetup ---- */
+function passAsk(dev,onOk,onFail){
+  let tries=0;
+  const ask={prompt:'Enter passphrase for '+dev+': ',secret:true,fn:(ans,o)=>{
+    if(onOk(ans,o))return null;
+    o.out('No key available with this passphrase.');
+    if(++tries>=3){onFail&&onFail(o);return null}
+    return ask;
+  }};
+  return ask;
+}
+function openMap(p,name){
+  const dm=[1,2,3,4].find(n=>!st.maps.some(x=>x.dm===n));
+  st.maps.push({name,part:p,dm});
+  st.dev.ch['dm-'+dm]=nB(252,dm,'disk',now());
+  st.dev.ch.mapper.ch[name]=nL('../dm-'+dm,now());
+}
+C.cryptsetup=(args,ctx)=>{
+  const {pos}=parseFlags(args);const action=pos[0]||'';
+  if(!ctx.root){ctx.err('Cannot initialize device-mapper. Is dm_mod kernel module loaded?\nCannot use device '+(pos[1]||'')+', name is invalid or still in use.');return 1}
+  if(action==='luksFormat'){
+    const dev=norm(pos[1]||'');const pp=partOf(dev);
+    if(!pp){ctx.err('Device '+(pos[1]||'')+' does not exist or access denied.');return 4}
+    if(mountOfDev(dev)){ctx.err('Cannot format device '+dev+' in use.');return 5}
+    const p=pp.p;let txt='';
+    if(p.fs&&p.fs.type!=='crypto_LUKS')txt+="WARNING: Device "+dev+" already contains a '"+p.fs.type+"' superblock signature.\n\n";
+    if(p.fs&&p.fs.type==='crypto_LUKS')txt+="WARNING: Device "+dev+" already contains a 'crypto_LUKS' superblock signature.\n\n";
+    ctx.out(txt+'WARNING!\n========\nThis will overwrite data on '+dev+' irrevocably.\n');
+    let first=null;
+    const verify={prompt:'Verify passphrase: ',secret:true,fn:(ans,o)=>{
+      if(ans!==first){o.out('Passphrases do not match.');return null}
+      p.fs={type:'crypto_LUKS',ver:'2',uuid:st.uuid(),pass:ans,inner:null};return null}};
+    const pass={prompt:'Enter passphrase for '+dev+': ',secret:true,fn:(ans)=>{first=ans;return verify}};
+    ctx.ask={prompt:"Are you sure? (Type 'yes' in capital letters): ",fn:(ans,o)=>{if(ans!=='YES'){o.out('Operation aborted.');return null}return pass}};
+    return 0;
+  }
+  if(action==='luksOpen'||action==='open'){
+    const dev=norm(pos[1]||''),name=pos[2];const pp=partOf(dev);
+    if(!pp){ctx.err('Device '+(pos[1]||'')+' does not exist or access denied.');return 4}
+    if(!name){ctx.err('Command requires device and mapped name as arguments.');return 1}
+    if(!pp.p.fs||pp.p.fs.type!=='crypto_LUKS'){ctx.err('Device '+dev+' is not a valid LUKS device.');return 1}
+    if(st.maps.some(x=>x.name===name)){ctx.err('Device '+name+' already exists.');return 5}
+    if(st.maps.some(x=>x.part===pp.p)){ctx.err('Cannot use device '+dev+' which is in use (already mapped or mounted).');return 5}
+    ctx.ask=passAsk(dev,(ans)=>{if(ans!==pp.p.fs.pass)return false;openMap(pp.p,name);return true});
+    return 0;
+  }
+  if(action==='luksClose'||action==='close'){
+    const name=(pos[1]||'').replace(/^\/dev\/mapper\//,'');const m=st.maps.find(x=>x.name===name);
+    if(!m){ctx.err('Device '+name+' is not active.');return 4}
+    if(mountOfDev('/dev/mapper/'+name)){ctx.err('Device '+name+' is still in use.');return 5}
+    st.maps.splice(st.maps.indexOf(m),1);delete st.dev.ch.mapper.ch[name];delete st.dev.ch['dm-'+m.dm];return 0;
+  }
+  ctx.err('Unknown action.');return 1;
+};
+C['mkfs.ext4']=(args,ctx)=>{
+  const {pos}=parseFlags(args);const dev=norm(pos[0]||'');
+  if(!ctx.root){ctx.err('mke2fs 1.47.0 (5-Feb-2023)\nmkfs.ext4: Permission denied while trying to determine filesystem size');return 1}
+  const mp=mapOf(dev),pp=partOf(dev);
+  if(!mp&&!pp){ctx.err('mke2fs 1.47.0 (5-Feb-2023)\nThe file '+(pos[0]||'')+' does not exist and no size was specified.');return 1}
+  const bytes=mp?partBytes(mp.part)-LUKS_HDR:partBytes(pp.p);
+  if(mountOfDev(dev)){ctx.err('mke2fs 1.47.0 (5-Feb-2023)\n'+dev+' is mounted; will not make a filesystem here!');return 1}
+  const g=ext4Geo(bytes),fs=extFs(st,bytes,now());
+  if(mp)mp.part.fs.inner=fs;else pp.p.fs=fs;
+  ctx.out('mke2fs 1.47.0 (5-Feb-2023)\nCreating filesystem with '+g.blocks+' 4k blocks and '+g.inodes+' inodes\nFilesystem UUID: '+fs.uuid+'\nSuperblock backups stored on blocks: \n\t'+g.backups.join(', ')+'\n\nAllocating group tables: done                            \nWriting inode tables: done                            \nCreating journal ('+g.journal+' blocks): done\nWriting superblocks and filesystem accounting information: done\n');
+  return 0;
+};
+C.mount=(args,ctx)=>{
+  const {pos}=parseFlags(args);
+  if(pos.length<2){ctx.out(st.mounts.map(m=>m.dev+' on '+m.dir+' type ext4 (rw,relatime)').join('\n'));return 0}
+  if(!ctx.root){ctx.err('mount: '+pos[1]+': must be superuser to use mount.');return 32}
+  const dev=norm(pos[0]),dir=norm(pos[1]);const dn=lookup(dir);
+  if(!dn||dn.t!=='d'){ctx.err('mount: '+dir+': mount point does not exist.');return 32}
+  const mp=mapOf(dev),pp=partOf(dev);
+  if(!mp&&!pp){ctx.err('mount: '+dir+': special device '+pos[0]+' does not exist.');return 32}
+  const fs=mp?mp.part.fs.inner:pp.p.fs;
+  if(pp&&pp.p.fs&&pp.p.fs.type==='crypto_LUKS'){ctx.err("mount: "+dir+": unknown filesystem type 'crypto_LUKS'.\n       dmesg(1) may have more information after failed mount system call.");return 32}
+  if(!fs){ctx.err('mount: '+dir+': wrong fs type, bad option, bad superblock on '+dev+', missing codepage or helper program, or other error.\n       dmesg(1) may have more information after failed mount system call.');return 32}
+  if(mountOfDev(dev)){ctx.err('mount: '+dir+': '+dev+' already mounted on '+mountOfDev(dev)+'.');return 32}
+  st.mounts.push({dev:mp?'/dev/mapper/'+mp.name:dev,dir,fs});return 0;
+};
+C.umount=(args,ctx)=>{
+  const {pos}=parseFlags(args);const t=norm(pos[0]||'');
+  if(!ctx.root){ctx.err('umount: '+t+': must be superuser to unmount.');return 32}
+  const i=st.mounts.findIndex(m=>m.dir===t||m.dev===t);
+  if(i<2){ctx.err('umount: '+t+': not mounted.');return 32}
+  st.mounts.splice(i,1);return 0;
+};
+
+/* ---- ficheros ---- */
+const PERM=n=>{const t={d:'d',f:'-',b:'b',c:'c',l:'l'}[n.t];const m=n.m;const r='rwxrwxrwx'.split('').map((ch,i)=>m&(1<<(8-i))?ch:'-');if(m&0o1000)r[8]=r[8]==='x'?'t':'T';return t+r.join('')};
+function lsDate(t){const d=new Date(t);const old=Math.abs(now()-t)>182*86400000;return MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2)+' '+(old?' '+d.getUTCFullYear():p2(d.getUTCHours())+':'+p2(d.getUTCMinutes()))}
+function links(n){if(n.t!=='d')return 1;let k=2;for(const c in n.ch)if(n.ch[c].t==='d')k++;return k}
+const nblocks=n=>n.t==='d'?(n.big?16:4):n.t==='f'?Math.ceil(n.c.length/4096)*4:0;
+const sizeOf=n=>n.t==='d'?(n.big?16384:4096):n.t==='f'?n.c.length:n.t==='l'?n.target.length:0;
+function colorName(name,n){if(!n)return esc(name);if(n.t==='d')return '<span class="c-dir">'+esc(name)+'</span>';if(n.t==='b'||n.t==='c')return '<span class="c-dev">'+esc(name)+'</span>';if(n.t==='l')return '<span class="c-ln">'+esc(name)+'</span>';return esc(name)}
+function lsLong(entries,ctx){
+  const rows=entries.map(([name,n])=>[PERM(n),String(links(n)),n.o,n.g,(n.t==='b'||n.t==='c')?n.maj+', '+n.min:String(sizeOf(n)),lsDate(n.mt),name,n]);
+  const w=[0,1,2,3,4].map(i=>Math.max(0,...rows.map(r=>r[i].length)));
+  rows.forEach(r=>{const pre=r[0]+' '+r[1].padStart(w[1])+' '+r[2].padEnd(w[2])+' '+r[3].padEnd(w[3])+' '+r[4].padStart(w[4])+' '+r[5]+' ';const tail=r[7].t==='l'?' -> '+r[7].target:'';ctx.outH(esc(pre)+colorName(r[6],r[7])+esc(tail),pre+r[6]+tail)});
+}
+const sortNames=ks=>ks.sort((a,b)=>a.replace(/^\./,'').toLowerCase().localeCompare(b.replace(/^\./,'').toLowerCase()));
+C.ls=(args,ctx)=>{
+  const {f,pos}=parseFlags(args);const paths=pos.length?pos:['.'];let rc=0;const files=[],dirs=[];
+  for(const p of paths){const n=lookup(p,true);if(!n){ctx.err("ls: cannot access '"+p+"': No such file or directory");rc=2;continue}
+    const r=n.t==='l'?lookup(p):n;if(r&&r.t==='d'&&!(n.t==='l'&&f.has('l')))dirs.push([p,r]);else files.push([p,n])}
+  if(files.length){if(f.has('l'))lsLong(files,ctx);else ctx.outH(files.map(([p,n])=>colorName(p,n)).join('  '),files.map(x=>x[0]).join('  '))}
+  dirs.forEach(([p,n],i)=>{
+    if(paths.length>1){if(files.length||i)ctx.out('');ctx.out(p+':')}
+    const ent=sortNames(Object.keys(n.ch).filter(k=>f.has('a')||!k.startsWith('.'))).map(k=>[k,n.ch[k]]);
+    if(f.has('l')){ctx.out('total '+ent.reduce((s,[,x])=>s+nblocks(x),0));lsLong(ent,ctx)}
+    else if(ent.length)ctx.outH(ent.map(([k,x])=>colorName(k,x)).join('  '),ent.map(x=>x[0]).join('  '));
+  });
+  return rc;
+};
+C.mkdir=(args,ctx)=>{
+  const {f,pos}=parseFlags(args);let rc=0;
+  for(const p of pos){const l=locate(p);
+    if(l&&l.node){if(!f.has('p')){ctx.err("mkdir: cannot create directory '"+p+"': File exists");rc=1}continue}
+    if(!l||!l.parent){ctx.err("mkdir: cannot create directory '"+p+"': No such file or directory");rc=1;continue}
+    if(!ctx.root&&l.parent.o!=='alumno'){ctx.err("mkdir: cannot create directory '"+p+"': Permission denied");rc=1;continue}
+    l.parent.ch[l.name]=nD(ctx.root?'root':'alumno',ctx.root?'root':'alumno',0o755,now());l.parent.mt=now()}
+  return rc;
+};
+C.cp=(args,ctx)=>{
+  const {pos}=parseFlags(args);if(pos.length<2){ctx.err("cp: missing destination file operand after '"+(pos[0]||'')+"'");return 1}
+  const src=lookup(pos[0]);if(!src){ctx.err("cp: cannot stat '"+pos[0]+"': No such file or directory");return 1}
+  const dn=lookup(pos[1]);let par,nm;
+  if(dn&&dn.t==='d'){par=dn;nm=basename(pos[0])}else{par=lookup(dirname(pos[1]));nm=basename(pos[1])}
+  if(!par){ctx.err("cp: cannot create regular file '"+pos[1]+"': No such file or directory");return 1}
+  if(!ctx.root&&par.o!=='alumno'){ctx.err("cp: cannot create regular file '"+pos[1]+"': Permission denied");return 1}
+  par.ch[nm]=nF(src.c,ctx.root?'root':'alumno',ctx.root?'root':'alumno',0o644,now());par.mt=now();return 0;
+};
+C.cat=(args,ctx)=>{const {pos}=parseFlags(args);let rc=0;for(const p of pos){const n=lookup(p);if(!n){ctx.err('cat: '+p+': No such file or directory');rc=1;continue}if(n.t==='d'){ctx.err('cat: '+p+': Is a directory');rc=1;continue}if(n.c)ctx.out(n.c.replace(/\n$/,''))}return rc};
+C.cd=(args,ctx)=>{const p=args[0]||'~';const n=lookup(p);if(!n){ctx.err('-bash: cd: '+p+': No such file or directory');return 1}if(n.t!=='d'){ctx.err('-bash: cd: '+p+': Not a directory');return 1}st.cwd=norm(p);return 0};
+C.pwd=(a,ctx)=>{ctx.out(st.cwd);return 0};
+C.nano=(args,ctx)=>{ctx.ui='nano';return 0};
+function writeFile(path,content,root){
+  const l=locate(path);if(!l)return;
+  if(l.node){if(l.node.c!==content){l.node.c=content;l.node.mt=now()}return}
+  if(!l.parent)return;
+  l.parent.ch[l.name]=nF(content,root?'root':'alumno',root?'root':'alumno',0o644,now());l.parent.mt=now();
+}
+function tokenize(s){
+  s=s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const t=[];let cur='',q=null,has=false;
+  for(const ch of s){if(q){if(ch===q)q=null;else cur+=ch}else if(ch==='"'||ch==="'"){q=ch;has=true}else if(/\s/.test(ch)){if(cur||has){t.push(cur);cur='';has=false}}else cur+=ch}
+  if(cur||has)t.push(cur);return t;
+}
+function execLine(line){
+  let tk=tokenize(line),root=false;if(tk[0]==='sudo'){root=true;tk=tk.slice(1)}
+  const ctx={root,out,outH,err:out};st.tick++;
+  if(!tk.length)return ctx;
+  const fn=C[tk[0]];if(!fn){out(tk[0]+': command not found');return ctx}
+  fn(tk.slice(1),ctx);return ctx;
+}
+
+/* =================== Validación =================== */
+const LONGS={'--fs':'f','--lazy':'l'};
+function canon(line){
+  let tk=tokenize(line),sudo=false;if(tk[0]==='sudo'){sudo=true;tk=tk.slice(1)}
+  const cmd=tk[0]||'',flags=new Set(),pos=[];
+  for(let i=1;i<tk.length;i++){let a=tk[i];if(LONGS[a]){flags.add(LONGS[a]);continue}if(/^-[A-Za-z]+$/.test(a)){for(const c of a.slice(1))flags.add(c);continue}if(a!=='/')a=a.replace(/\/+$/,'');a=a.replace(/^\.\//,'');pos.push(a)}
+  return {sudo,cmd,flags:[...flags].sort().join(''),pos};
+}
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function matchPattern(input,pattern,vars,sudoOpt){
+  const a=canon(input),b=canon(pattern);
+  if(a.cmd!==b.cmd||a.flags!==b.flags||a.pos.length!==b.pos.length)return null;
+  const caps={};
+  for(let i=0;i<b.pos.length;i++){
+    const names=[];
+    const src=b.pos[i].split(/«(\w+)»/).map((part,k)=>{if(k%2===0)return reEsc(part);if(vars[part]!=null)return reEsc(vars[part]);if(caps[part]!=null)return reEsc(caps[part]);names.push(part);return '(.+?)'}).join('');
+    const m=new RegExp('^'+src+'$').exec(a.pos[i]);if(!m)return null;
+    names.forEach((n,k)=>caps[n]=m[k+1]);
+  }
+  if(!sudoOpt&&a.sudo!==b.sudo)return {sudo:b.sudo?'falta':'sobra'};
+  return {ok:true,caps};
+}
+const subVars=(s,v)=>s.replace(/\{(\w+)\}/g,(m,k)=>v[k]).replace(/«(\w+)»/g,(m,k)=>v[k]);
+
+/* =================== Guía =================== */
+let vars={},idx=0,log=[],seed=0,base=0,hist=[],hpos=0;
+const fillHTML=s=>s.replace(/«(\w+)»/g,(m,k)=>DEFS[k].secret?'<span class="'+(vars[k]!=null?'kn':'ph')+'">'+(vars[k]!=null?'••••••••':esc(DEFS[k].label))+'</span>':vars[k]!=null?'<span class="kn">'+esc(vars[k])+'</span>':'<span class="ph">'+esc(DEFS[k].label)+'</span>');
+let guideMin=false;
+function renderGuide(){
+  const G=$('guide'),N=STEPS.length,done=idx>=N;
+  $('tprog').textContent=Math.min(idx,N)+'/'+N;$('tab1').classList.toggle('done',done);
+  G.classList.toggle('done',done);G.classList.toggle('min',guideMin&&!done);
+  const head='<div class="g-head"><div class="g-blk">'+BLOCK.id+' - '+esc(BLOCK.name)+'</div>'+(done?'':'<button class="g-min" id="gmin" type="button" aria-label="'+(guideMin?'Mostrar la guía':'Minimizar la guía')+'">'+(guideMin?'+':'–')+'</button>')+'</div>';
+  if(done){G.innerHTML=head+'<div class="bar"><i style="width:100%"></i></div><p class="g-text"><b>¡Bloque completado!</b> Has cifrado dos particiones con <code>luksFormat</code>, las has abierto con <code>luksOpen</code> / <code>open</code>, formateado y montado a través de <code>/dev/mapper</code>, y las has vuelto a cerrar con <code>luksClose</code> / <code>close</code>.</p><p class="g-text">Con estos ejemplos ya puedes cifrar particiones en tu máquina virtual.</p>';return}
+  const s=STEPS[idx];
+  let lab='ESCRIBE ESTE COMANDO',box='<span class="pre">$ </span>'+fillHTML(esc(s.cmd||''));
+  if(s.ask){lab='RESPONDE';box=(s.kind==='YES'?'YES':'<span class="pre">('+esc(s.show)+')</span>')+'  ↵ Enter'}
+  G.innerHTML=head+'<div class="g-meta"><span class="chip '+(s.phase===P1?'p1':'pr')+'">'+s.phase+'</span><span>Paso '+(idx+1)+' de '+N+'</span></div><div class="bar"><i style="width:'+(idx/N*100)+'%"></i></div><p class="g-text">'+fillHTML(s.text)+'</p><div class="g-lab">'+lab+'</div><div class="g-cmd">'+box+'</div>';
+  const b=$('gmin');if(b)b.onclick=()=>{guideMin=!guideMin;renderGuide()};
+}
+let errT=null;
+function showErr(head,msg,cmdHTML,info){
+  const E=$('err');E.className='errc'+(info?' info':'');
+  E.innerHTML='<b class="h">'+head+'</b>'+(msg?'<div class="m">'+msg+'</div>':'')+(cmdHTML?'<div class="c">'+cmdHTML+'</div>':'')+'<button class="x" type="button" aria-label="Cerrar">×</button>';
+  E.hidden=false;void E.offsetWidth;E.classList.add('shake');E.querySelector('.x').onclick=hideErr;
+  clearTimeout(errT);errT=setTimeout(hideErr,info?7000:8000);
+}
+function hideErr(){$('err').hidden=true;clearTimeout(errT)}
+
+/* =================== nano =================== */
+const NN=$('nano'),NT=$('nnText'),NS=$('nnStatus'),NK=$('nnKeys');
+let nn=null;
+const KEYS_EDIT=[['^G','Help'],['^O','Write Out'],['^W','Where Is'],['^K','Cut'],['^T','Execute'],['^C','Location'],['^X','Exit'],['^R','Read File'],['^\\','Replace'],['^U','Paste'],['^J','Justify'],['^/','Go To Line']];
+function nnKeys(list){NK.innerHTML='';list.forEach(([k,l,fn])=>{const b=document.createElement('button');b.type='button';b.innerHTML='<b>'+esc(k)+'</b> '+esc(l);b.onclick=e=>{e.preventDefault();(fn||(()=>{}))();NT.focus()};NK.appendChild(b)})}
+function nnRender(){
+  $('nnMod').textContent=NT.value!==nn.saved?'Modified  ':'';
+  NS.className='nn-status'+(nn.mode!=='edit'?' prompt':'');
+  if(nn.mode==='edit')nnKeys(KEYS_EDIT.map(([k,l])=>[k,l,k==='^O'?nnWrite:k==='^X'?nnExit:null]));
+  else if(nn.mode==='write'||nn.mode==='write2'){NS.textContent='File Name to Write: '+nn.path;nnKeys([['Enter','Guardar',()=>nnDoWrite(nn.mode==='write2')],['^C','Cancel',nnCancel]])}
+  else if(nn.mode==='ask'){NS.textContent='Save modified buffer? ';nnKeys([[' Y','Yes',()=>{nn.mode='write2';nnRender()}],[' N','No',nnClose],['^C','Cancel',nnCancel]])}
+}
+function nnStatus(t){NS.className='nn-status';NS.innerHTML=t?'<b>'+esc(t)+'</b>':''}
+function nnOpen(path,onExit){
+  const full=norm(path);const n=lookup(full);
+  nn={path:full,saved:n&&n.t==='f'?n.c.replace(/\n$/,''):'',mode:'edit',onExit,wrote:false};
+  NT.value=nn.saved;$('nnFile').textContent=full;
+  NN.hidden=false;$('line').hidden=true;nnRender();
+  if(n){const l=nn.saved?nn.saved.split('\n').length:0;nnStatus('[ Read '+l+' line'+(l===1?'':'s')+' ]')}else nnStatus('[ New File ]');
+  NT.focus();NT.setSelectionRange(0,0);
+}
+function nnWrite(){nn.mode='write';nnRender()}
+function nnExit(){if(NT.value!==nn.saved){nn.mode='ask';nnRender()}else nnClose()}
+function nnCancel(){nn.mode='edit';nnRender();nnStatus('[ Cancelled ]')}
+function nnDoWrite(thenExit){
+  const txt=NT.value.replace(/\n*$/,'');nn.saved=txt;nn.wrote=true;nn.content=txt+'\n';nn.mode='edit';nnRender();
+  const l=txt?txt.split('\n').length:0;nnStatus('[ Wrote '+l+' line'+(l===1?'':'s')+' ]');if(thenExit)nnClose();
+}
+function nnClose(){NN.hidden=true;$('line').hidden=false;const r=nn;nn=null;IN.focus({preventScroll:true});r.onExit(r.wrote?r.content:null)}
+NT.addEventListener('keydown',e=>{
+  if(!nn)return;const k=e.key.toLowerCase();
+  if(nn.mode!=='edit'){e.preventDefault();
+    if(e.ctrlKey&&k==='c'){nnCancel();return}
+    if((nn.mode==='write'||nn.mode==='write2')&&e.key==='Enter'){nnDoWrite(nn.mode==='write2');return}
+    if(nn.mode==='ask'){if(k==='y'){nn.mode='write2';nnRender()}else if(k==='n')nnClose()}return}
+  if(e.ctrlKey&&k==='o'){e.preventDefault();nnWrite();return}
+  if(e.ctrlKey&&k==='x'){e.preventDefault();nnExit();return}
+  if(e.key==='Tab'){e.preventDefault();NT.setRangeText('\t',NT.selectionStart,NT.selectionEnd,'end');nnRender();return}
+  if(e.ctrlKey&&['g','w','k','t','r','u','j','s','q'].includes(k)){e.preventDefault()}
+});
+NT.addEventListener('input',()=>{if(nn&&nn.mode==='edit'){$('nnMod').textContent=NT.value!==nn.saved?'Modified  ':'';if(NS.textContent)nnStatus('')}});
+
+/* =================== Motor de pasos =================== */
+function echoShell(v){outH(promptHTML()+esc(v),'alumno@ubuntu-server:'+cwdShow()+'$ '+v)}
+function apply(e){
+  if(e.k==='clear'){OUT.innerHTML='';plain.push('$ clear');return}
+  if(e.k==='blank'){echoShell('');return}
+  if(e.caps)Object.assign(vars,e.caps);
+  if(e.k==='ask'){
+    const a=st.ask;st.ask=null;
+    outH(esc(a.prompt+(a.secret?'':e.v)),a.prompt+(a.secret?'':e.v));
+    st.ask=a.fn(e.v,{out,outH,err:out})||null;idx++;return;
+  }
+  echoShell(e.v);
+  if(e.k==='nano'){st.tick++;if(e.c!=null){writeFile(e.path,e.c,true);plain.push('[nano] contenido guardado en '+e.path+':',...e.c.replace(/\n$/,'').split('\n').map(l=>'  | '+l))}if(e.ok)idx++;return}
+  const ctx=execLine(e.v);idx++;
+  if(ctx.ask)st.ask=ctx.ask;
+}
+function finish(){save();renderGuide();setPrompt();scrollEnd()}
+function commit(e){apply(e);log.push(e);finish()}
+function submit(raw){
+  if(nn)return;
+  hideErr();
+  if(st.ask){
+    const s=STEPS[idx],v=raw;
+    if(!s||!s.ask)return;
+    const sel=()=>{IN.select()};
+    if(s.kind==='YES'){
+      if(v.trim()==='YES'){IN.value='';commit({k:'ask',v:'YES'});return}
+      showErr('✗ Respuesta incorrecta',v.trim().toLowerCase()==='yes'?'Tiene que ser <b>YES</b> en mayúsculas: con minúsculas, cryptsetup cancela la operación.':'Ajústate a lo que indica la interfaz:','YES  ↵ Enter');sel();return;
+    }
+    if(s.kind==='newpass'){
+      if(v.length<8){showErr('✗ Contraseña demasiado corta','Usa al menos 8 caracteres. Vuelve a escribirla.','');IN.value='';return}
+      if(/\s/.test(v)){showErr('✗ Contraseña no válida','Para practicar, usa una contraseña sin espacios.','');IN.value='';return}
+      if(s.v==='clave2'&&v===vars.clave){showErr('✗ Elige otra contraseña','Tiene que ser distinta de la de <code>sdb1</code>.','');IN.value='';return}
+      IN.value='';const c={};c[s.v]=v;commit({k:'ask',v,caps:c});return;
+    }
+    if(s.kind==='verify'||s.kind==='pass'){
+      if(v===vars[s.v]){IN.value='';commit({k:'ask',v});return}
+      showErr('✗ Contraseña incorrecta',s.kind==='verify'?'No coincide con la que acabas de elegir. Escríbela exactamente igual.':'No es la contraseña que elegiste para este disco. Vuelve a escribirla.','');IN.value='';return;
+    }
+    if(s.kind==='wrong'){
+      if(v&&v!==vars[s.v]){IN.value='';commit({k:'ask',v});return}
+      showErr('✗ Esa es la buena','En este paso tienes que equivocarte a propósito: escribe una contraseña que <b>no</b> sea la de <code>sdb1</code>.','');IN.value='';return;
+    }
+    return;
+  }
+  const v=raw.trim();
+  if(v)hist.push(v);hpos=hist.length;
+  if(v==='clear'){IN.value='';commit({k:'clear'});return}
+  if(v===''){IN.value='';commit({k:'blank'});return}
+  if(idx>=STEPS.length){showErr('Este bloque ya está completado','Pulsa <b>Reiniciar bloque</b> si quieres repetirlo desde el principio.','',true);IN.select();return}
+  const s=STEPS[idx];
+  if(!s.cmd)return;
+  const pats=[s.cmd].concat(s.alts||[]);let r=null,sudoHint=null;
+  for(const p of pats){const m=matchPattern(v,p,vars,s.sudoOpt);if(m&&m.ok){r=m;break}if(m&&m.sudo)sudoHint=m.sudo}
+  const want=fillHTML(esc(s.cmd));
+  if(!r){
+    let msg='Ajústate al comando que indica la interfaz:';
+    if(sudoHint==='falta')msg='Te falta <code>sudo</code> delante: este comando necesita permisos de administrador.';
+    else if(sudoHint==='sobra')msg='Este comando no necesita <code>sudo</code>. Ajústate al comando que indica la interfaz:';
+    showErr('✗ Comando incorrecto',msg,want);IN.select();return;
+  }
+  const caps={};
+  for(const k in r.caps){if(vars[k]!=null)continue;const val=r.caps[k];
+    if(val==='.'||val==='..'||!DEFS[k].re.test(val)){showErr('✗ Nombre no válido','«'+esc(val)+'» no sirve como nombre. Usa letras, números, <code>_</code>, <code>.</code> o <code>-</code>, sin espacios ni <code>/</code>'+(DEFS[k].re===MAPN?' ni tildes':'')+', y empieza por una letra o un número.',want);IN.select();return}
+    caps[k]=val}
+  if(s.differ){for(const k in s.differ){if(caps[k]!=null&&caps[k]===vars[s.differ[k]]){showErr('✗ Elige otro nombre','Ese nombre ya lo usaste para <code>sdb1</code>. Ponle uno distinto a esta partición.',want);IN.select();return}}}
+  if(s.fresh){const tv=Object.assign({},vars,caps);for(const f of s.fresh){const p=subVars(f,tv);if(lookup(p,true)){showErr('✗ Ese nombre ya existe','Ya existe <code>'+esc(p)+'</code>. Elige otro nombre.',want);IN.select();return}}}
+  IN.value='';
+  const cp=Object.keys(caps).length?caps:undefined;
+  if(s.nano){
+    Object.assign(vars,caps);echoShell(v);scrollEnd();
+    const path=norm(canon(v).pos[0]);
+    nnOpen(path,content=>{
+      st.tick++;
+      if(content!=null){writeFile(path,content,true);plain.push('[nano] contenido guardado en '+path+':',...content.replace(/\n$/,'').split('\n').map(l=>'  | '+l))}
+      const f=lookup(path);const ok=!!(f&&f.c.trim());
+      if(ok)idx++;
+      log.push({k:'nano',v,path,c:content,ok,caps:cp});finish();
+      if(!ok)showErr('✗ El archivo está vacío',content==null?'Has salido sin guardar. Vuelve a abrirlo, escribe algo y guarda con <b>Ctrl+O</b> → <b>Enter</b>:':'Escribe algo dentro antes de guardar. Vuelve a abrirlo:',fillHTML(esc(s.cmd)));
+    });
+    return;
+  }
+  commit({k:'sh',v,caps:cp});
+}
+
+/* =================== Persistencia =================== */
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return [{id:1,name:BLOCK.name,step:Math.min(idx,STEPS.length),total:STEPS.length,done:idx>=STEPS.length}];}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function save(){simStore(JSON.stringify({seed,base,log,vars}));simReport()}
+function load(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE))||'null');if(s&&Array.isArray(s.log))return s}catch(e){}return null}
+function boot(fresh){
+  const s=fresh?null:load();
+  seed=s?s.seed:(Math.floor(Math.random()*2**31)||7);base=s?s.base:Date.now();
+  st=mkState(seed,base);vars={};idx=0;log=[];plain=[];OUT.innerHTML='';
+  banner();
+  if(s){for(const e of s.log){apply(e);log.push(e)}vars=Object.assign({},s.vars||{},vars)}
+  finish();
+}
+
+/* =================== Teclado =================== */
+let lastTab=0;
+function complete(){
+  const v=IN.value,pos=IN.selectionStart,left=v.slice(0,pos);const word=/(\S*)$/.exec(left)[1];
+  const before=left.slice(0,left.length-word.length).replace(/^\s*sudo\s+/,'').trim();
+  let cands=[],pre='';
+  if(!before&&!word.includes('/')){cands=Object.keys(C).concat(['sudo','clear']).filter(c=>c.startsWith(word)).map(c=>c+' ')}
+  else if(/^cryptsetup$/.test(before)&&!word.includes('/')){cands=['luksFormat','luksOpen','luksClose','open','close'].filter(c=>c.startsWith(word)).map(c=>c+' ')}
+  else{const i=word.lastIndexOf('/');const dp=i>=0?word.slice(0,i+1):'';const fp=word.slice(i+1);const d=lookup(dp||'.');if(!d||d.t!=='d')return;
+    cands=sortNames(Object.keys(d.ch).filter(k=>k.startsWith(fp)&&(fp.startsWith('.')||!k.startsWith('.')))).map(k=>k+(d.ch[k].t==='d'?'/':' '));pre=dp}
+  if(!cands.length)return;
+  const ins=t=>{const nv=left.slice(0,left.length-word.length)+pre+t+v.slice(pos);IN.value=nv;const c=nv.length-v.slice(pos).length;IN.setSelectionRange(c,c)};
+  if(cands.length===1){ins(cands[0]);return}
+  let cp=cands[0];for(const c of cands)while(!c.startsWith(cp))cp=cp.slice(0,-1);
+  if(cp.length>word.slice(word.lastIndexOf('/')+1).length){ins(cp);return}
+  const t=Date.now();if(t-lastTab<600){echoShell(v);outH(cands.map(c=>esc(c.trim())).join('  '));scrollEnd()}lastTab=t;
+}
+IN.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();submit(IN.value);return}
+  if(e.key==='Tab'){e.preventDefault();if(!st.ask)complete();return}
+  if(e.key==='ArrowUp'&&!st.ask){e.preventDefault();if(hpos>0){hpos--;IN.value=hist[hpos]}return}
+  if(e.key==='ArrowDown'&&!st.ask){e.preventDefault();if(hpos<hist.length-1){hpos++;IN.value=hist[hpos]}else{hpos=hist.length;IN.value=''}return}
+  if(e.ctrlKey&&(e.key==='c'||e.key==='C')&&IN.selectionStart===IN.selectionEnd&&!st.ask){e.preventDefault();outH(promptHTML()+esc(IN.value)+'^C');IN.value='';hideErr();scrollEnd();return}
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();OUT.innerHTML='';return}
+});
+IN.addEventListener('input',()=>{if(!$('err').hidden&&!$('err').classList.contains('info'))hideErr()});
+TERM.addEventListener('mouseup',()=>{if(!String(window.getSelection()))IN.focus({preventScroll:true})});
+
+/* =================== Botones =================== */
+let armT=null;
+$('bReset').onclick=function(){
+  if(!this.classList.contains('arm')){this.classList.add('arm');this.textContent='¿Seguro? Pulsa otra vez';clearTimeout(armT);armT=setTimeout(()=>{this.classList.remove('arm');this.textContent='Reiniciar bloque'},3500);return}
+  clearTimeout(armT);this.classList.remove('arm');this.textContent='Reiniciar bloque';
+  if(!SIMHOST){try{localStorage.removeItem(STORE)}catch(e){}}
+  if(nn){NN.hidden=true;$('line').hidden=false;nn=null}
+  hist=[];hpos=0;hideErr();IN.value='';boot(true);IN.focus();
+};
+let downloads=null;
+if(window.claude&&typeof window.claude.use==='function'){
+  window.claude.use('downloads').then(d=>{if(d){downloads=d;$('bDown').hidden=false}}).catch(()=>{});
+}else{
+  downloads={save:({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return Promise.resolve({status:'saved'})}};
+  $('bDown').hidden=false;
+}
+$('bDown').onclick=async()=>{
+  if(!downloads)return;
+  const vs=Object.keys(vars).filter(k=>!DEFS[k].secret).map(k=>'  '+k+' = '+vars[k]).join('\n')||'  (ninguno)';
+  const txt='Registro de práctica · Tema 4 · Actividad 1: Montaje de discos\nBloque 1 - '+BLOCK.name+' · '+Math.min(idx,STEPS.length)+'/'+STEPS.length+' pasos\nNombres elegidos (las contraseñas no se guardan en el registro):\n'+vs+'\n\n'+'='.repeat(60)+'\n'+plain.join('\n')+'\n';
+  try{await downloads.save({filename:'registro_practica_T4_A1_cryptsetup.txt',data:txt})}
+  catch(err){if(err&&err.code!=='declined')showErr('No se ha podido descargar el registro','Inténtalo de nuevo dentro de un momento.','',true)}
+};
+
+window.__SIM={
+  state:()=>({step:idx,total:STEPS.length,cmd:STEPS[idx]&&STEPS[idx].cmd,kind:STEPS[idx]?(STEPS[idx].ask?STEPS[idx].kind:STEPS[idx].nano?'nano':'sh'):null,v:STEPS[idx]&&STEPS[idx].v,nano:!!nn,vars:Object.assign({},vars)}),
+  type:v=>{IN.value=v;submit(v)},
+  nanoSet:t=>{NT.value=t;NT.dispatchEvent(new Event('input'))}
+};
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  boot(false);reportProgress();
+})();
+IN.focus({preventScroll:true});
+})();
+</script>
+</body>
+</html>

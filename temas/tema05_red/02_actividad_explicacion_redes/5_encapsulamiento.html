@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de red · Encapsulamiento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea; --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --term-bg:#0c0c0c; --term-fg:#d3d7cf;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444; --mag:#c678dd; --amber:#e5c07b;
+  --ok:#2ea043; --err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+  --spd:1;
+  /* colores por capa (guía 3.3) */
+  --l7bg:#332b16; --l7bd:#5a4a1d; --l7tx:#f0d58c;
+  --l4bg:#2a1d33; --l4bd:#4a2c5a; --l4tx:#e0b3f0;
+  --l3bg:#1d2a3a; --l3bd:#2c4a6e; --l3tx:#9cc7ff;
+  --l2bg:#33231c; --l2bd:#5a2f1d; --l2tx:#ffb48f;
+  --l1bg:#10262a; --l1bd:#1f5560; --l1tx:#8fe6f2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+button,input{font-family:inherit}
+code{font-family:var(--mono);font-size:15px;background:#000;border-radius:4px;padding:1px 5px;color:#ffd2bf}
+
+/* ---------- Cabecera ---------- */
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl b{display:block;font-size:15px;font-weight:700;white-space:nowrap}
+.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer;font-size:13px}
+.tab:hover{border-color:#55555f}
+.tab .n{width:26px;height:26px;border-radius:50%;background:#3a3a42;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.tab .p{color:var(--muted);font-size:12px}
+.tab.on{border-color:var(--orange);background:#2d1d16}
+.tab.on .n{background:var(--orange)}
+.tab.done .n{background:var(--ok)}
+.hbtns{display:flex;gap:8px}
+.hbtn{font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);cursor:pointer}
+.hbtn:hover{border-color:#55555f}
+.hbtn.warn{border-color:#ff8a80;background:#4a1d1d}
+
+/* ---------- Ventana ---------- */
+main{flex:1;padding:16px;min-height:0;display:flex}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:0}
+.wbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px}
+.wbar .dots{position:absolute;right:12px;display:flex;gap:8px}
+.wbar .dots i{width:14px;height:14px;border-radius:50%;background:#555;display:block}
+.wbar .dots i:last-child{background:var(--orange)}
+.stage{flex:1;position:relative;min-height:0;padding:8px 440px 12px 12px;transition:padding .2s;display:flex;flex-direction:column;gap:8px}
+.stage.gmin{padding-right:12px}
+#topo{flex:0 0 auto;width:100%;height:36%;min-height:190px;display:block;user-select:none}
+
+/* ---------- SVG ---------- */
+.link{stroke:#4b4b55;stroke-width:3}
+.link.inet{stroke:var(--cyan);stroke-dasharray:7 7;animation:dash .9s linear infinite;opacity:.6}
+.link.passed{stroke:#2f6f7a}
+.link.sig{stroke:var(--cyan);stroke-dasharray:10 6;animation:dash .5s linear infinite;stroke-width:4}
+@keyframes dash{to{stroke-dashoffset:-16}}
+.netlbl{fill:#77777f;font:12px var(--mono);text-anchor:middle}
+.iflbl{fill:#8a8f99;font:11px var(--mono);text-anchor:middle}
+.node{cursor:pointer}
+.node .mon{fill:#2a2a31;stroke:#9a9aa3;stroke-width:2;transition:stroke .15s}
+.node .scr{fill:#13253a}
+.node .rt{fill:#1d2a3a;stroke:var(--blue);stroke-width:2.5;transition:stroke .15s}
+.node .tower{fill:#2a2a31;stroke:#9a9aa3;stroke-width:2;transition:stroke .15s}
+.node:hover .mon,.node:hover .rt,.node:hover .tower,.node:hover .sw{stroke:var(--orange2)}
+.sw{fill:#202027;stroke:#9a9aa3;stroke-width:1.8;transition:stroke .15s}
+.cloud{fill:#1a1d24;stroke:#5a6170;stroke-width:2}
+.nlabel{fill:var(--txt);font:700 14px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.nip{fill:var(--muted);font:12.5px var(--mono);text-anchor:middle}
+.badge text{font:700 12.5px Ubuntu,system-ui,sans-serif;text-anchor:middle;fill:#fff}
+.badge.ok rect{fill:var(--ok)}.badge.x rect{fill:var(--err)}
+.tok rect{stroke-width:1.4}
+.tok text{font:700 11.5px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.tok.datos rect{fill:var(--l7bg);stroke:var(--amber)}.tok.datos text{fill:var(--l7tx)}
+.tok.segmento rect{fill:var(--l4bg);stroke:var(--mag)}.tok.segmento text{fill:var(--l4tx)}
+.tok.paquete rect{fill:var(--blue);stroke:#9cc7ff}.tok.paquete text{fill:#fff}
+.tok.trama rect{fill:var(--orange);stroke:#ffb48f}.tok.trama text{fill:#fff}
+.tok.bits rect{fill:var(--l1bg);stroke:var(--cyan)}.tok.bits text{fill:var(--l1tx);font-family:var(--mono)}
+
+/* ---------- Banco de encapsulado ---------- */
+.bench{flex:1;min-height:0;display:flex;flex-direction:column;background:#121216;border:1px solid #2e2e35;border-radius:10px;overflow:hidden}
+.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#1a1a1f;border-bottom:1px solid #2e2e35}
+.bh b{font-size:14px}
+.ph{font-size:12px;padding:3px 10px;border-radius:999px;background:#1d2a3a;border:1px solid #2c4a6e;color:#9cc7ff;white-space:nowrap}
+.ph.l2{background:var(--l2bg);border-color:var(--l2bd);color:var(--l2tx)}
+.ph.good{background:#16301d;border-color:#2a5a35;color:#8fe0a0}
+.ph.bad{background:#4a1d1d;border-color:#ff8a80;color:#ffd0cc}
+.bb{flex:1;min-height:0;display:flex;gap:12px;padding:10px 12px;overflow:auto}
+.stack{flex:0 0 178px;display:flex;flex-direction:column;gap:3px}
+.lay{display:grid;grid-template-columns:20px 1fr auto;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;background:#1c1c21;border:1px solid #2a2a30;font-size:12.5px;color:#c9c9cf;position:relative}
+.lay .num{font-weight:700;color:var(--muted)}
+.lay .pn{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.lay.off{opacity:.38}
+.lay.off2{opacity:.3}
+.lay.cur{color:#fff}
+.lay.cur .num{color:#fff}
+.lay.cur.l7{background:var(--l7bg);border-color:var(--amber)}.lay.cur.l7 .pn{color:var(--l7tx)}
+.lay.cur.l4{background:var(--l4bg);border-color:var(--mag)}.lay.cur.l4 .pn{color:var(--l4tx)}
+.lay.cur.l3{background:var(--l3bg);border-color:var(--blue)}.lay.cur.l3 .pn{color:var(--l3tx)}
+.lay.cur.l2{background:var(--l2bg);border-color:var(--orange)}.lay.cur.l2 .pn{color:var(--l2tx)}
+.lay.cur.l1{background:var(--l1bg);border-color:var(--cyan)}.lay.cur.l1 .pn{color:var(--l1tx)}
+.lay .arr{position:absolute;right:-16px;color:var(--orange2);font-weight:700;font-size:14px}
+.stnote{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.35}
+.pduw{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.pdu{display:flex;align-items:stretch;overflow-x:auto;padding:16px 2px 4px}
+.empty{color:#66666f;font-style:italic;padding:20px 4px}
+.u{position:relative;display:flex;border:2px solid;border-radius:8px;padding:5px;gap:5px;transition:border-color calc(.5s/var(--spd)),background calc(.5s/var(--spd)),padding calc(.5s/var(--spd))}
+.u>.ut{position:absolute;top:-11px;left:8px;font-size:10.5px;font-weight:700;letter-spacing:.07em;padding:1px 6px;border-radius:4px;text-transform:uppercase;transition:opacity calc(.4s/var(--spd))}
+.u-trama{border-color:var(--orange);background:rgba(233,84,32,.05)}.u-trama>.ut{background:var(--orange);color:#fff}
+.u-paquete{border-color:var(--blue);background:rgba(74,144,240,.05)}.u-paquete>.ut{background:var(--blue);color:#fff}
+.u-segmento{border-color:var(--mag);background:rgba(198,120,221,.05)}.u-segmento>.ut{background:var(--mag);color:#fff}
+.u.dim{opacity:.4;filter:saturate(.5)}
+.u.dim:after{content:'🔒 el router no lo abre';position:absolute;top:-10px;right:8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.h{border:1px solid;border-radius:6px;padding:5px 8px;display:flex;flex-direction:column;gap:2px;white-space:nowrap;overflow:hidden;max-width:260px;transition:max-width calc(.5s/var(--spd)),opacity calc(.4s/var(--spd)),padding calc(.5s/var(--spd)),border-width calc(.5s/var(--spd))}
+.h small{font-size:10px;letter-spacing:.06em;font-weight:700;text-transform:uppercase}
+.h .f{display:flex;flex-direction:column;line-height:1.2;margin-top:2px}
+.h .f span{font-size:11px;color:#a9a9b0}
+.h .f b{font-family:var(--mono);font-size:14px;font-weight:400;color:#fff}
+.h .f b.ph0{color:#77777f;font-style:italic}
+.h .au{font-size:11px;color:#8a8a92;margin-top:2px}
+.h-eth{background:var(--l2bg);border-color:var(--l2bd)}.h-eth small{color:var(--l2tx)}
+.h-ip{background:var(--l3bg);border-color:var(--l3bd)}.h-ip small{color:var(--l3tx)}
+.h-tcp{background:var(--l4bg);border-color:var(--l4bd)}.h-tcp small{color:var(--l4tx)}
+.h-data{background:var(--l7bg);border-color:var(--l7bd)}.h-data small{color:var(--l7tx)}
+.h-data pre{margin:2px 0 0;font-family:var(--mono);font-size:13.5px;color:#fff;white-space:pre}
+.h-fcs{background:var(--l2bg);border-color:var(--l2bd);justify-content:center;align-items:center;padding:4px}
+.h-fcs small{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--l2tx)}
+.h.draft{border-style:dashed;box-shadow:0 0 0 2px rgba(74,144,240,.35)}
+.u.draftu{border-style:dashed}
+.u.peel{border-color:transparent;background:transparent;padding:0}
+.u.peel>.ut{opacity:0}
+.u.peel>.own{max-width:0;opacity:0;padding-left:0;padding-right:0;border-width:0}
+.u.enter{animation:uin calc(.6s/var(--spd)) ease}
+.u.enter>.own{animation:hin calc(.6s/var(--spd)) ease}
+@keyframes uin{from{border-color:transparent;padding:0}}
+@keyframes hin{from{max-width:0;opacity:0;padding-left:0;padding-right:0}}
+.bits{border:2px solid var(--cyan);background:var(--l1bg);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px;color:var(--l1tx);line-height:1.35;word-break:break-all;max-width:640px;animation:bfl 1.2s steps(2) infinite}
+.bits small{display:block;font-family:Ubuntu,system-ui,sans-serif;font-size:10.5px;letter-spacing:.07em;font-weight:700;margin-bottom:4px}
+@keyframes bfl{50%{color:#c9f6fc}}
+.bmsg{font-size:13.5px;line-height:1.5;color:#dcdce0;padding:2px 2px 0}
+.bmsg b{color:#fff}
+.app{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:6px 10px;border-radius:8px;background:#16301d;border:1px solid #2a5a35;color:#bfeccb;font-size:13px}
+
+/* ---------- Guía ---------- */
+.guide{position:absolute;top:8px;right:16px;width:400px;max-height:calc(100% - 20px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:5}
+.guide.ask{border-color:var(--blue)}
+.guide.done{border-color:var(--ok)}
+.g-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.g-blk{font-weight:700;font-size:14px}
+.g-min{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:14px;line-height:1}
+.g-meta{display:flex;align-items:center;gap:10px;margin:10px 0 8px;font-size:13px;color:var(--muted)}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.bar{height:5px;background:#2e2e35;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .bar i{background:var(--ok)}
+.g-text{margin-top:12px;line-height:1.5;font-size:14.5px}
+.g-text b{color:#fff}
+.g-lbl{margin-top:14px;font-size:11.5px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.g-act{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+.gbtn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);font-size:14px;cursor:pointer}
+.gbtn.main{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.gbtn.main:hover{background:var(--orange2)}
+.gbtn.blue{background:#1d2a3a;border-color:var(--blue);color:#cfe3ff;font-weight:700}
+.gbtn.blue:hover{background:#24364c}
+.gbtn:disabled{opacity:.45;cursor:default}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.opt{padding:11px 8px;border-radius:8px;border:1px solid #2c4a6e;background:#1d2a3a;color:#cfe3ff;font-size:14.5px;font-weight:500;cursor:pointer}
+.opt:hover{border-color:var(--blue);background:#24364c}
+.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.fld label{font-size:13px;color:#c9c9cf}
+.fld label small{color:var(--muted)}
+.fi{background:#000;border:1px solid #2c4a6e;border-radius:6px;color:#fff;font-family:var(--mono);font-size:16px;padding:7px 10px;outline:none;width:100%}
+.fi:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}
+.fi.bad{border-color:#ff8a80;box-shadow:0 0 0 2px rgba(198,40,40,.35)}
+.g-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:#16301d;border:1px solid #2a5a35;line-height:1.5}
+.g-done h4{margin:0 0 6px;color:#8fe0a0;font-size:15px}
+.g-done .gbtn{margin-top:10px;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.g-open{position:absolute;top:8px;right:16px;z-index:5;display:none;padding:8px 14px;border-radius:8px;border:1px solid rgba(233,84,32,.75);background:rgba(26,26,31,.96);color:var(--txt);cursor:pointer;font-size:13px}
+.stage.gmin .guide{display:none}
+.stage.gmin .g-open{display:block}
+.hint{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.45}
+.result{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13.5px;line-height:1.5}
+.result.ok{background:#16301d;border:1px solid #2a5a35;color:#bfeccb}
+.result.bad{background:#3a1717;border:1px solid #7a2a2a;color:#ffd0cc}
+.result b{color:#fff}
+.chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px}
+.chain span{padding:3px 8px;border-radius:999px;background:#26262c;border:1px solid #3a3a42;font-family:var(--mono);font-size:13px}
+.chain span.cur{border-color:var(--orange);background:#33231c;color:#ffb48f}
+.chain span.ok{border-color:var(--ok);background:#16301d;color:#8fe0a0}
+.chain span.bad{border-color:#ff8a80;background:#4a1d1d;color:#ffd0cc}
+.chain i{color:#666;font-style:normal}
+
+/* ---------- Error ---------- */
+.err{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 44px 12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:40;display:none;line-height:1.45}
+.err.show{display:block;animation:shake .45s}
+#errT{display:block;font-size:15px;margin-bottom:3px}
+.err .xx{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 9px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 6px))}}
+
+/* ---------- Ventanas ---------- */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.ov.show{display:flex}
+.x{width:26px;height:26px;border-radius:50%;border:0;background:var(--orange);color:#fff;cursor:pointer;font-size:16px;line-height:26px;padding:0}
+.monitor{width:min(580px,100%)}
+.bezel{background:#1b1b1f;border:1px solid #34343b;border-radius:14px;padding:14px 14px 26px;box-shadow:0 24px 60px rgba(0,0,0,.6);position:relative}
+.bezel:after{content:'';position:absolute;bottom:9px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--orange)}
+.screen{border-radius:5px;overflow:hidden;background:radial-gradient(circle at 80% 110%,#E95420 0,#77216f 38%,#2c001e 75%);min-height:300px;display:flex;flex-direction:column}
+.screen.srv{background:radial-gradient(circle at 80% 110%,#1f5560 0,#14303a 45%,#0b161b 80%)}
+.topbar{height:24px;background:#000;color:#ddd;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.appwin{margin:20px auto;width:calc(100% - 40px);background:var(--panel);border-radius:9px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.appbar{height:34px;background:#2b2b2b;color:#ddd;display:flex;align-items:center;justify-content:center;position:relative;font-size:13px;font-weight:500}
+.appbar .x{position:absolute;right:6px;top:4px}
+.appbody{padding:14px 18px 16px}
+.ifh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.ifh i{width:9px;height:9px;border-radius:50%;background:var(--green);display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:0;font-size:14px}
+dt{color:var(--muted)}
+dd{margin:0;font-family:var(--mono);font-size:16px}
+dd.hl{color:#8fd3ff;font-weight:700}
+.neck{width:80px;height:42px;margin:0 auto;background:linear-gradient(#26262c,#1b1b1f)}
+.foot{width:220px;height:12px;margin:0 auto;border-radius:7px;background:#26262c}
+.ports{margin-top:14px}
+.ports h5{margin:0 0 6px;font-size:11.5px;letter-spacing:.08em;color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+table.t th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:5px 8px;border-bottom:1px solid #3a3a42}
+table.t td{padding:5px 8px;border-bottom:1px solid #26262c;font-family:var(--mono);font-size:14.5px;white-space:nowrap}
+table.t td.tx{font-family:Ubuntu,system-ui,sans-serif;font-size:13.5px}
+.rp{width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid #3a3a42;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.rp-top{position:sticky;top:0;height:42px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#ddd}
+.rp-top .x{position:absolute;right:10px;top:8px}
+.rp-body{padding:14px 18px 18px}
+.rp h4{margin:6px 0 8px;font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.rp table{margin-bottom:16px}
+.tp{display:inline-block;width:20px;text-align:center;border-radius:4px;font-weight:700;font-size:12px}
+.tp.c{background:#16301d;color:#8fe0a0}.tp.s{background:#1d2a3a;color:#9cc7ff}
+.dc{color:#77777f;font-style:italic;font-family:Ubuntu,system-ui,sans-serif;font-size:13px}
+.info{width:min(440px,100%);background:var(--panel);border:1px solid #3a3a42;border-radius:12px;padding:16px 18px;position:relative;line-height:1.5}
+.info .x{position:absolute;right:10px;top:10px}
+
+/* ---------- Responsive ---------- */
+@media (min-width:821px) and (max-width:1550px){ .tab:not(.on) .lbl{display:none} }
+@media (max-width:820px){
+  body{overflow:auto;height:auto;min-height:100vh}
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .lbl{display:none}
+  main{padding:8px}
+  .stage,.stage.gmin{padding:0 0 10px}
+  .guide{position:static;width:auto;max-height:none;margin:10px;order:-1}
+  .g-open{position:static;margin:10px;align-self:flex-end}
+  #topo{height:auto;aspect-ratio:1000/300;min-height:0}
+  .bench{margin:0 8px;flex:none}
+  .bb{flex-direction:column}
+  .stack{flex:none;display:grid;grid-template-columns:repeat(4,1fr)}
+  .stnote{grid-column:1/-1}
+  .lay .arr{display:none}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
+    </div>
+    <div class="ttl"><b id="title"></b><span id="subtitle"></span></div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="hbtns"><button class="hbtn" id="btnReset">Reiniciar bloque</button></div>
+</header>
+
+<main>
+  <div class="win">
+    <div class="wbar"><span id="wtitle"></span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="stage" id="stage">
+      <svg id="topo" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid meet">
+        <g id="gLinks"></g><g id="gStatic"></g><g id="gBadges"></g><g id="gTok"></g>
+      </svg>
+      <div class="bench" id="bench">
+        <div class="bh"><b id="bTitle"></b><span class="ph" id="bPh"></span></div>
+        <div class="bb">
+          <div class="stack" id="bStack"></div>
+          <div class="pduw"><div class="pdu" id="bPdu"></div><div class="bmsg" id="bMsg"></div></div>
+        </div>
+      </div>
+      <button class="g-open" id="gOpen">Mostrar guía ▾</button>
+      <div class="guide" id="guide"></div>
+    </div>
+  </div>
+</main>
+
+<div class="err" id="err"><button class="xx" id="errX" aria-label="Cerrar">×</button><b id="errT"></b><div id="errM"></div></div>
+<div class="ov" id="ov"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   CONFIGURACIÓN DE LA ACTIVIDAD
+   ===================================================================== */
+const TITLE='Redes · Encapsulamiento';
+const SUBTITLE='Simulador de red · Capas 7, 4, 3, 2 y 1';
+const STORE='simRed_Encapsulamiento_v1';
+const BCAST='FF:FF:FF:FF:FF:FF';
+
+/* Posiciones comunes (viewBox 1000×300) */
+const AT={PC:[90,150],R1:[330,150],R2:[590,150],SW:[740,150],S1:[868,92],S2:[868,228],NET:[330,44]};
+const LINKS=[['PC','R1'],['R1','R2'],['R2','SW'],['SW','S1'],['SW','S2'],['R1','NET']];
+
+/* Dos redes: la del ejemplo (bloque 1) y la del ejercicio (bloque 2).
+   Mismo dibujo, distintos nombres, direcciones y servicios (no se resuelve el ejercicio). */
+const NETS={
+ 1:{label:'Topología · Ejemplo: descarga de un archivo por FTP',
+  PC:{type:'pc',name:'PC-1',ip:'192.168.50.15',pfx:24,gw:'192.168.50.1',mac:'08:00:27:3B:91:5A'},
+  R1:{type:'router',name:'R-A',ifs:{'G0/0':{ip:'192.168.50.1',pfx:24,mac:'00:26:CB:14:A0:01',to:'PC'},'G0/1':{ip:'10.20.0.1',pfx:30,mac:'00:26:CB:14:A0:02',to:'R2'},'G0/2':{ip:'198.51.100.2',pfx:30,mac:'00:26:CB:14:A0:03',to:'NET'}},
+      routes:[{net:'172.20.8.0',pfx:24,nh:'10.20.0.2'},{net:'0.0.0.0',pfx:0,nh:'198.51.100.1'}]},
+  R2:{type:'router',name:'R-B',ifs:{'G0/0':{ip:'10.20.0.2',pfx:30,mac:'58:AC:78:6E:11:01',to:'R1'},'G0/1':{ip:'172.20.8.1',pfx:24,mac:'58:AC:78:6E:11:02',to:'SW'}},
+      routes:[{net:'192.168.50.0',pfx:24,nh:'10.20.0.1'},{net:'0.0.0.0',pfx:0,nh:'10.20.0.1'}]},
+  SW:{type:'switch',name:'SW-SERV'},
+  S1:{type:'server',name:'SRV-FTP',ip:'172.20.8.40',pfx:24,gw:'172.20.8.1',mac:'00:50:56:A2:7C:10',ports:[[21,'FTP'],[22,'SSH']]},
+  S2:{type:'server',name:'SRV-DB',ip:'172.20.8.50',pfx:24,gw:'172.20.8.1',mac:'00:50:56:A2:7C:3E',ports:[[22,'SSH'],[5432,'PostgreSQL']]},
+  NET:{type:'cloud',name:'Internet',ip:'198.51.100.1'},
+ },
+ 2:{label:'Topología · Petición a una web',
+  PC:{type:'pc',name:'PC-ALUMNO',ip:'192.168.1.20',pfx:24,gw:'192.168.1.1',mac:'3C:52:82:9A:4E:17'},
+  R1:{type:'router',name:'R1',ifs:{'G0/0':{ip:'192.168.1.1',pfx:24,mac:'00:1E:7A:52:C3:01',to:'PC'},'G0/1':{ip:'10.0.0.1',pfx:30,mac:'00:1E:7A:52:C3:02',to:'R2'},'G0/2':{ip:'203.0.113.2',pfx:30,mac:'00:1E:7A:52:C3:03',to:'NET'}},
+      routes:[{net:'172.16.5.0',pfx:24,nh:'10.0.0.2'},{net:'0.0.0.0',pfx:0,nh:'203.0.113.1'}]},
+  R2:{type:'router',name:'R2',ifs:{'G0/0':{ip:'10.0.0.2',pfx:30,mac:'F4:CF:E2:08:6B:01',to:'R1'},'G0/1':{ip:'172.16.5.1',pfx:24,mac:'F4:CF:E2:08:6B:02',to:'SW'}},
+      routes:[{net:'192.168.1.0',pfx:24,nh:'10.0.0.1'},{net:'0.0.0.0',pfx:0,nh:'10.0.0.1'}]},
+  SW:{type:'switch',name:'SW-SERV'},
+  S1:{type:'server',name:'SRV-WEB',ip:'172.16.5.10',pfx:24,gw:'172.16.5.1',mac:'00:0C:29:D1:5E:44',domain:'www.instituto.local',ports:[[21,'FTP'],[22,'SSH'],[80,'HTTP'],[3306,'MySQL']]},
+  S2:{type:'server',name:'SRV-MAIL',ip:'172.16.5.20',pfx:24,gw:'172.16.5.1',mac:'00:0C:29:7B:20:C9',domain:'mail.instituto.local',ports:[[22,'SSH'],[25,'SMTP'],[110,'POP3'],[143,'IMAP']]},
+  NET:{type:'cloud',name:'Internet',ip:'203.0.113.1'},
+ },
+};
+const EX={sport:50122,dport:21,data:'RETR apuntes.pdf',app:'FTP'};                 // ejemplo del bloque 1
+const REQ={data:'GET / HTTP/1.1\nHost: www.instituto.local',app:'HTTP',goal:'S1',port:80};  // petición del bloque 2
+
+/* =====================================================================
+   UTILIDADES DE RED
+   ===================================================================== */
+const ip2n=s=>s.split('.').reduce((a,o)=>a*256+(+o),0);
+const n2ip=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255].join('.');
+const maskN=p=>p===0?0:(0xFFFFFFFF<<(32-p))>>>0;
+const netOf=(ip,p)=>(ip2n(ip)&maskN(p))>>>0;
+function normIp(v){const m=/^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*$/.exec(v||'');if(!m)return null;const o=m.slice(1).map(Number);return o.every(x=>x<=255)?o.join('.'):null;}
+function normMac(v){const h=String(v||'').replace(/[\s:.\-]/g,'');if(!/^[0-9a-fA-F]{12}$/.test(h))return null;return h.toUpperCase().match(/../g).join(':');}
+function normPort(v){const s=String(v||'').trim().replace(/\/tcp$/i,'');if(!/^\d{1,5}$/.test(s))return null;const n=+s;return n<=65535?n:null;}
+let N=NETS[1];
+const nm=id=>N[id].name;
+function ownerOfIp(ip){
+  for(const id of ['PC','S1','S2','NET']) if(N[id].ip===ip) return {dev:id};
+  for(const id of ['R1','R2']) for(const k in N[id].ifs) if(N[id].ifs[k].ip===ip) return {dev:id,ifc:k};
+  return null;
+}
+function ownerOfMac(mac){
+  for(const id of ['PC','S1','S2']) if(N[id].mac===mac) return {dev:id};
+  for(const id of ['R1','R2']) for(const k in N[id].ifs) if(N[id].ifs[k].mac===mac) return {dev:id,ifc:k};
+  return null;
+}
+function routesOf(r){
+  const R=N[r],out=[];
+  for(const k in R.ifs){const i=R.ifs[k];out.push({net:n2ip(netOf(i.ip,i.pfx)),pfx:i.pfx,type:'C',ifc:k});}
+  for(const s of R.routes) out.push({...s,type:'S',ifc:Object.keys(R.ifs).find(k=>netOf(s.nh,R.ifs[k].pfx)===netOf(R.ifs[k].ip,R.ifs[k].pfx))});
+  return out;
+}
+function lookup(r,dst){let b=null;for(const x of routesOf(r)) if(netOf(dst,x.pfx)===ip2n(x.net)&&(!b||x.pfx>b.pfx)) b=x;return b;}
+function devOnLink(r,ifc,ip){   // equipo con esa IP al otro lado de la interfaz
+  const to=N[r].ifs[ifc].to;
+  if(to==='SW'){for(const s of ['S1','S2']) if(N[s].ip===ip) return {dev:s,mac:N[s].mac,path:['SW',s]};return null;}
+  if(to==='PC') return N.PC.ip===ip?{dev:'PC',mac:N.PC.mac,path:['PC']}:null;
+  if(to==='NET') return N.NET.ip===ip?{dev:'NET',path:['NET']}:null;
+  const o=ownerOfIp(ip);return o&&o.dev===to?{dev:to,ifc:o.ifc,mac:N[to].ifs[o.ifc].mac,path:[to]}:null;
+}
+
+/* =====================================================================
+   ESCENAS: banco de encapsulado + topología
+   ===================================================================== */
+/* b: {dev,title,ph,phk,u:{eth,ip,tcp,data,fcs,bits},dim,draft,stack:{cur,dir,router,known},msg,app}
+   t: {at,kind,badges,passed:[claves de enlace]} */
+const LAY=[[7,'Aplicación','Datos','l7'],[6,'Presentación','',''],[5,'Sesión','',''],[4,'Transporte','Segmento','l4'],[3,'Red','Paquete','l3'],[2,'Enlace','Trama','l2'],[1,'Física','Bits','l1']];
+const lkey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function kindOf(u){return u.bits?'bits':u.eth?'trama':u.ip?'paquete':u.tcp?'segmento':u.data?'datos':null;}
+function full(f,eth,ttl){return {eth:eth||{dst:f.dmac,src:f.smac},ip:{src:f.src,dst:f.dst,ttl:ttl??64},tcp:{sport:f.sport,dport:f.dport},data:true,fcs:true};}
+const strip=(u,keys)=>{const c={...u};keys.forEach(k=>{c[k]=null;if(k==='eth')c.fcs=false;});c.bits=false;return c;};
+
+/* ---------- Topología ---------- */
+function drawStatic(){
+  let l='';
+  for(const [a,b] of LINKS){const pa=AT[a],pb=AT[b];l+=`<line class="link ${b==='NET'?'inet':''}" data-l="${lkey(a,b)}" x1="${pa[0]}" y1="${pa[1]}" x2="${pb[0]}" y2="${pb[1]}"/>`;}
+  // redes y nombres de interfaz
+  const P=N.PC,R1=N.R1,R2=N.R2,S=N.S1;
+  l+=`<text class="netlbl" x="210" y="178">${n2ip(netOf(P.ip,24))}/24</text>
+      <text class="netlbl" x="460" y="178">${n2ip(netOf(R1.ifs['G0/1'].ip,30))}/30</text>
+      <text class="netlbl" x="800" y="292">${n2ip(netOf(S.ip,24))}/24</text>
+      <text class="iflbl" x="290" y="140">G0/0</text><text class="iflbl" x="372" y="140">G0/1</text><text class="iflbl" x="300" y="94">G0/2</text>
+      <text class="iflbl" x="548" y="140">G0/0</text><text class="iflbl" x="632" y="140">G0/1</text>`;
+  $('gLinks').innerHTML=l;
+  let h='';
+  const pc=(id)=>{const [x,y]=AT[id],d=N[id];return `<g class="node" data-node="${id}" transform="translate(${x},${y})"><title>${d.name}</title>
+    <rect x="-46" y="-30" width="92" height="96" fill="transparent"/>
+    <rect class="mon" x="-28" y="-24" width="56" height="38" rx="3"/><rect class="scr" x="-24" y="-20" width="48" height="30" rx="2"/>
+    <text x="-18" y="-1" style="fill:#4ec931;font:700 11px var(--mono)">&gt;_</text>
+    <rect x="-5" y="14" width="10" height="7" fill="#9a9aa3"/><rect x="-15" y="21" width="30" height="3" rx="1.5" fill="#9a9aa3"/>
+    <text class="nlabel" y="42">${d.name}</text><text class="nip" y="57">${d.ip}</text></g>`;};
+  const rt=(id)=>{const [x,y]=AT[id],d=N[id];return `<g class="node" data-node="${id}" transform="translate(${x},${y})"><title>Router ${d.name}</title>
+    <circle class="rt" r="24"/><g stroke="#9cc7ff" stroke-width="2.2" fill="none" stroke-linecap="round" transform="scale(.82)">
+    <path d="M-14-14l9 9M-14-14h7M-14-14v7"/><path d="M14 14l-9-9M14 14h-7M14 14v-7"/><path d="M14-14l-9 9M14-14h-7M14-14v7"/><path d="M-14 14l9-9M-14 14h7M-14 14v-7"/></g>
+    <text class="nlabel" y="44">${d.name}</text></g>`;};
+  const srv=(id)=>{const [x,y]=AT[id],d=N[id];return `<g class="node" data-node="${id}" transform="translate(${x},${y})"><title>${d.name}</title>
+    <rect x="-60" y="-30" width="160" height="62" fill="transparent"/>
+    <rect class="tower" x="-17" y="-25" width="34" height="50" rx="4"/>
+    <g fill="#55555f"><rect x="-11" y="-17" width="22" height="4" rx="1"/><rect x="-11" y="-9" width="22" height="4" rx="1"/><rect x="-11" y="-1" width="22" height="4" rx="1"/></g>
+    <circle cx="8" cy="15" r="2.6" fill="#4ec931"/>
+    <text class="nlabel" x="26" y="-3" style="text-anchor:start">${d.name}</text><text class="nip" x="26" y="13" style="text-anchor:start">${d.ip}</text></g>`;};
+  h+=pc('PC')+rt('R1')+rt('R2')+srv('S1')+srv('S2');
+  const [sx,sy]=AT.SW;
+  h+=`<g class="node" data-node="SW" transform="translate(${sx},${sy})"><title>${N.SW.name}</title><rect class="sw" x="-34" y="-13" width="68" height="26" rx="5"/>
+    <g stroke="#6a6a74" stroke-width="1.6" fill="none"><path d="M-22-3h14m-4-3 4 3-4 3"/><path d="M22 3H8m4-3-4 3 4 3"/></g>
+    <text class="nlabel" y="32" style="font-size:12px;fill:#9a9aa3">${N.SW.name}</text></g>`;
+  const [cx,cy]=AT.NET;
+  h+=`<g transform="translate(${cx},${cy})"><path class="cloud" d="M-58 22 a20 20 0 0 1 4-38 a28 28 0 0 1 50-10 a24 24 0 0 1 40 12 a20 20 0 0 1-2 36 z"/>
+    <text class="nlabel" x="2" y="8" style="font-size:13px;fill:#cfd3dc">Internet</text></g>`;
+  $('gStatic').innerHTML=h;
+}
+function renderTopo(t){
+  t=t||{};
+  document.querySelectorAll('#gLinks .link').forEach(l=>{l.classList.remove('sig');l.classList.toggle('passed',!!(t.passed&&t.passed.includes(l.dataset.l)));});
+  let h='';
+  for(const id in (t.badges||{})){const [x,y]=AT[id],ok=t.badges[id]==='ok',w=ok?30:30;
+    const c=id==='S1'||id==='S2'?[x-40,y-20]:[x,y-66];
+    h+=`<g class="badge ${ok?'ok':'x'}"><rect x="${c[0]-w/2}" y="${c[1]-12}" width="${w}" height="24" rx="12"/><text x="${c[0]}" y="${c[1]+4.5}">${ok?'✓':'✗'}</text></g>`;}
+  $('gBadges').innerHTML=h;
+  $('gTok').innerHTML=t.at&&t.kind?tokSVG(tokPos(t.at),t.kind):'';
+}
+const TOKL={datos:'Datos',segmento:'Segmento',paquete:'Paquete',trama:'Trama',bits:'0110…'};
+function tokPos(id){const [x,y]=AT[id];return id==='S1'||id==='S2'?[x-62,y+12]:id==='NET'?[x+80,y]:[x,y-40];}
+function tokSVG([x,y],k){const w=k==='segmento'?70:62;return `<g class="tok ${k}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="4"/><text y="4">${TOKL[k]}</text></g>`;}
+
+/* ---------- Banco ---------- */
+function fv(label,v,ph){return `<div class="f"><span>${label}</span><b class="${v===''||v==null?'ph0':''}">${v===''||v==null?(ph||'—'):esc(v)}</b></div>`;}
+function hdrHTML(k,v,draft){
+  const d=draft?' draft':'';
+  if(k==='eth') return `<div class="h h-eth own${d}"><small>Cabecera Ethernet</small>${fv('MAC destino',v.dst,'?')}${fv('MAC origen',v.src,'?')}<div class="au">Tipo 0x0800 (IPv4)</div></div>`;
+  if(k==='ip') return `<div class="h h-ip own${d}"><small>Cabecera IPv4</small>${fv('IP origen',v.src,'?')}${fv('IP destino',v.dst,'?')}<div class="au">TTL ${v.ttl??64} · Protocolo 6 (TCP)</div></div>`;
+  if(k==='tcp') return `<div class="h h-tcp own${d}"><small>Cabecera TCP</small>${fv('Puerto origen',v.sport,'?')}${fv('Puerto destino',v.dport,'?')}</div>`;
+}
+function bitsOf(u){
+  const s=[u.eth&&u.eth.dst,u.eth&&u.eth.src,u.ip&&u.ip.src,u.ip&&u.ip.dst,u.tcp&&u.tcp.sport,u.tcp&&u.tcp.dport,'data'].join('|');
+  let out='';for(let i=0;i<s.length&&out.length<230;i++) out+=s.charCodeAt(i).toString(2).padStart(8,'0')+' ';
+  return out+'…';
+}
+function pduHTML(b){
+  const u=b.u||{};
+  if(u.bits) return `<div class="bits"><small>BITS · CAPA 1 · SEÑAL ELÉCTRICA</small>${bitsOf(u)}</div>`;
+  if(!u.data) return `<div class="empty">Aquí verás cómo se construye la unidad de datos (PDU) capa a capa.</div>`;
+  const dr=b.draft,dv=b.draftVal||{};
+  let inner=`<div class="h h-data"><small>Datos (${esc(b.appName||'aplicación')})</small><pre>${esc(b.dataText||'')}</pre></div>`;
+  const wrap=(k,cls,lbl,content,draft)=>`<div class="u u-${cls}${draft?' draftu':''}${b.dim===k?' dim':''}${b.enter&&b.enter.includes(k)?' enter':''}" data-k="${k}"><span class="ut">${lbl}</span>${content}</div>`;
+  if(u.tcp||dr==='tcp') inner=wrap('tcp','segmento','Segmento',hdrHTML('tcp',dr==='tcp'?dv:u.tcp,dr==='tcp')+inner,dr==='tcp');
+  if(u.ip||dr==='ip') inner=wrap('ip','paquete','Paquete',hdrHTML('ip',dr==='ip'?dv:u.ip,dr==='ip')+inner,dr==='ip');
+  if(u.eth||dr==='eth') inner=wrap('eth','trama','Trama',hdrHTML('eth',dr==='eth'?dv:u.eth,dr==='eth')+inner+`<div class="h h-fcs own${dr==='eth'?' draft':''}"><small>FCS</small></div>`,dr==='eth');
+  return inner;
+}
+function stackHTML(st){
+  st=st||{};
+  let h='';
+  for(const [n,name,pn,cl] of LAY){
+    const off=n===5||n===6, off2=st.router&&n>=4&&!off;
+    const shown=pn&&(!st.known||st.known.includes(n))?pn:(pn?'?':'—');
+    h+=`<div class="lay ${off?'off':''} ${off2?'off2':''} ${st.cur===n?'cur '+cl:''}"><span class="num">${n}</span><span>${name}</span><span class="pn">${shown}</span>${st.cur===n&&st.dir?`<span class="arr">${st.dir==='down'?'↓':'↑'}</span>`:''}</div>`;
+  }
+  h+=`<div class="stnote">${st.router?'Un router solo trabaja hasta la capa 3.':'En TCP/IP, las capas 5 y 6 forman parte de la aplicación.'}</div>`;
+  return h;
+}
+let curBench=null;
+async function renderBench(b,animate){
+  b=b||{};
+  const prev=curBench;
+  if(animate&&prev&&prev.u&&b.u&&!prev.u.bits&&!b.u.bits){
+    const gone=['eth','ip','tcp'].filter(k=>prev.u[k]&&!b.u[k]);
+    if(gone.length){gone.forEach(k=>{const el=document.querySelector(`#bPdu [data-k="${k}"]`);if(el)el.classList.add('peel');});await W(700);}
+    b={...b,enter:['eth','ip','tcp'].filter(k=>!prev.u[k]&&b.u[k])};
+  }
+  $('bTitle').textContent=b.title||'';
+  $('bPh').textContent=b.ph||'';$('bPh').className='ph '+(b.phk||'');$('bPh').style.display=b.ph?'':'none';
+  $('bStack').innerHTML=stackHTML(b.stack);
+  $('bPdu').innerHTML=pduHTML(b);
+  $('bMsg').innerHTML=(b.msg||'')+(b.app?`<div class="app">${b.app}</div>`:'');
+  curBench={...b,enter:null};
+}
+async function applyScene(s,animate){renderTopo(s.t);await renderBench(s.b,animate);}
+
+/* =====================================================================
+   ANIMACIÓN
+   ===================================================================== */
+let playTok=0,playing=false,paused=false,autoPaused=false,spdMul=1;
+const ABORT={abort:true};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function W(ms){const tok=playTok;let left=ms;while(left>0){if(tok!==playTok)throw ABORT;await sleep(30);if(!paused)left-=30*spdMul;}if(tok!==playTok)throw ABORT;}
+function signal(path,passed){
+  return new Promise((res,rej)=>{
+    const pts=path.map(id=>AT[id]),tok=playTok;
+    const segs=[];let L=0;for(let i=1;i<pts.length;i++){const s=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);segs.push(s);L+=s;}
+    const dur=Math.max(900,L/0.28);let el=0,last=performance.now();
+    function f(now){
+      if(tok!==playTok){rej(ABORT);return;}
+      const dt=now-last;last=now;if(!paused)el+=dt*spdMul;
+      const t=Math.min(1,el/dur);let d=L*t,i=0;while(i<segs.length-1&&d>segs[i]){d-=segs[i];i++;}
+      const k=segs[i]?Math.min(1,d/segs[i]):1,a=pts[i],b=pts[i+1],x=a[0]+(b[0]-a[0])*k,y=a[1]+(b[1]-a[1])*k;
+      document.querySelectorAll('#gLinks .link').forEach(l=>{const key=l.dataset.l;
+        const idx=path.findIndex((p,j)=>j<path.length-1&&lkey(p,path[j+1])===key);
+        l.classList.toggle('sig',idx===i);if(idx>=0&&idx<i){l.classList.add('passed');passed&&!passed.includes(key)&&passed.push(key);}});
+      $('gTok').innerHTML=tokSVG([x,y-14],'bits');
+      if(t<1) requestAnimationFrame(f);
+      else{for(let j=0;j<path.length-1;j++){const key=lkey(path[j],path[j+1]);passed&&!passed.includes(key)&&passed.push(key);}
+        document.querySelectorAll('#gLinks .link.sig').forEach(l=>{l.classList.remove('sig');l.classList.add('passed');});res();}
+    }
+    requestAnimationFrame(f);
+  });
+}
+
+/* =====================================================================
+   BLOQUE 1 · EJEMPLO GUIADO
+   ===================================================================== */
+function block1Steps(){
+  const E=NETS[1],P=E.PC,RA=E.R1,RB=E.R2,S=E.S1;
+  const f={sport:EX.sport,dport:EX.dport,src:P.ip,dst:S.ip,smac:P.mac,dmac:RA.ifs['G0/0'].mac};
+  const D={appName:'FTP',dataText:EX.data};
+  const B=(dev,title,ph,u,stack,msg,o={})=>({dev,title,ph,u,stack,msg,...D,...o});
+  const pc=(ph,u,cur,msg,o)=>B('PC','Pila de '+P.name+' (emisor)',ph,u,{cur,dir:'down'},msg,o);
+  const eA1={dst:RA.ifs['G0/1'].mac,src:RA.ifs['G0/1'].mac}; eA1.dst=RB.ifs['G0/0'].mac;
+  const eB1={dst:S.mac,src:RB.ifs['G0/1'].mac};
+  const u0=full(f);
+  return [
+  {start:true,ph:'Comunicación guiada',
+   text:`Vas a ver el encapsulamiento con un ejemplo: <b>${P.name}</b> quiere descargar el archivo <code>apuntes.pdf</code> del servidor <b>${S.name}</b>, que está en otra red, detrás de dos routers.<br><br>Abajo tienes el <b>banco de encapsulado</b>: a la izquierda la pila de capas y a la derecha la unidad de datos (PDU) que se va construyendo.<br><br>Haz clic en los equipos para ver su IP, su MAC y, en los servidores, sus puertos abiertos.`,
+   b:pc('Preparado',{},null,'Pulsa <b>Iniciar</b> para empezar.'),t:{}},
+  {text:`<b>Capa 7 · Aplicación.</b> El cliente FTP de ${P.name} crea los <b>datos</b>: la orden <code>${EX.data}</code> (“dame el archivo apuntes.pdf”).<br><br>Las capas 6 y 5 no añaden nada en TCP/IP: forman parte de la aplicación.`,
+   b:pc('Capa 7 · Aplicación',{data:true},7,'La aplicación crea los <b>datos</b>.'),t:{at:'PC',kind:'datos'}},
+  {text:`<b>Capa 4 · Transporte.</b> TCP añade su cabecera con los <b>puertos</b>: así se forma un <b>segmento</b>.<br>• <b>Puerto destino ${EX.dport}</b>: el de la aplicación FTP en el servidor (míralo en los puertos abiertos de ${S.name}).<br>• <b>Puerto origen ${EX.sport}</b>: uno efímero (49152–65535) que elige ${P.name} para reconocer la respuesta.`,
+   b:pc('Capa 4 · Transporte',{tcp:u0.tcp,data:true},4,'Datos + cabecera TCP = <b>segmento</b>.'),t:{at:'PC',kind:'segmento'}},
+  {text:`<b>Capa 3 · Red.</b> IP añade su cabecera con las <b>direcciones IP</b>: así se forma un <b>paquete</b>.<br>• <b>IP origen</b>: la de ${P.name} (${P.ip}).<br>• <b>IP destino</b>: la de ${S.name} (${S.ip}). No cambiará en todo el viaje.<br>El TTL empieza en 64.`,
+   b:pc('Capa 3 · Red',{ip:u0.ip,tcp:u0.tcp,data:true},3,'Segmento + cabecera IP = <b>paquete</b>.'),t:{at:'PC',kind:'paquete'}},
+  {text:`<b>Capa 2 · Enlace.</b> Ethernet añade su cabecera con las <b>direcciones MAC</b> y una cola (FCS) para detectar errores: así se forma una <b>trama</b>.<br>• <b>MAC origen</b>: la de ${P.name}.<br>• <b>MAC destino</b>: ¡no es la del servidor! ${S.name} está en otra red, así que la trama va a la <b>puerta de enlace</b> (${RA.name}, ${P.gw}). La MAC solo sirve para el salto actual.`,
+   b:pc('Capa 2 · Enlace',{...u0},2,'Paquete + cabecera Ethernet + FCS = <b>trama</b>.'),t:{at:'PC',kind:'trama'}},
+  {text:`<b>Capa 1 · Física.</b> La tarjeta de red convierte la trama en <b>bits</b> y los bits en <b>señal eléctrica</b>, que viaja por el cable.`,
+   b:pc('Capa 1 · Física',{...u0,bits:true},1,'La trama se convierte en <b>bits</b> → señal eléctrica.'),t:{at:'PC',kind:'bits'}},
+  {anim:['PC','R1'],text:`La señal llega a <b>${RA.name}</b>, que la convierte otra vez en bits y en una trama. Mira la <b>MAC de destino</b>: es la de su interfaz G0/0, así que <b>acepta</b> la trama.<br><br>Fíjate en que el router no abre el segmento: no le hace falta.`,
+   b:B('R1','Dentro de '+RA.name+' (router)','Recibe la trama',{...u0},{cur:2,dir:'up',router:true},'MAC destino = la de mi interfaz G0/0 → <b>acepto</b> la trama.',{dim:'tcp'}),t:{at:'R1',kind:'trama'}},
+  {text:`<b>Desencapsula</b> hasta la capa 3: quita la cabecera Ethernet y se queda con el <b>paquete</b>. Lee la <b>IP de destino</b> (${S.ip}), la busca en su tabla de rutas y decide enviarla a <b>${RB.name}</b>. Resta 1 al TTL.`,
+   b:B('R1','Dentro de '+RA.name+' (router)','Desencapsula · capa 3',strip({...u0,ip:{...u0.ip,ttl:63}},['eth']),{cur:3,dir:'up',router:true},`IP destino ${S.ip} → tabla de rutas → siguiente salto <b>${RB.name}</b> por G0/1.`,{dim:'tcp'}),t:{at:'R1',kind:'paquete'}},
+  {text:`<b>Encapsula</b> otra vez: mete el paquete en una <b>trama nueva</b> con MAC origen = su interfaz G0/1 y MAC destino = la de ${RB.name}. Las IP no cambian; las MAC, sí.`,
+   b:B('R1','Dentro de '+RA.name+' (router)','Encapsula · trama nueva',{...u0,eth:eA1,ip:{...u0.ip,ttl:63}},{cur:2,dir:'down',router:true},'Trama nueva hacia '+RB.name+'.',{dim:'tcp',phk:'l2'}),t:{at:'R1',kind:'trama'}},
+  {anim:['R1','R2'],text:`La trama se convierte en señal y llega a <b>${RB.name}</b>, que hace lo mismo: la convierte en trama y comprueba que la MAC de destino es la suya.`,
+   b:B('R2','Dentro de '+RB.name+' (router)','Recibe la trama',{...u0,eth:eA1,ip:{...u0.ip,ttl:63}},{cur:2,dir:'up',router:true},'MAC destino = la mía → <b>acepto</b> la trama.',{dim:'tcp'}),t:{at:'R2',kind:'trama'}},
+  {text:`<b>${RB.name}</b> desencapsula, lee la IP de destino y ve que esa red (${n2ip(netOf(S.ip,24))}/24) está <b>conectada directamente</b> a su interfaz G0/1: se la puede entregar a ${S.name}. TTL 62.`,
+   b:B('R2','Dentro de '+RB.name+' (router)','Desencapsula · capa 3',strip({...u0,ip:{...u0.ip,ttl:62}},['eth']),{cur:3,dir:'up',router:true},`IP destino ${S.ip} → red conectada a G0/1 → entregar a <b>${S.name}</b>.`,{dim:'tcp'}),t:{at:'R2',kind:'paquete'}},
+  {text:`Mete el paquete en una trama nueva dirigida a la <b>MAC de ${S.name}</b>. Esta será la última trama del viaje.`,
+   b:B('R2','Dentro de '+RB.name+' (router)','Encapsula · trama nueva',{...u0,eth:eB1,ip:{...u0.ip,ttl:62}},{cur:2,dir:'down',router:true},'Trama nueva hacia '+S.name+'.',{dim:'tcp',phk:'l2'}),t:{at:'R2',kind:'trama'}},
+  {anim:['R2','SW','S1'],text:`La señal pasa por el switch (que solo mira la MAC y la reenvía) y llega a <b>${S.name}</b>. Ahora empieza el <b>desencapsulado</b> completo, de abajo arriba. Primero la capa 2: la MAC de destino es la suya.`,
+   b:B('S1','Pila de '+S.name+' (receptor)','Capa 2 · acepta la trama',{...u0,eth:eB1,ip:{...u0.ip,ttl:62}},{cur:2,dir:'up'},'MAC destino = la mía → quito la cabecera Ethernet.'),t:{at:'S1',kind:'trama'}},
+  {text:`<b>Capa 3.</b> La IP de destino (${S.ip}) es la suya: el paquete ha llegado a su destino. Quita la cabecera IP y se queda con el <b>segmento</b>.`,
+   b:B('S1','Pila de '+S.name+' (receptor)','Capa 3 · IP correcta',strip({...u0,ip:{...u0.ip,ttl:62}},['eth']),{cur:3,dir:'up'},'IP destino = la mía → quito la cabecera IP.'),t:{at:'S1',kind:'paquete'}},
+  {text:`<b>Capa 4.</b> El <b>puerto de destino ${EX.dport}</b> le dice a qué aplicación va: al servicio <b>FTP</b>, que está escuchando en ese puerto. Quita la cabecera TCP.`,
+   b:B('S1','Pila de '+S.name+' (receptor)','Capa 4 · puerto '+EX.dport,strip(u0,['eth','ip']),{cur:4,dir:'up'},`Puerto destino ${EX.dport} → aplicación <b>FTP</b> (abierto) → quito la cabecera TCP.`),t:{at:'S1',kind:'segmento'}},
+  {text:`<b>Capa 7.</b> Los datos llegan a la aplicación FTP, que lee <code>${EX.data}</code> y empezará a enviar el archivo.<br><br><b>Resumen:</b> al bajar por la pila, cada capa <b>añade</b> su cabecera (encapsula); al subir, cada capa <b>quita</b> la suya (desencapsula). Los routers solo llegan a la capa 3; el servidor, hasta la 7.`,
+   b:B('S1','Pila de '+S.name+' (receptor)','Capa 7 · ¡entregado!',{data:true},{cur:7,dir:'up'},'La aplicación FTP recibe los datos.',{phk:'good',app:'✓ Servicio FTP (puerto 21): «'+EX.data+'»'}),t:{at:'S1',kind:'datos',badges:{S1:'ok'}}},
+  ];
+}
+let STEPS1=null;
+function scene1(n){
+  const passed=[];
+  for(let i=0;i<=n;i++){const a=STEPS1[i].anim;if(a)for(let j=0;j<a.length-1;j++){const k=lkey(a[j],a[j+1]);if(!passed.includes(k))passed.push(k);}}
+  const s=STEPS1[n];return {b:s.b,t:{...s.t,passed}};
+}
+
+/* =====================================================================
+   BLOQUE 2 · CONSTRUIR Y ENVIAR
+   ===================================================================== */
+const ORDER=['tcp','ip','eth','bits'];
+const UNAME={tcp:'Segmento',ip:'Paquete',eth:'Trama',bits:'Bits'};
+const LAYOF={tcp:4,ip:3,eth:2,bits:1};
+function wrongChoice(stage,k){
+  const want=ORDER[stage],idx=ORDER.indexOf(k);
+  if(idx<stage) return `El <b>${UNAME[k].toLowerCase()}</b> ya está creado. Sigue bajando por la pila: ahora le toca a la capa siguiente.`;
+  if(k==='bits') return 'Los <b>bits</b> son lo último: solo se convierte en señal la trama completa, cuando ya tiene todas las cabeceras.';
+  if(stage===0) return k==='ip'?'Todavía no. Un <b>paquete</b> lleva dentro un segmento: primero la capa de transporte tiene que añadir su cabecera (con los puertos) a los datos.'
+                               :'Todavía no. La <b>trama</b> envuelve a un paquete, que a su vez envuelve a un segmento. Empieza por la capa que está justo debajo de la aplicación.';
+  if(stage===1) return 'Te has saltado una capa: entre el segmento y la trama está la capa de red, la de las direcciones IP.';
+  return 'Revisa el orden de las capas.';
+}
+function emptyB2(){return {stage:0,max:0,f:{sport:'',dport:'',src:'',dst:'',smac:'',dmac:''},done:false};}
+let choosing=null;   // capa elegida cuyo formulario está abierto
+let lastResult=null;
+function b2u(stage,f){
+  const u={data:true};
+  if(stage>=1) u.tcp={sport:f.sport,dport:f.dport};
+  if(stage>=2) u.ip={src:f.src,dst:f.dst,ttl:64};
+  if(stage>=3){u.eth={dst:f.dmac,src:f.smac};u.fcs=true;}
+  if(stage>=4) u.bits=true;
+  return u;
+}
+function builderScene(){
+  const st=state.b[2],P=NETS[2].PC,k=ORDER[st.stage];
+  const known=[7];if(st.stage>=1)known.push(4);if(st.stage>=2)known.push(3);if(st.stage>=3)known.push(2);if(st.stage>=4)known.push(1);
+  const u=b2u(st.stage,st.f);
+  const b={dev:'PC',title:'Pila de '+P.name+' (tu equipo)',ph:st.stage>=4?'Listo para enviar':'Encapsulando',u,appName:'HTTP',dataText:REQ.data,
+    stack:{cur:st.stage>=4?1:LAYOF[k],dir:'down',known},
+    msg:st.stage>=4?'La trama ya está convertida en <b>bits</b>. Pulsa <b>Enviar</b> en la guía.':choosing?`Rellena la cabecera del <b>${UNAME[choosing].toLowerCase()}</b> en la guía.`:'¿Qué unidad crea la siguiente capa? Elígela en la guía.'};
+  if(choosing&&choosing!=='bits'){b.draft=choosing;b.draftVal=draftVals();}
+  return {b,t:{at:'PC',kind:kindOf(u)}};
+}
+function draftVals(){
+  const g=id=>{const e=$(id);return e?e.value.trim():'';};
+  if(choosing==='tcp') return {sport:g('fA'),dport:g('fB')};
+  if(choosing==='ip') return {src:g('fA'),dst:g('fB'),ttl:64};
+  if(choosing==='eth') return {src:g('fA'),dst:g('fB')};
+  return {};
+}
+
+/* ---------- Simulación del envío (falla donde tiene que fallar) ---------- */
+function simulate2(f){
+  N=NETS[2];
+  const it=[],S=N.S1,P=N.PC,passed=[];let badges={};
+  const D={appName:'HTTP',dataText:REQ.data};
+  const B=(dev,title,ph,u,stack,msg,o={})=>({dev,title,ph,u,stack,msg,...D,...o});
+  const push=(b,t,wait)=>it.push({b,t:{...t,badges:{...badges}},wait});
+  const fail=(code,dev,msg,b,t,extra={})=>{badges[dev]='x';push({...b,ph:'✗ '+b.ph,phk:'bad',msg},t,2600);it.push({end:{ok:false,code,dev,msg:extra.result||msg}});return it;};
+  let u=full(f);
+  push(B('PC','Pila de '+P.name,'Capa 1 · Física',{...u,bits:true},{cur:1,dir:'down'},'La tarjeta de red convierte la trama en señal eléctrica y la envía por el cable.'),{at:'PC',kind:'bits'},1200);
+  let cur='R1',inIfc='G0/0',from='PC',ttl=64;
+  for(let hop=0;hop<4;hop++){
+    const R=N[cur],rT=(ph,u2,stk,msg,o)=>B(cur,'Dentro de '+R.name+' (router)',ph,u2,{...stk,router:true},msg,o);
+    it.push({anim:[from,cur]});
+    push(rT('Recibe la señal',{...u,bits:true},{cur:1,dir:'up'},'La señal llega por '+inIfc+' y se convierte en bits.'),{at:cur,kind:'bits'},1300);
+    const inI=R.ifs[inIfc];
+    if(u.eth.dst===BCAST)
+      return fail('bcast',cur,`La MAC de destino es la de <b>difusión</b> (FF:FF:FF:FF:FF:FF). ${R.name} recibe la trama, pero un router no reenvía a otras redes lo que llega en difusión: la descarta.`,
+        rT('Capa 2',{...u},{cur:2,dir:'up'},'',{dim:'tcp'}),{at:cur,kind:'trama'});
+    if(u.eth.dst!==inI.mac){
+      const o=ownerOfMac(u.eth.dst);let why='';
+      if(o&&o.dev==='S1'||o&&o.dev==='S2') why=` Esa MAC es la de <b>${N[o.dev].name}</b>, que está en otra red: en la cabecera Ethernet va la MAC del <b>siguiente equipo del camino</b>.`;
+      else if(o&&o.dev==='PC') why=' Esa MAC es la de tu propio equipo.';
+      else if(o&&o.dev!==cur) why=` Esa MAC es de <b>${N[o.dev].name}</b>, que no está conectado a tu red.`;
+      else if(o&&o.dev===cur) why=` Esa MAC es de otra interfaz de ${R.name} (${o.ifc}), no de la que está conectada a tu red.`;
+      return fail('mac',cur,`La trama ha llegado por el cable a <b>${R.name}</b>, pero la MAC de destino (${u.eth.dst}) no es la de su interfaz ${inIfc}: <b>la descarta sin abrirla</b>.${why}`,
+        rT('Capa 2 · MAC incorrecta',{...u},{cur:2,dir:'up'},'',{dim:'tcp'}),{at:cur,kind:'trama'});
+    }
+    push(rT('Capa 2 · acepta la trama',{...u},{cur:2,dir:'up'},`MAC destino = la de mi interfaz ${inIfc} → <b>acepto</b> la trama.`,{dim:'tcp'}),{at:cur,kind:'trama'},1700);
+    const p3=strip(u,['eth']);
+    // ¿Va dirigido al propio router?
+    if(Object.values(R.ifs).some(i=>i.ip===u.ip.dst))
+      return fail('self',cur,`La IP de destino (${u.ip.dst}) es la del propio <b>${R.name}</b>. El paquete va dirigido al router, que no es un servidor web: no llegará nunca a ${S.name}.`,
+        rT('Capa 3',p3,{cur:3,dir:'up'},'',{dim:'tcp'}),{at:cur,kind:'paquete'});
+    const m=lookup(cur,u.ip.dst);
+    if(m.type==='C'&&m.ifc===inIfc)
+      return fail('backlan',cur,`La IP de destino (${u.ip.dst}) está en <b>tu propia red</b> (${m.net}/${m.pfx}). ${R.name} no la enviará hacia el servidor: el paquete nunca sale de tu red.`,
+        rT('Capa 3',p3,{cur:3,dir:'up'},'',{dim:'tcp'}),{at:cur,kind:'paquete'});
+    let nextDev,nextIfc,nmac,path;
+    if(m.type==='C'){
+      const d=devOnLink(cur,m.ifc,u.ip.dst);
+      if(!d) return fail('noarp',cur,`${R.name} busca en su red ${m.net}/${m.pfx} un equipo con la IP <b>${u.ip.dst}</b>, pero <b>ninguno la tiene</b> (nadie responde a su ARP): descarta el paquete.`,
+        rT('Capa 3 · nadie tiene esa IP',p3,{cur:3,dir:'up'},'',{dim:'tcp'}),{at:cur,kind:'paquete'});
+      if(d.dev==='NET'){nextDev='NET';path=[cur,'NET'];}
+      else{nextDev=d.dev;nextIfc=d.ifc;nmac=d.mac;path=[cur,...d.path];}
+    }else{
+      const o=ownerOfIp(m.nh);
+      if(o.dev==='NET'){nextDev='NET';path=[cur,'NET'];}
+      else{nextDev=o.dev;nextIfc=o.ifc;nmac=N[o.dev].ifs[o.ifc].mac;path=[cur,o.dev];}
+    }
+    ttl--;
+    const via=m.type==='C'?`red conectada a ${m.ifc}`:(m.pfx===0?`ninguna ruta concreta → <b>ruta por defecto</b> (${m.nh})`:`siguiente salto ${m.nh}`);
+    push(rT('Desencapsula · capa 3',{...p3,ip:{...p3.ip,ttl}},{cur:3,dir:'up'},`IP destino ${u.ip.dst} → ${via} → <b>${nextDev==='NET'?'Internet':N[nextDev].name}</b> por ${m.ifc}. TTL ${ttl}.`,{dim:'tcp'}),{at:cur,kind:'paquete'},2300);
+    if(nextDev==='NET'){
+      it.push({anim:[cur,'NET']});
+      return fail('internet','NET',`${R.name} no conoce la red de <b>${u.ip.dst}</b> y envía el paquete por su <b>ruta por defecto</b>, hacia Internet. Se aleja del servidor y nunca llegará a ${S.name}.`,
+        rT('El paquete se pierde',{...p3,ip:{...p3.ip,ttl}},{cur:3,dir:'down'},'',{dim:'tcp'}),{at:'NET',kind:'trama'});
+    }
+    const outIfc=m.ifc,ne={dst:nmac,src:R.ifs[outIfc].mac};
+    u={...u,eth:ne,ip:{...u.ip,ttl},fcs:true};
+    push(rT('Encapsula · trama nueva',{...u},{cur:2,dir:'down'},`Trama nueva: MAC origen = mi ${outIfc}, MAC destino = <b>${N[nextDev].name}</b>.`,{dim:'tcp',phk:'l2'}),{at:cur,kind:'trama'},1900);
+    push(rT('Capa 1 · Física',{...u,bits:true},{cur:1,dir:'down'},'Convierte la trama en señal y la envía.'),{at:cur,kind:'bits'},900);
+    if(N[nextDev].type==='router'){from=cur;cur=nextDev;inIfc=nextIfc;continue;}
+    // Llega a un servidor
+    it.push({anim:path});
+    const sv=N[nextDev],sT=(ph,u2,stk,msg,o)=>B(nextDev,'Pila de '+sv.name+' (servidor)',ph,u2,stk,msg,o);
+    push(sT('Capa 2 · acepta la trama',{...u},{cur:2,dir:'up'},'MAC destino = la mía → quito la cabecera Ethernet.'),{at:nextDev,kind:'trama'},1800);
+    const s3=strip(u,['eth']);
+    push(sT('Capa 3 · IP',s3,{cur:3,dir:'up'},`IP destino ${u.ip.dst} = la mía → quito la cabecera IP.`),{at:nextDev,kind:'paquete'},1800);
+    if(nextDev!==REQ.goal)
+      return fail('wrongserver',nextDev,`El paquete ha llegado a <b>${sv.name}</b>, no al servidor web: la IP de destino (${u.ip.dst}) es la de ${sv.name}.`,
+        sT('Capa 3 · servidor equivocado',s3,{cur:3,dir:'up'},''),{at:nextDev,kind:'paquete'});
+    const s4=strip(u,['eth','ip']),port=+u.tcp.dport,svc=(sv.ports.find(p=>p[0]===port)||[])[1];
+    if(port!==REQ.port){
+      if(svc) return fail('wrongservice',nextDev,`El paquete ha llegado a ${sv.name}, pero el <b>puerto de destino ${port}</b> es el del servicio <b>${svc}</b>. Esa aplicación no entiende una petición web y la rechaza: no llega a la aplicación que la espera.`,
+        sT('Capa 4 · puerto '+port,s4,{cur:4,dir:'up'},''),{at:nextDev,kind:'segmento'});
+      return fail('closed',nextDev,`El paquete ha llegado a ${sv.name}, pero el <b>puerto ${port} está cerrado</b>: ninguna aplicación lo escucha y el servidor rechaza la conexión.`,
+        sT('Capa 4 · puerto '+port+' cerrado',s4,{cur:4,dir:'up'},''),{at:nextDev,kind:'segmento'});
+    }
+    push(sT('Capa 4 · puerto '+port,s4,{cur:4,dir:'up'},`Puerto destino ${port} → aplicación <b>${svc}</b> → quito la cabecera TCP.`),{at:nextDev,kind:'segmento'},1900);
+    badges[nextDev]='ok';
+    push(sT('Capa 7 · ¡entregado!',{data:true},{cur:7,dir:'up'},'La aplicación web recibe la petición y responderá con la página.',{phk:'good',app:`✓ Servicio ${svc} (puerto ${port}): «GET /» → responderá HTTP/1.1 200 OK`}),{at:nextDev,kind:'datos'},1500);
+    it.push({end:{ok:true}});
+    return it;
+  }
+  it.push({end:{ok:false,code:'loop',dev:cur,msg:'El paquete no ha llegado.'}});return it;
+}
+
+/* =====================================================================
+   BLOQUES, ESTADO Y CONTRATO SIM v1
+   ===================================================================== */
+const BLOCKS=[{id:1,name:'Cómo funciona el encapsulamiento'},{id:2,name:'Encapsula una petición web'}];
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){
+  if(B.id===1){const t=STEPS1.length-1;return {n:Math.min(state.b[1].max,t),total:t};}
+  const s=state.b[2];return {n:s.done?5:Math.min(4,s.max),total:5};
+}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function blankState(){return {cur:1,b:{1:{step:0,max:0},2:emptyB2()}};}
+function loadState(){
+  const st=blankState();
+  try{
+    const raw=SIMHOST?SIMHOST.state:localStorage.getItem(STORE);
+    const s=raw?JSON.parse(raw):null;
+    if(s&&s.b){
+      const last=STEPS1.length-1,b1=s.b[1]||{};
+      st.b[1]={step:Math.max(0,Math.min(last,b1.step|0)),max:Math.max(0,Math.min(last,b1.max|0))};
+      const b2=s.b[2]||{};
+      st.b[2].stage=Math.max(0,Math.min(4,b2.stage|0));st.b[2].max=Math.max(0,Math.min(4,b2.max|0));st.b[2].done=!!b2.done;
+      if(b2.f) for(const k in st.b[2].f) if(typeof b2.f[k]==='string'||typeof b2.f[k]==='number') st.b[2].f[k]=String(b2.f[k]);
+      if(s.cur===1||s.cur===2) st.cur=s.cur;
+    }
+  }catch(e){console.error(e);}
+  return st;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+/* =====================================================================
+   INTERFAZ
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let chain=[];
+function renderTabs(){
+  $('tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),done=p.n>=p.total,on=B.id===state.cur;
+    return `<button class="tab ${on?'on':''} ${done?'done':''}" data-b="${B.id}" title="${esc(B.id+' - '+B.name)}">
+      <span class="n">${done?'✓':B.id}</span><span class="lbl">${esc(B.id+' - '+B.name)}</span><span class="p">${p.n}/${p.total}</span></button>`;}).join('');
+}
+function head(B,chipCls,chipTxt,meta,pct){
+  return `<div class="g-top"><span class="g-blk">${esc(B.id+' - '+B.name)}</span><button class="g-min" id="gMin" title="Minimizar guía">–</button></div>
+    <div class="g-meta"><span class="chip ${chipCls}">${chipTxt}</span><span>${meta}</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+function renderGuide(){
+  const B=BLOCKS[state.cur-1],g=$('guide');let h='';
+  if(B.id===1){
+    const st=state.b[1],last=STEPS1.length-1,s=STEPS1[st.step],done=st.max>=last&&st.step===last;
+    g.className='guide'+(done?' done':'');
+    h=head(B,'p1','Comunicación guiada',`Paso ${st.step+1} de ${STEPS1.length}`,Math.round(100*st.step/last))+`<div class="g-text">${s.text}</div>`;
+    if(done) h+=`<div class="g-done"><h4>¡Bloque completado!</h4>Ya sabes qué añade cada capa y quién lo lee. En el bloque 2 serás tú quien encapsule una petición web.<br><button class="gbtn" data-go="2">Ir al bloque siguiente ▸</button></div>`;
+    h+=`<div class="g-act">${st.step>0?`<button class="gbtn" id="gPrev" ${playing?'disabled':''}>◀ Anterior</button>`:''}${st.step<last?`<button class="gbtn main" id="gNext" ${playing?'disabled':''}>${s.start?'Iniciar ▶':'Siguiente ▶'}</button>`:''}</div>`;
+  }else{
+    const st=state.b[2],P=NETS[2].PC,S=NETS[2].S1;
+    g.className='guide'+(st.done&&!playing?' done':' ask');
+    h=head(B,'pr','Comprueba',st.done?'Completado':playing?'Enviando…':['Datos creados','Segmento creado','Paquete creado','Trama creada','Listo para enviar'][st.stage],Math.round(100*progress(B).n/5));
+    h+=`<div class="g-text">El navegador de <b>${P.name}</b> quiere pedir la página principal de <b>${S.domain}</b>, que está en el servidor <b>${S.name}</b>. La aplicación ya ha creado los <b>datos</b> (la petición <code>GET</code>, abajo).<br><br>Encapsúlalos capa a capa y envíalos. Haz clic en los equipos para ver sus IP, sus MAC y los puertos abiertos de los servidores.</div>`;
+    if(playing){
+      h+=`<div class="g-lbl">RECORRIDO</div><div class="chain" id="chain"></div>
+        <div class="g-act"><button class="gbtn" id="gSpd">Velocidad ×${spdMul}</button><button class="gbtn main" id="gPause">${paused?'Continuar ▶':'Pausa ❚❚'}</button></div>`;
+    }else if(lastResult){
+      h+=`<div class="result ${lastResult.ok?'ok':'bad'}">${lastResult.ok?'✓ ':'✗ '}${lastResult.msg}</div>`;
+      if(lastResult.ok) h+=`<div class="g-done"><h4>¡Bloque completado!</h4>Has encapsulado bien la petición: cada cabecera lleva la información que necesita la capa correspondiente del otro lado.<br><br><b>Has completado todos los bloques.</b></div>
+        <div class="g-act"><button class="gbtn" id="gRedo">↺ Encapsular otra vez</button></div>`;
+      else h+=`<div class="hint">Desencapsula y corrige la cabecera que ha fallado. Los valores que escribiste se conservan.</div>
+        <div class="g-act"><button class="gbtn main" id="gRedo">↺ Desencapsular y corregir</button></div>`;
+    }else if(st.stage>=4){
+      h+=`<div class="g-lbl">LISTO</div><div class="g-text" style="margin-top:6px">La trama ya está convertida en bits. ¡Envíala!</div>
+        <div class="g-act"><button class="gbtn" id="gUndo">◀ Quitar la última capa</button><button class="gbtn main" id="gSend">Enviar ▶</button></div>`;
+    }else if(choosing){
+      const f=st.f,F=(id,lbl,sub,val,ph)=>`<div class="fld"><label for="${id}">${lbl} ${sub?`<small>${sub}</small>`:''}</label><input class="fi" id="${id}" value="${esc(val)}" placeholder="${ph}" spellcheck="false" autocomplete="off"></div>`;
+      if(choosing==='tcp') h+=`<div class="g-lbl">CABECERA TCP DEL SEGMENTO</div>${F('fA','Puerto origen','(efímero: 49152–65535)',f.sport,'p. ej. 51000')}${F('fB','Puerto destino','',f.dport,'número de puerto')}`;
+      if(choosing==='ip') h+=`<div class="g-lbl">CABECERA IPv4 DEL PAQUETE</div>${F('fA','IP origen','',f.src,'0.0.0.0')}${F('fB','IP destino','',f.dst,'0.0.0.0')}<div class="hint">El TTL (64) y el protocolo (6 = TCP) se rellenan solos.</div>`;
+      if(choosing==='eth') h+=`<div class="g-lbl">CABECERA ETHERNET DE LA TRAMA</div>${F('fA','MAC origen','',f.smac,'00:00:00:00:00:00')}${F('fB','MAC destino','',f.dmac,'00:00:00:00:00:00')}<div class="hint">La cola FCS (comprobación de errores) la calcula la tarjeta de red.</div>`;
+      h+=`<div class="g-act"><button class="gbtn" id="gCancel">◀ Atrás</button><button class="gbtn main" id="gEncap">Encapsular ▼</button></div>`;
+    }else{
+      h+=`<div class="g-lbl">¿QUÉ UNIDAD CREA LA SIGUIENTE CAPA?</div>
+        <div class="opts">${['segmento','paquete','trama','bits'].map((k,i)=>`<button class="opt" data-u="${ORDER[['segmento','paquete','trama','bits'].indexOf(k)]}">${['Segmento','Paquete','Trama','Bits (señal)'][i]}</button>`).join('')}</div>
+        ${st.stage>0?`<div class="g-act"><button class="gbtn" id="gUndo">◀ Quitar la última capa</button></div>`:''}`;
+    }
+  }
+  g.innerHTML=h;
+  if(playing) updChain();
+  const fa=$('fA');if(fa&&!fa.dataset.f){fa.dataset.f=1;setTimeout(()=>fa.focus(),30);}
+}
+function refreshUI(){renderTabs();renderGuide();}
+function updChain(){const el=$('chain');if(el)el.innerHTML=chain.map(c=>`<span class="${c.c}">${esc(c.t)}</span>`).join('<i>→</i>');}
+
+/* ---------- Navegación ---------- */
+function stopPlay(){playTok++;playing=false;paused=false;autoPaused=false;}
+async function enterBlock(id){
+  stopPlay();closeOv();hideErr();choosing=null;lastResult=null;
+  state.cur=id;save();N=NETS[id];
+  $('wtitle').textContent=N.label;drawStatic();curBench=null;
+  if(id===1) await applyScene(scene1(state.b[1].step),false);
+  else await applyScene(builderScene(),false);
+  refreshUI();
+}
+async function next1(){
+  if(playing) return;const st=state.b[1];if(st.step>=STEPS1.length-1) return;
+  hideErr();closeOv();
+  st.step++;st.max=Math.max(st.max,st.step);save();
+  const s=STEPS1[st.step];playing=true;const tok=++playTok;refreshUI();
+  try{
+    if(s.anim){const sc=scene1(st.step-1);renderTopo({...sc.t,at:null});await signal(s.anim,[]);}
+    await applyScene(scene1(st.step),true);
+  }catch(e){if(e!==ABORT)throw e;return;}
+  if(tok===playTok){playing=false;refreshUI();}
+}
+async function prev1(){const st=state.b[1];if(st.step<=0)return;stopPlay();hideErr();st.step--;save();await applyScene(scene1(st.step),false);refreshUI();}
+
+/* ---------- Bloque 2: acciones ---------- */
+function choose(k){
+  const st=state.b[2];if(playing||lastResult||st.stage>=4) return;
+  if(k!==ORDER[st.stage]){showErr('✗ Esa no es la unidad que toca',wrongChoice(st.stage,k));return;}
+  hideErr();
+  if(k==='bits'){st.stage=4;st.max=Math.max(st.max,4);save();refreshUI();renderBench(builderScene().b,true);renderTopo(builderScene().t);return;}
+  choosing=k;refreshUI();applyScene(builderScene(),true);
+}
+function encap(){
+  const st=state.b[2],P=NETS[2].PC,a=$('fA'),b=$('fB');if(!choosing||!a) return;
+  const bad=(el,msg)=>{el.classList.add('bad');el.select();showErr('✗ Revisa la cabecera',msg);return false;};
+  [a,b].forEach(e=>e.classList.remove('bad'));
+  if(choosing==='tcp'){
+    const sp=normPort(a.value),dp=normPort(b.value);
+    if(sp===null) return bad(a,'El puerto tiene que ser un número entero entre 0 y 65535.');
+    if(sp<49152) return bad(a,'El <b>puerto de origen</b> lo elige tu equipo entre los puertos <b>efímeros</b> (49152–65535), para reconocer la respuesta. Escribe uno de ese rango.');
+    if(dp===null) return bad(b,'El puerto tiene que ser un número entero entre 0 y 65535.');
+    st.f.sport=String(sp);st.f.dport=String(dp);
+  }
+  if(choosing==='ip'){
+    const s=normIp(a.value),d=normIp(b.value);
+    if(!s) return bad(a,'Eso no es una dirección IPv4 válida: cuatro números del 0 al 255 separados por puntos.');
+    if(s!==P.ip) return bad(a,`La <b>IP de origen</b> es la de quien envía: la de tu equipo, <b>${P.name}</b>. Haz clic en él para verla.`);
+    if(!d) return bad(b,'Eso no es una dirección IPv4 válida: cuatro números del 0 al 255 separados por puntos.');
+    st.f.src=s;st.f.dst=d;
+  }
+  if(choosing==='eth'){
+    const s=normMac(a.value),d=normMac(b.value);
+    if(!s) return bad(a,'Una MAC tiene 12 dígitos hexadecimales (0–9, A–F), por ejemplo 00:1A:2B:3C:4D:5E.');
+    if(s!==P.mac) return bad(a,`La <b>MAC de origen</b> es la de la tarjeta de red de tu equipo, <b>${P.name}</b>. Haz clic en él para verla.`);
+    if(!d) return bad(b,'Una MAC tiene 12 dígitos hexadecimales (0–9, A–F), por ejemplo 00:1A:2B:3C:4D:5E.');
+    st.f.smac=s;st.f.dmac=d;
+  }
+  hideErr();st.stage++;st.max=Math.max(st.max,st.stage);choosing=null;save();
+  refreshUI();
+  const sc=builderScene();renderTopo(sc.t);
+  curBench={...curBench,u:{...curBench.u,[ORDER[st.stage-1]]:null}};   // para que la capa nueva entre animada
+  renderBench(sc.b,true);
+  return true;
+}
+function undo(){
+  const st=state.b[2];if(playing||st.stage<=0) return;
+  choosing=null;st.stage--;save();refreshUI();applyScene(builderScene(),true);
+}
+function redo(){lastResult=null;state.b[2].stage=0;choosing=null;save();N=NETS[2];drawStatic();curBench=null;applyScene(builderScene(),false);refreshUI();}
+async function send(){
+  const st=state.b[2];if(playing||st.stage<4) return;
+  hideErr();closeOv();
+  const f={...st.f,sport:+st.f.sport,dport:+st.f.dport};
+  const items=simulate2(f);
+  chain=[{t:NETS[2].PC.name,c:'cur'}];
+  playing=true;const tok=++playTok;refreshUI();
+  let end=null;const passed=[];
+  try{
+    for(const it of items){
+      if(it.anim){await signal(it.anim,passed);const to=it.anim[it.anim.length-1];chain[chain.length-1].c='';chain.push({t:to==='NET'?'Internet':N[to].name,c:'cur'});updChain();}
+      else if(it.b){await applyScene({b:it.b,t:{...it.t,passed}},true);if(it.wait) await W(it.wait);}
+      else if(it.end) end=it.end;
+    }
+  }catch(e){if(e===ABORT)return;throw e;}
+  if(tok!==playTok) return;
+  playing=false;
+  chain[chain.length-1].c=end.ok?'ok':'bad';
+  if(end.ok){st.done=true;save();lastResult={ok:true,msg:`¡La petición ha llegado a la aplicación web de <b>${NETS[2].S1.name}</b>! El servidor responderá con la página (<code>HTTP/1.1 200 OK</code>).`};}
+  else{lastResult={ok:false,code:end.code,msg:end.msg};showErr('✗ La petición no ha llegado a la aplicación web',end.msg);}
+  refreshUI();
+}
+
+/* ---------- Error superpuesto ---------- */
+let errTimer=null;
+function showErr(t,m){const e=$('err');$('errT').textContent=t;$('errM').innerHTML=m;e.classList.remove('show');void e.offsetWidth;e.classList.add('show');clearTimeout(errTimer);errTimer=setTimeout(hideErr,8000);}
+function hideErr(){$('err').classList.remove('show');clearTimeout(errTimer);}
+
+/* ---------- Ventanas de los equipos ---------- */
+function openOv(html){if(playing&&!paused){paused=true;autoPaused=true;renderGuide();}$('ov').innerHTML=html;$('ov').classList.add('show');}
+function closeOv(){$('ov').classList.remove('show');$('ov').innerHTML='';if(autoPaused){autoPaused=false;paused=false;renderGuide();}}
+function clock(){const n=new Date();return n.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+'  '+n.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});}
+function openHost(id){
+  const d=N[id],srv=d.type==='server';
+  const gwName=(ownerOfIp(d.gw)||{}).dev;
+  openOv(`<div class="monitor" role="dialog" aria-label="${esc(d.name)}"><div class="bezel"><div class="screen ${srv?'srv':''}">
+    <div class="topbar"><span>${srv?esc(d.name)+' · consola':'Actividades'}</span><span>${esc(clock())}</span><span>⏻</span></div>
+    <div class="appwin"><div class="appbar">${srv?'Información del servidor':'Configuración de red'} — ${esc(d.name)}<button class="x" data-close>×</button></div>
+      <div class="appbody"><div class="ifh"><i></i>Cableada (${srv?'ens160':'enp0s3'}) · Conectado · 1000 Mb/s</div>
+        <dl><dt>Equipo</dt><dd>${esc(d.name)}</dd>${d.domain?`<dt>Nombre</dt><dd>${esc(d.domain)}</dd>`:''}
+          <dt>Dirección IPv4</dt><dd class="hl">${d.ip}</dd><dt>Máscara</dt><dd>255.255.255.0 (/${d.pfx})</dd>
+          <dt>Puerta de enlace</dt><dd>${d.gw}${gwName?' ('+esc(N[gwName].name)+')':''}</dd>
+          <dt>Dirección MAC</dt><dd class="hl">${d.mac}</dd></dl>
+        ${srv?`<div class="ports"><h5>PUERTOS ABIERTOS (ESCUCHANDO)</h5><table class="t"><tr><th>Puerto</th><th>Protocolo</th><th>Servicio</th></tr>
+          ${d.ports.map(p=>`<tr><td>${p[0]}</td><td>TCP</td><td>${p[1]}</td></tr>`).join('')}</table></div>`:''}
+      </div></div></div></div><div class="neck"></div><div class="foot"></div></div>`);
+}
+function openRouter(r){
+  const R=N[r];
+  let h=`<div class="rp" role="dialog" aria-label="Router ${esc(R.name)}"><div class="rp-top">Router ${esc(R.name)} · Panel de administración<button class="x" data-close>×</button></div><div class="rp-body">
+    <h4>INTERFACES</h4><table class="t"><tr><th>Interfaz</th><th>IPv4</th><th>MAC</th><th>Conectada a</th></tr>`;
+  for(const k in R.ifs){const i=R.ifs[k],to=i.to==='SW'?'Red de servidores ('+N.SW.name+')':i.to==='NET'?'Internet':N[i.to].name;
+    h+=`<tr><td>${k}</td><td>${i.ip}/${i.pfx}</td><td>${i.mac}</td><td class="tx">${esc(to)}</td></tr>`;}
+  h+=`</table><h4>TABLA DE RUTAS</h4><table class="t"><tr><th></th><th>Red de destino</th><th>Siguiente salto</th><th>Interfaz</th></tr>`;
+  for(const x of routesOf(r)) h+=`<tr><td><span class="tp ${x.type==='C'?'c':'s'}">${x.type}</span></td><td>${x.pfx===0?'0.0.0.0/0 <span class="dc">(por defecto)</span>':x.net+'/'+x.pfx}</td><td>${x.type==='C'?'<span class="dc">conectada directamente</span>':x.nh}</td><td>${x.ifc}</td></tr>`;
+  h+=`</table></div></div>`;openOv(h);
+}
+
+/* ---------- Eventos ---------- */
+$('topo').addEventListener('click',e=>{const n=e.target.closest('[data-node]');if(!n)return;const id=n.dataset.node,d=N[id];
+  if(d.type==='router') openRouter(id);
+  else if(d.type==='switch') openOv(`<div class="info"><button class="x" data-close>×</button><b>${esc(d.name)} · Switch</b><br>Reenvía las tramas dentro de la red de servidores mirando solo la <b>MAC de destino</b>. No tiene IP ni abre los paquetes.</div>`);
+  else openHost(id);});
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]'))closeOv();});
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[data-b]');if(t)enterBlock(+t.dataset.b);});
+$('guide').addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);
+  if(c('#gNext'))next1();else if(c('#gPrev'))prev1();
+  else if(c('[data-u]'))choose(c('[data-u]').dataset.u);
+  else if(c('#gEncap'))encap();else if(c('#gCancel')){choosing=null;refreshUI();applyScene(builderScene(),false);}
+  else if(c('#gUndo'))undo();else if(c('#gSend'))send();else if(c('#gRedo'))redo();
+  else if(c('#gPause')){paused=!paused;autoPaused=false;c('#gPause').textContent=paused?'Continuar ▶':'Pausa ❚❚';}
+  else if(c('#gSpd')){spdMul=spdMul===1?2:spdMul===2?3:1;c('#gSpd').textContent='Velocidad ×'+spdMul;document.documentElement.style.setProperty('--spd',spdMul);}
+  else if(c('#gMin'))$('stage').classList.add('gmin');
+  else if(c('[data-go]'))enterBlock(+c('[data-go]').dataset.go);});
+$('guide').addEventListener('input',e=>{if(e.target.classList.contains('fi')){e.target.classList.remove('bad');if(choosing){const b=builderScene().b;$('bPdu').innerHTML=pduHTML(b);}}});
+$('guide').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('fi')){e.preventDefault();if(e.target.id==='fA')$('fB').focus();else encap();}});
+$('gOpen').addEventListener('click',()=>$('stage').classList.remove('gmin'));
+$('errX').addEventListener('click',hideErr);
+let resetArm=null;
+$('btnReset').addEventListener('click',()=>{const b=$('btnReset');
+  if(!resetArm){b.textContent='¿Seguro? Pulsa otra vez';b.classList.add('warn');resetArm=setTimeout(()=>{resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');
+  if(state.cur===1) state.b[1]={step:0,max:0}; else state.b[2]=emptyB2();
+  reportProgress.sent=false;enterBlock(state.cur);});
+document.addEventListener('keydown',e=>{
+  if($('ov').classList.contains('show')){if(e.key==='Escape')closeOv();return;}
+  if(e.key==='Escape'){hideErr();return;}
+  if(state.cur!==1||e.target.closest&&e.target.closest('input,button')) return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();next1();}else if(e.key==='ArrowLeft'){e.preventDefault();prev1();}
+});
+
+/* ---------- Pruebas automáticas ---------- */
+window.__SIM={
+  state:()=>({block:state.cur,playing,step:state.b[1].step,max1:state.b[1].max,total1:STEPS1.length-1,b2:JSON.parse(JSON.stringify(state.b[2])),choosing,result:lastResult}),
+  enter:n=>enterBlock(n),next:()=>next1(),prev:()=>prev1(),
+  choose:k=>choose(k),fill:(a,b)=>{$('fA').value=a;$('fB').value=b;return encap();},undo:()=>undo(),send:()=>send(),redo:()=>redo(),
+  solution:()=>{const D=NETS[2];return {tcp:['51000','80'],ip:[D.PC.ip,D.S1.ip],eth:[D.PC.mac,D.R1.ifs['G0/0'].mac]};},
+  speed:k=>{spdMul=k;document.documentElement.style.setProperty('--spd',k);},progress:()=>reportProgress(),
+};
+
+/* ---------- Arranque ---------- */
+$('title').textContent=TITLE;$('subtitle').textContent=SUBTITLE;
+STEPS1=block1Steps();
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();
+  reportProgress();
+  enterBlock(state.cur||1);
+})();
+</script>
+</body>
+</html>

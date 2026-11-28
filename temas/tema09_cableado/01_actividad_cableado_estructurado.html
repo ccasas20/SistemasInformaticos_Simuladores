@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-id" content="cableado_estructurado">
+<meta name="sim-storage-key" content="sim_cableado_estructurado_v2">
+<meta name="sim-blocks" content="4">
+<title>Cableado estructurado · Simulador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,400;0,500;0,700;1,700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea;  --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444;
+  --ok:#2ea043; --err:#c62828;
+  /* plano (colores de los planos del alumnado) */
+  --floor:#f1d8b0; --wall:#1a1a1a; --desk:#2b2724; --chair:#535353; --chair2:#c4c4c4;
+  --rug:#a8363e; --plant:#3f8a3a; --cable:#e30613; --calc:#16a34a; --draw:#1f6fd6;
+  --netblue:#2f80d1; --netlight:#7cc0f5; --netdark:#1d5f9e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;overflow:hidden}
+button,input{font-family:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--page)}
+#app.forced{inset:auto;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+
+/* ---------- Cabecera ---------- */
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px 0;flex:none}
+.hrow{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--orange);display:grid;place-items:center;flex:none}
+h1{font-size:18px;margin:0;font-weight:700}
+.sub{font-size:12px;color:var(--muted);margin-top:1px}
+.trow{display:flex;align-items:flex-end;gap:6px;margin-top:8px}
+.tab{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:8px 14px 9px;border-radius:9px 9px 0 0;font-size:13px;cursor:pointer;margin-bottom:-1px}
+.tab:hover{color:var(--txt)}
+.tab .num{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.tab.active{background:var(--page);border-color:var(--line);color:var(--txt)}
+.tab.active .num{background:var(--orange);border-color:var(--orange);color:#fff}
+.tab.done .num{background:var(--ok);border-color:var(--ok);color:#fff}
+.tprog{font-family:'Ubuntu Mono',monospace;font-size:12px;color:var(--muted)}
+#reset{margin-left:auto;margin-bottom:7px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+#reset:hover{color:var(--txt);border-color:#4a4a55}
+#reset.arm{border-color:var(--red);color:#ffb3b3;background:#2a1414}
+@media (max-width:1550px){.tab:not(.active) .tname{display:none}}
+
+/* ---------- Escenario ---------- */
+#stage{position:relative;flex:1;overflow:hidden;min-height:0}
+#planWrap{position:absolute;top:10px;bottom:10px;left:12px;right:392px;display:flex;align-items:center;justify-content:center;transition:left .2s,right .2s}
+#stage.gl #planWrap{left:392px;right:12px}
+#stage.gmin #planWrap{left:12px;right:12px}
+#plan{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+#topo{position:absolute;top:10px;bottom:10px;left:12px;right:392px;background:rgba(255,255,255,.97);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);display:none;flex-direction:column;padding:14px 18px;color:#1a1a1a;z-index:3}
+#topo.show{display:flex}
+#stage.gl #topo{left:392px;right:12px}
+#stage.gmin #topo{left:12px;right:12px}
+#topo h3{margin:0 0 2px;font-size:17px}
+#topo .tsub{font-size:13px;color:#555}
+#topo svg{flex:1;width:100%;min-height:0;margin-top:8px}
+#topo .tclose{position:absolute;top:10px;right:12px;background:#eee;border:1px solid #ccc;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px;color:#222}
+
+/* ---------- Guía ---------- */
+.guide{position:absolute;top:12px;right:16px;width:360px;max-height:calc(100% - 24px);overflow:auto;background:rgba(26,26,31,.96);border:1.5px solid var(--orange);border-radius:12px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14px;line-height:1.45;z-index:5}
+.guide.left{left:16px;right:auto}
+.guide.decide{border-color:var(--blue)}
+.guide.fin{border-color:var(--ok)}
+.guide.min{padding:0;border-radius:999px;width:auto;overflow:visible}
+.pill{background:transparent;border:0;color:var(--txt);padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer}
+.g-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.g-blk{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:5px}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.chip.pp{background:#33231c;color:#ffb48f;border:1px solid #5a2f1d}
+.chip.dc{background:#1d2a3a;color:#9cc7ff;border:1px solid #2c4a6e}
+.g-ctl{display:flex;gap:4px}
+.g-ctl button{width:28px;height:26px;border-radius:6px;background:#26262c;border:1px solid var(--line);color:var(--muted);cursor:pointer;font-size:14px;line-height:1}
+.g-ctl button:hover{color:var(--txt)}
+.g-count{margin-top:12px;font-size:12px;color:var(--muted);font-weight:500}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .25s}
+.decide .bar i{background:var(--blue)}
+.learn{background:#17241a;border:1px solid #2c4a2f;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:12px;color:#d8efd9}
+.g-text{margin-top:10px}
+.g-text b,.learn b,.q b,.do-box b{color:#fff}
+.do-l{font-size:11px;letter-spacing:.08em;color:var(--orange2);font-weight:700;margin-top:14px}
+.decide .do-l{color:#9cc7ff}
+.do-box{background:#111114;border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:8px;padding:8px 10px;margin-top:5px}
+.status{font-family:'Ubuntu Mono',monospace;font-size:12.5px;color:var(--cyan);margin-top:8px}
+.q{margin-top:6px}
+.ansrow{display:flex;gap:8px;align-items:center;margin-top:8px}
+.ansrow input,.mrow input{width:96px;background:#111114;border:1px solid #3a3a44;border-radius:8px;color:#fff;font:600 16px 'Ubuntu Mono',monospace;padding:6px 9px;outline:none}
+.ansrow input:focus,.mrow input:focus{border-color:var(--orange2)}
+.decide .ansrow input:focus{border-color:var(--blue)}
+.unit{color:var(--muted)}
+.tol{font-size:12px;color:var(--muted);margin-top:6px}
+.mrows{margin-top:8px;display:grid;gap:5px}
+.mrow{display:grid;grid-template-columns:1fr 96px 16px 18px;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;border:1px solid transparent}
+.mrow .ml{font-size:13px}
+.mrow.tot{border-top:1px solid var(--line);border-radius:0;padding-top:8px;margin-top:3px}
+.mrow.tot .ml{font-weight:700}
+.mrow.ok{background:#14301c;border-color:#2c6b3c}
+.mrow.ok input{border-color:#3fb950;color:#9ff0ad;background:#0f2416}
+.mrow.bad input{border-color:var(--red)}
+.mrow .mst{color:#56d364;font-weight:700}
+.objs{margin-top:8px;display:grid;gap:7px}
+.og{font-size:12px;color:var(--muted);font-weight:500}
+.ochips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.ochip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #3a3a44;background:#1b1b20}
+.ochip.done{border-color:#2c6b3c;background:#14301c;color:#9ff0ad;text-decoration:line-through}
+.hint{margin-top:10px;font-size:13px;color:#cfd3dc}
+.hint summary{cursor:pointer;color:#ffd27a;font-weight:500}
+.hint div{margin-top:6px;padding:7px 9px;background:#221f14;border:1px solid #4a4020;border-radius:7px}
+.g-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{background:#26262c;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+.btn:hover:not([disabled]){border-color:#5a5a66}
+.btn[disabled]{opacity:.4;cursor:default}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:500}
+.btn.pri:hover{background:var(--orange2)}
+.decide .btn.pri{background:var(--blue);border-color:var(--blue)}
+.g-done{margin-top:12px;font-size:17px;font-weight:700;color:#7ee08a}
+.intr{margin-top:12px;border:1px solid #6b4a1d;background:#241a10;border-radius:10px;padding:10px 12px}
+.intr-t{font-weight:700;font-size:15px;color:#ffc27a}
+.mini{width:100%;height:auto;margin-top:8px;background:#f1d8b0;border-radius:8px}
+.mini .mt{fill:#333;font:700 12px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.mini .mc{stroke:var(--cable);stroke-width:3.5;stroke-linecap:round}
+.mini .mw{stroke:#1a1a1a;stroke-width:8}
+.mini .mx{stroke:#111;stroke-width:3;stroke-linecap:round}
+.mini .mn{fill:var(--cable);font:italic 700 13px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.mini .ms{fill:#555;font:11px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.gtree{width:100%;height:auto;margin-top:10px;background:#fff;border-radius:8px}
+
+/* ---------- Error ---------- */
+#err{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--err);border:1.5px solid #ff8a80;color:#fff;border-radius:10px;padding:10px 38px 11px 14px;width:max-content;max-width:min(580px,90%);display:none;z-index:6;box-shadow:0 10px 26px rgba(0,0,0,.45);font-size:14px;line-height:1.4}
+#err.show{display:block;animation:shake .45s}
+#err .et{font-weight:700;margin-bottom:2px}
+#err button{position:absolute;top:6px;right:8px;background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer;opacity:.85}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 4px))}}
+
+#small{position:fixed;inset:0;background:var(--page);display:none;align-items:center;justify-content:center;z-index:20;padding:24px;text-align:center}
+#small .box{max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+#small p{line-height:1.5}
+
+/* ---------- Plano ---------- */
+#plan .paper{fill:#fbfaf7}
+#plan .floor{fill:var(--floor)}
+#plan .dot{fill:#d6bb90}
+#plan .wall{stroke:var(--wall);stroke-width:7;stroke-linecap:square}
+#plan .wall.ext{stroke-width:10}
+#plan .wn{fill:#fff;opacity:0;pointer-events:none}
+#plan.drawing .wn{opacity:.85}
+#plan .door{stroke:#555;stroke-width:1.4;fill:none}
+#plan .doorleaf{stroke:#555;stroke-width:2.2}
+#plan .door.open{stroke-dasharray:4 4}
+#plan .desk{fill:var(--desk)}
+#plan .table{fill:#2a2623}
+#plan .chair{fill:var(--chair)}
+#plan .chair2{fill:var(--chair2);stroke:#9a9a9a;stroke-width:.8}
+#plan .sofa{fill:#8a8a8a;stroke:#6a6a6a;stroke-width:1}
+#plan .rug{fill:var(--rug)}
+#plan .counter{fill:#efefef;stroke:#9a9a9a;stroke-width:1}
+#plan .cab{fill:#6a6a6a}
+#plan .rack{fill:#5c5c5c;stroke:#2a2a2a;stroke-width:1.5}
+#plan .racklbl{fill:#fff;font:700 9.5px Ubuntu,system-ui,sans-serif;letter-spacing:.12em;text-anchor:middle}
+#plan .plate{fill:#d9d9d9;stroke:#666;stroke-width:1}
+#plan .leaf{fill:var(--plant)}
+#plan .leaf2{fill:#2f6e2b}
+#plan .rlbl{fill:#a3875f;font:700 12.5px Ubuntu,system-ui,sans-serif;letter-spacing:.08em;text-anchor:middle}
+#plan .cota line{stroke:#6b6b6b;stroke-width:1.1}
+#plan .cota text{fill:#3d3d3d;font:12.5px 'Ubuntu Mono',monospace;text-anchor:middle}
+#plan .cota.hl line{stroke:var(--orange);stroke-width:2.2}
+#plan .cota.hl text{fill:var(--orange);font-weight:700;font-size:14px}
+#plan .scale rect{stroke:#3d3d3d;stroke-width:1}
+#plan .scale text{fill:#3d3d3d;font:11.5px 'Ubuntu Mono',monospace;text-anchor:middle}
+#plan .scale.hl rect{stroke:var(--orange);stroke-width:2}
+#plan .scale.hl text{fill:var(--orange);font-weight:700}
+#plan .flash{animation:flash .5s 4 alternate}
+@keyframes flash{from{opacity:1}to{opacity:.25}}
+#plan .entry{fill:#555;font:700 11px Ubuntu,system-ui,sans-serif;letter-spacing:.1em;text-anchor:middle}
+#plan .dynA{pointer-events:none}
+#plan .cable{fill:none;stroke:var(--cable);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+#plan .cable.calc{stroke:var(--calc);stroke-width:6}
+#plan .cable.sel{stroke:var(--calc);stroke-width:5.5}
+#plan .shared{stroke:var(--orange);stroke-width:11;stroke-linecap:round;animation:flash .6s infinite alternate}
+#plan .path{fill:none;stroke:var(--draw);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+#plan .pend{fill:var(--draw);stroke:#fff;stroke-width:1.5}
+#plan .prev{stroke-width:3.5;stroke-dasharray:7 6;stroke-linecap:round}
+#plan .prev.ok{stroke:var(--draw)}
+#plan .prev.bad{stroke:#d00}
+#plan .prevt{font:700 12px 'Ubuntu Mono',monospace;paint-order:stroke;stroke:#fff;stroke-width:4px}
+#plan .prevt.ok{fill:var(--draw)}
+#plan .prevt.bad{fill:#d00}
+#plan .xl{fill:var(--cable);font:italic 700 13px Ubuntu,system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+#plan .xl.sel{fill:var(--calc);font-size:17px;stroke-width:5px}
+#plan .meas rect{fill:var(--calc)}
+#plan .meas text{fill:#fff;font:700 12px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+#plan .toma{fill:#fff;stroke:#1a1a1a;stroke-width:1.4}
+#plan .tomanet{fill:var(--netblue);stroke:#fff;stroke-width:1}
+#plan .patch{stroke:#555;stroke-width:1.3;stroke-dasharray:3 2}
+#plan .node{fill:transparent;pointer-events:none}
+#plan.drawing .node{pointer-events:all;cursor:crosshair}
+#plan.drawing .node:hover{fill:rgba(31,111,214,.25)}
+#plan .dev{cursor:pointer}
+#plan .dev .hit{fill:transparent;stroke:transparent;stroke-width:1.6}
+#plan .dev:hover .hit{stroke:var(--orange);fill:rgba(233,84,32,.08)}
+#plan .dlbl{fill:#1a1a1a;font:700 11px Ubuntu,system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3.2px;stroke-linejoin:round}
+#plan .slot{cursor:pointer}
+#plan .slot rect{fill:rgba(233,84,32,.12);stroke:var(--orange);stroke-width:1.8;stroke-dasharray:5 4}
+#plan .slot:hover rect{fill:rgba(233,84,32,.28)}
+#plan .slot .plus{fill:var(--orange);font:700 20px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+#plan .ring{fill:none;stroke:var(--orange);stroke-width:3;transform-box:fill-box;transform-origin:center;animation:beat 1.15s ease-out infinite;pointer-events:none}
+#plan .glow{fill:rgba(233,84,32,.16);stroke:var(--orange);stroke-width:2;pointer-events:none}
+#plan .pendring{fill:none;stroke:var(--orange);stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
+#plan .hlring{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-dasharray:5 4;pointer-events:none}
+#plan .selring{fill:rgba(22,163,74,.14);stroke:var(--calc);stroke-width:3;pointer-events:none}
+#plan .fxring{fill:none;stroke:var(--orange);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:beat .7s ease-out infinite}
+#plan .fxline{stroke:var(--orange);stroke-width:4;stroke-dasharray:7 6;fill:none}
+@keyframes beat{0%{transform:scale(.75);opacity:1}100%{transform:scale(1.55);opacity:0}}
+#plan .lg text{fill:#3d3d3d;font:12px Ubuntu,system-ui,sans-serif}
+/* iconos (plano y diagramas) */
+.ico .ib{fill:#1b1b1b;stroke:#8d8d8d;stroke-width:1.3}
+.ico .isc{fill:#8ec5f2}
+.ico .ipb{fill:#f6f6f6;stroke:#333;stroke-width:1.3}
+.ico .ipa{fill:#fff;stroke:#777;stroke-width:1}
+.ico .iled{fill:#2ea043}
+.ico .iln{fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico .isl{fill:#5a5a5a}
+.ico .nt{fill:var(--netlight);stroke:var(--netdark);stroke-width:1.2}
+.ico .nf{fill:var(--netblue);stroke:var(--netdark);stroke-width:1.2}
+.ico .ns{fill:#1f63a8;stroke:var(--netdark);stroke-width:1.2}
+.ico .na{fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ico .nw{fill:none;stroke:var(--netblue);stroke-width:2;stroke-linecap:round}
+.ico .cl{fill:#eef3f8;stroke:#8aa0b5;stroke-width:1.5}
+.tp line,.tp path.ln{stroke:#333;stroke-width:1.8;fill:none}
+.tp .pl{stroke:#999;stroke-dasharray:5 4}
+.tp text{fill:#1a1a1a;font:700 12px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.tp .pend rect{fill:#f5f5f5;stroke:#9a9a9a;stroke-width:1.4;stroke-dasharray:6 4}
+.tp .pend text{fill:#666;font:500 11.5px Ubuntu,system-ui,sans-serif}
+.tp .zl{fill:#888;font:500 11px Ubuntu,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hrow">
+      <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 6v5M5 17v-3h14v3M12 11v3"/></g><g fill="#fff"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="9" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/></g></svg></div>
+      <div><h1 id="title">Cableado estructurado</h1><div class="sub">Simulador de cableado estructurado</div></div>
+    </div>
+    <div class="trow"><nav id="tabs" style="display:flex;gap:4px"></nav><button id="reset" type="button">Reiniciar bloque</button></div>
+  </header>
+  <main id="stage">
+    <div id="planWrap"><svg id="plan" class="ico" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div id="topo"><button class="tclose" type="button" data-topo="hide">Ver el plano ✕</button><h3 id="topoT"></h3><div class="tsub" id="topoS"></div><svg id="topoSvg" class="ico tp" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <aside id="guide" class="guide"></aside>
+    <div id="err" role="alert"><button type="button" aria-label="Cerrar">✕</button><div class="et"></div><div class="em"></div></div>
+  </main>
+</div>
+<div id="small"><div class="box">
+  <p><b>Este simulador necesita una pantalla de ordenador (mínimo 1280 px de ancho).</b><br>Ábrelo desde un ordenador o un portátil.</p>
+  <button class="btn" id="force" type="button">Verlo de todos modos (reducido)</button>
+</div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   GEOMETRÍA  (1 punto de la cuadrícula = 1 m)
+   ===================================================================== */
+const S=40, ML=90, MT=90, MR=40, MB=150, GW=26, GH=16;
+const VW=ML+GW*S+MR, VH=MT+GH*S+MB;
+const px=x=>ML+x*S, py=y=>MT+y*S;
+const nk=n=>n[0]+','+n[1], pn=s=>s.split(',').map(Number), same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+function ek(a,b){return (a[0]<b[0]||(a[0]===b[0]&&a[1]<b[1]))?nk(a)+'|'+nk(b):nk(b)+'|'+nk(a)}
+function expand(c){const o=[c[0].slice()];for(let i=1;i<c.length;i++){let [x,y]=o[o.length-1];const [tx,ty]=c[i];while(x!==tx||y!==ty){if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);o.push([x,y])}}return o}
+function compress(n){if(n.length<3)return n.map(p=>p.slice());const o=[n[0].slice()];for(let i=1;i<n.length-1;i++){const a=n[i-1],b=n[i],c=n[i+1];if((a[1]===b[1])!==(b[1]===c[1]))o.push(b.slice())}o.push(n[n.length-1].slice());return o}
+const edgesOf=p=>{const r=[];for(let i=0;i<p.length-1;i++)r.push(ek(p[i],p[i+1]));return r};
+const pts=p=>compress(p).map(n=>px(n[0])+','+py(n[1])).join(' ');
+
+const WALLS=[[0,0,26,0],[26,0,26,16],[0,16,26,16],[0,0,0,16],[0,6,26,6],[0,9,26,9],[4,0,4,6],[11,0,11,6],[8,9,8,16],[18,9,18,16]];
+const DOORS=[{a:[2,6],b:[3,6],dir:-1},{a:[6,6],b:[7,6],dir:-1},{a:[13,6],b:[14,6],dir:-1},{a:[5,9],b:[7,9],open:true},{a:[12,9],b:[13,9],dir:1},{a:[21,9],b:[22,9],dir:1},{a:[2,16],b:[4,16],dir:-1,double:true}];
+const WALLE=new Set(),WALLN=new Set(),DOORE=new Set();
+WALLS.forEach(w=>{const n=expand([[w[0],w[1]],[w[2],w[3]]]);n.forEach(p=>WALLN.add(nk(p)));edgesOf(n).forEach(k=>WALLE.add(k))});
+DOORS.forEach(d=>edgesOf(expand([d.a,d.b])).forEach(k=>DOORE.add(k)));
+const ROOMS=[
+  {n:['SALA DEL','SERVIDOR'],l:[2.5,1.0]},{n:['DIRECCIÓN'],l:[9.1,4.9]},{n:['DPTO. COMERCIAL'],l:[22.4,4.5]},
+  {n:['PASILLO'],l:[9.5,7.7]},{n:['RECEPCIÓN'],l:[4.3,11.7]},{n:['ADMINISTRACIÓN'],l:[13,13.25]},{n:['SALA DE','REUNIONES'],l:[22.2,10.7]}
+];
+/* Mobiliario (m): r=rect, c=silla, c2=silla clara, t=mesa redonda, p=planta */
+const FURN=[
+  ['rack',0.18,3.25,1.72,2.6],
+  ['cab',4.4,3.55,1.0,0.9],['t',7.0,3.4,0.6],['p',10.4,5.4],['p',4.6,0.6],
+  ['table',16.0,2.6,2.4,1.25],['c',16.6,4.25],['c',17.8,4.25],['c',15.6,3.22],['c',18.8,3.22],['p',11.6,5.4],['p',25.4,5.4],['p',25.4,0.6],
+  ['p',25.4,7.5],['p',4.0,7.0],
+  ['counter',1.6,11.9,0.5,3.9],['rug',2.25,14.85,1.6,1.0],['sofa',5.3,15.2,2.4,0.62],['t',6.4,12.9,0.5],['p',7.45,9.55],
+  ['cab',2.5,9.5,1.0,0.85],
+  ['cab',16.5,9.5,1.0,0.85],['t',13.0,11.4,0.55],['p',17.4,15.4],
+  ['table',20.3,12.4,4.4,1.5],['c2',20.9,12.0],['c2',22.1,12.0],['c2',23.3,12.0],['c2',24.5,12.0],['c2',20.9,14.3],['c2',22.1,14.3],['c2',23.3,14.3],['c2',24.5,14.3],['p',25.4,15.4],['p',18.6,15.4]
+];
+
+/* =====================================================================
+   DISPOSITIVOS
+   ===================================================================== */
+const DEV={
+  R1:{t:'router',name:'R1',node:[1,6],ic:[1.3,5.15],net:1},
+  SWC:{t:'switch',name:'SWC',node:[0,4],ic:[1.0,4.05],net:1},
+  SRV:{t:'server',name:'SRV-01',node:[0,2],ic:[0.95,2.05]},
+  SW1:{t:'switch',name:'SW1',node:[12,0],ic:[12,0.95],net:1,slot:1},
+  SW2:{t:'switch',name:'SW2',node:[8,12],ic:[8.95,12],net:1,slot:1},
+  AP1:{t:'ap',name:'AP1',node:[19,6],ic:[19,5.15],net:1,slot:1},
+  AP2:{t:'ap',name:'AP2',node:[24,9],ic:[24,9.85],net:1,late:1},
+  'PC-D1':{t:'pc',name:'PC-D1',node:[8,0],ic:[8,0.95]},
+  'IMP-D':{t:'printer',name:'IMP-D',node:[4,4],ic:[4.9,4.0]},
+  'PC-C1':{t:'pc',name:'PC-C1',node:[14,0],ic:[14,0.95]},
+  'PC-C2':{t:'pc',name:'PC-C2',node:[17,0],ic:[17,0.95]},
+  'PC-C3':{t:'pc',name:'PC-C3',node:[20,0],ic:[20,0.95]},
+  'PT-C':{t:'screen',name:'PT-C',node:[26,3],ic:[25.0,3]},
+  'LAP-C':{t:'laptop',name:'Portátil',ic:[17.2,3.2]},
+  'PC-R1':{t:'pc',name:'PC-R1',node:[0,13],ic:[0.95,13]},
+  'TEL-R':{t:'phone',name:'TEL-R',node:[0,15],ic:[0.95,15]},
+  'IMP-R':{t:'printer',name:'IMP-R',node:[3,9],ic:[3,9.95]},
+  'PC-A1':{t:'pc',name:'PC-A1',node:[8,14],ic:[8.95,14]},
+  'PC-A2':{t:'pc',name:'PC-A2',node:[11,16],ic:[11,15.05]},
+  'PC-A3':{t:'pc',name:'PC-A3',node:[14,16],ic:[14,15.05]},
+  'IMP-A':{t:'printer',name:'IMP-A',node:[17,9],ic:[17,9.95]},
+  'PT-R':{t:'screen',name:'PT-R',node:[18,12],ic:[19.0,12]},
+  'LAP-R':{t:'laptop',name:'Portátil',ic:[22.5,13.15]}
+};
+/* Cableado de referencia (recorrido por la pared). to = switch o router donde termina */
+const CAB=[
+  {id:'SW1-SWC',from:'SW1',to:'SWC',r:[[12,0],[0,0],[0,4]]},
+  {id:'SW2-SWC',from:'SW2',to:'SWC',r:[[8,12],[8,9],[0,9],[0,4]]},
+  {id:'SWC-R1',from:'SWC',to:'R1',r:[[0,4],[0,6],[1,6]]},
+  {id:'PC-C1',from:'PC-C1',to:'SW1',r:[[14,0],[12,0]]},
+  {id:'PC-C2',from:'PC-C2',to:'SW1',r:[[17,0],[12,0]]},
+  {id:'PC-C3',from:'PC-C3',to:'SW1',r:[[20,0],[12,0]]},
+  {id:'PT-C',from:'PT-C',to:'SW1',r:[[26,3],[26,0],[12,0]]},
+  {id:'AP1',from:'AP1',to:'SW1',r:[[19,6],[11,6],[11,0],[12,0]]},
+  {id:'PC-D1',from:'PC-D1',to:'SW1',r:[[8,0],[12,0]]},
+  {id:'IMP-D',from:'IMP-D',to:'SW1',r:[[4,4],[4,0],[12,0]]},
+  {id:'SRV',from:'SRV',to:'SWC',r:[[0,2],[0,4]]},
+  {id:'PC-R1',from:'PC-R1',to:'SW2',r:[[0,13],[0,16],[8,16],[8,12]]},
+  {id:'TEL-R',from:'TEL-R',to:'SW2',r:[[0,15],[0,16],[8,16],[8,12]]},
+  {id:'IMP-R',from:'IMP-R',to:'SW2',r:[[3,9],[8,9],[8,12]]},
+  {id:'PC-A1',from:'PC-A1',to:'SW2',r:[[8,14],[8,12]]},
+  {id:'PC-A2',from:'PC-A2',to:'SW2',r:[[11,16],[8,16],[8,12]]},
+  {id:'PC-A3',from:'PC-A3',to:'SW2',r:[[14,16],[8,16],[8,12]]},
+  {id:'IMP-A',from:'IMP-A',to:'SW2',r:[[17,9],[8,9],[8,12]]},
+  {id:'PT-R',from:'PT-R',to:'SW2',r:[[18,12],[18,9],[8,9],[8,12]]},
+  {id:'AP2',from:'AP2',to:'SW2',r:[[24,9],[8,9],[8,12]]}
+];
+const CABM=Object.fromEntries(CAB.map(c=>[c.id,c]));
+const COM=['PC-C1','PC-C2','PC-C3','PT-C','AP1'];
+const B3OBJ=['PC-D1','IMP-D','PC-R1','TEL-R','IMP-R','PC-A1','PC-A2','PC-A3','IMP-A','PT-R','AP2','SRV'];
+const ZONE={'PC-D1':'Dirección','IMP-D':'Dirección','PC-R1':'Recepción','TEL-R':'Recepción','IMP-R':'Recepción','PC-A1':'Administración','PC-A2':'Administración','PC-A3':'Administración','IMP-A':'Administración','PT-R':'la sala de reuniones','AP2':'la sala de reuniones','SRV':'la sala del servidor'};
+const listY=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+const fmt=v=>(Math.round(v*100)/100).toString().replace('.',',');
+
+const INFO={
+  pc:'🖥 <b>Ordenador</b>: dispositivo final con cable. Se enchufa a la <b>toma de red</b> de la pared (el cuadradito blanco sobre el muro).',
+  laptop:'💻 <b>Portátil</b>: dispositivo final que se conecta por <b>WiFi</b> a un punto de acceso, sin cable.',
+  printer:'🖨 <b>Impresora</b>: dispositivo final compartido por todo un departamento. Lleva su propia toma de red.',
+  screen:'📺 <b>Pantalla inteligente</b>: dispositivo final para presentaciones y videollamadas. Va colgada en la pared con su toma de red.',
+  phone:'☎ <b>Teléfono IP</b>: dispositivo final. Las llamadas viajan por la red de datos, así que necesita una toma de red.',
+  server:'🗄 <b>Servidor</b>: dispositivo final que da servicios a toda la empresa. Está en la sala del servidor, junto al rack.'
+};
+
+/* =====================================================================
+   BLOQUES
+   ===================================================================== */
+const B1=[
+ {type:'view',text:'<b>Una red</b> es un conjunto de dispositivos conectados entre sí. El <b>cableado estructurado</b> indica en el plano por dónde pasa exactamente cada cable. Este es el plano de la oficina de <b>Rivera</b>.'},
+ {type:'pick',text:'<b>Dispositivos finales</b>: son los que usan las personas y en ellos termina cada cable. Los tienes iluminados: pueden ser un <b>ordenador</b>, una <b>pantalla</b>, una <b>impresora</b> o un <b>servidor</b>.',doThis:'Pulsa cualquiera de los dispositivos iluminados.',
+  learn:()=>{const id=ST.b[0].ans[1];return id&&DEV[id]?INFO[DEV[id].t]:''}},
+ {type:'view',tree:1,text:'<b>Topología en árbol.</b> En cada zona se pone un <b>switch</b> que reúne los cables de sus salas. Todos los switches de zona van al <b>switch central (SWC)</b> del rack, y este, al <b>router R1</b>.'},
+ {type:'place',target:'SW1',text:'<b>Switch de la zona de arriba</b>: dará servicio a Dirección y al Dpto. Comercial.',doThis:'Pulsa la casilla punteada de la pared de arriba, al principio del Dpto. Comercial.',learn:'🔀 <b>SW1</b>: switch de la zona de arriba. Va en un pequeño soporte de pared.'},
+ {type:'place',target:'SW2',text:'<b>Switch de la zona de abajo</b>: dará servicio a Recepción, Administración y la sala de reuniones.',doThis:'Pulsa la casilla punteada de la pared entre Recepción y Administración.',learn:'🔀 <b>SW2</b>: switch de la zona de abajo.'},
+ {type:'place',target:'AP1',text:'Ahora, un <b>punto de acceso</b> para el WiFi del Dpto. Comercial.',doThis:'Pulsa la casilla punteada de la pared de abajo del Dpto. Comercial.',learn:'📶 <b>AP1</b>: punto de acceso. Conecta sin cable los portátiles y móviles; él sí va cableado al switch.'},
+ {type:'view',text:'<b>Cómo se dibuja un cable:</b> solo líneas <b>horizontales y verticales</b>, <b>siguiendo las paredes</b> (por donde irá la canaleta) y por el camino <b>más corto</b>. El cable termina solo cuando pulsas el aparato de destino: <b>no puede pasar por encima de un switch</b>.'},
+ {type:'draw',cable:'SW1-SWC',text:'<b>SW1 → switch central.</b> Pulsa las esquinas del camino: la línea se traza sola hasta ese punto.',doThis:'Pulsa <b>SW1</b>, ve pulsando las esquinas por la pared y termina pulsando <b>SWC</b> (en el rack).'},
+ {type:'draw',cable:'SW2-SWC',text:'<b>SW2 → switch central.</b> El otro switch de zona también va al rack.',doThis:'Pulsa <b>SW2</b> y llega por la pared hasta <b>SWC</b>.'},
+ {type:'draw',cable:'SWC-R1',text:'<b>Switch central → router.</b> El router conecta la red de la empresa con Internet.',doThis:'Pulsa <b>SWC</b> y llega por la pared hasta <b>R1</b>.'},
+ {type:'view',text:'<b>Ahora, el Dpto. Comercial.</b> Cada dispositivo lleva <b>su propio cable</b> desde su toma de red hasta SW1: los cables nunca se empalman. También el punto de acceso.'},
+ {type:'draw',cable:'PC-C1',text:'<b>Cable de PC-C1.</b>',doThis:'Pulsa <b>PC-C1</b> y llega por la pared hasta <b>SW1</b>.'},
+ {type:'draw',cable:'PC-C2',text:'<b>Cable de PC-C2.</b> Es un cable nuevo, aunque vaya por el mismo sitio que otro.',doThis:'Pulsa <b>PC-C2</b> y llega por la pared hasta <b>SW1</b>.'},
+ {type:'draw',cable:'PC-C3',text:'<b>Cable de PC-C3.</b> Mira cómo cambian los /x/ mientras dibujas.',doThis:'Pulsa <b>PC-C3</b> y llega por la pared hasta <b>SW1</b>.'},
+ {type:'draw',cable:'PT-C',text:'<b>Cable de la pantalla PT-C.</b>',doThis:'Pulsa <b>PT-C</b> y llega por la pared hasta <b>SW1</b>.'},
+ {type:'draw',cable:'AP1',text:'<b>Cable del punto de acceso AP1.</b>',doThis:'Pulsa <b>AP1</b> y llega por la pared hasta <b>SW1</b>.'},
+ {type:'view',topo:'b1',text:'<b>Topología lógica.</b> El diagrama muestra lo que has conectado: los dispositivos del Dpto. Comercial a SW1, SW1 y SW2 al switch central y este al router. Faltan el resto de departamentos, pero <b>de momento calcularemos solo este cableado</b>.'}
+];
+const B2=[
+ {type:'view',hl:{scale:1},text:'<b>Las referencias del plano.</b> Para medir se usan las <b>cotas</b> (las medidas de cada lado) y la <b>escala gráfica</b>. En este plano, además, cada punto de la cuadrícula está a <b>1 m</b> del siguiente.'},
+ {type:'value',hl:{calc:'SW1-SWC',meas:'SW1-SWC'},text:'<b>Ejemplo: cable SW1 → SWC</b> (en verde). Se divide en <b>tramos rectos</b> y se mide cada uno: tienes las medidas en las etiquetas verdes.',q:'Suma los tramos. ¿Cuántos metros mide el cable SW1 → SWC?',answer:()=>clen('SW1-SWC'),unit:'m',wrongFn:v=>v===segs('SW1-SWC')[0]?'Ese es solo el primer tramo: suma también los demás.':null},
+ {type:'value',hl:{calc:'AP1'},text:'<b>Ahora tú solo: cable AP1 → SW1</b> (en verde). Cuenta los metros de cada tramo con la cuadrícula o las cotas y súmalos.',q:'¿Cuántos metros mide el cable AP1 → SW1?',answer:()=>clen('AP1'),unit:'m',hint:'Tiene tres tramos: por la pared del pasillo, subiendo por la pared entre Dirección y Comercial, y 1 m hasta SW1. Cuenta espacios entre puntos, no puntos.',wrongFn:v=>v===clen('AP1')+1?'Has contado puntos en lugar de metros.':null},
+ {type:'multi',text:'<b>Todo el Dpto. Comercial.</b> Calcula cada cable hasta SW1 y el total de la sala. Al pulsar en una casilla, su cable se marca en verde en el plano.',
+  fields:()=>[...COM.map(id=>({f:id,label:DEV[id].name+' → SW1',cable:id,pre:id==='AP1'})),{f:'tot',label:'Total de la sala',sum:COM,tol:.1}],
+  hint:'Los tres ordenadores van rectos por la pared de arriba. La pantalla baja por la pared derecha y luego va por la de arriba.'}
+];
+const B3=[
+ {type:'view',text:'<b>Todo el plano.</b> SW1 da servicio a Dirección y Comercial. <b>Recepción, Administración y la sala de reuniones comparten SW2.</b> El servidor va al switch central del rack.'},
+ {type:'task',text:'<b>Conecta todos los dispositivos</b> que faltan, cada uno a su switch. Empieza pulsando un dispositivo con el aro naranja y termina pulsando su switch.',doThis:'Dibuja los cables que faltan. Las etiquetas se tachan solas al conectar cada uno.'},
+ {type:'multi',text:'<b>Metros de cable de todo el plano.</b> Calcula por switch y luego el total. Se acepta un margen del 10 %.',
+  fields:()=>[{f:'sw1',label:'Cables que llegan a SW1',sum:toOf('SW1'),tol:.1},{f:'sw2',label:'Cables que llegan a SW2',sum:toOf('SW2'),tol:.1},{f:'swc',label:'Cables del rack (SWC y R1)',sum:['SW1-SWC','SW2-SWC','SRV','SWC-R1'],tol:.1},{f:'tot',label:'Total del plano',sum:CAB.map(c=>c.id),tol:.1}],
+  hint:()=>'Del bloque 2 ya sabes que el Dpto. Comercial suma '+fmt(sum(COM))+' m: a SW1 solo le faltan los de Dirección. Los cables del rack son SW1 → SWC, SW2 → SWC, SRV-01 → SWC y SWC → R1.'}
+];
+const B4=[
+ {type:'view',text:'<b>Cables conectados a cada switch.</b> Pulsa un switch en el plano: se resaltan en verde los <b>/x/</b> de los tramos que llegan a él y los dispositivos conectados. Suma esos números.'},
+ {type:'value',hl:{dev:['SWC']},text:'Empezamos por el <b>switch central</b>.',q:'¿Cuántos cables hay conectados a <b>SWC</b>?',answer:()=>degree('SWC'),hint:'Pulsa SWC: le llegan tramos por arriba y por abajo.',learn:()=>'✔ <b>SWC</b>: '+listY(neigh('SWC'))+'.'},
+ {type:'value',hl:{dev:['SW1']},text:'El switch de la zona de arriba.',q:'¿Cuántos cables hay conectados a <b>SW1</b>?',answer:()=>degree('SW1'),hint:'Pulsa SW1: le llegan tramos por la izquierda y por la derecha.',learn:()=>'✔ <b>SW1</b>: '+listY(neigh('SW1'))+'.'},
+ {type:'value',hl:{dev:['SW2']},text:'El switch de la zona de abajo.',q:'¿Cuántos cables hay conectados a <b>SW2</b>?',answer:()=>degree('SW2'),hint:'Pulsa SW2: le llegan tramos por arriba y por abajo.',learn:()=>'✔ <b>SW2</b>: '+listY(neigh('SW2'))+'.'},
+ {type:'view',topo:'full',text:'<b>Topología completa.</b> Así queda la red en árbol: el router, el switch central y un switch por zona con sus dispositivos.'}
+];
+const BLOCKS=[
+ {name:'Conectar la oficina',phase:'Paso a paso',steps:B1,done:'Has montado el árbol de la red (SW1 y SW2 → SWC → R1) y todo el cableado del Dpto. Comercial. Recuerda: varios cables por un mismo tramo se dibujan con <b>una sola línea y /x/</b>.'},
+ {name:'Calcular los metros',phase:'Paso a paso',steps:B2,done:()=>'El Dpto. Comercial necesita <b>'+fmt(sum(COM))+' m</b> de cable. Son 5 cables, así que hacen falta <b>10 conectores RJ45</b> (2 por cable). Con un margen del 10 %: unos '+fmt(Math.ceil(sum(COM)*1.1))+' m y 11 conectores.'},
+ {name:'Conectar todo',phase:'Paso a paso',steps:B3,done:()=>'Todo el plano necesita unos <b>'+fmt(sum(CAB.map(c=>c.id)))+' m</b> de cable para '+CAB.length+' cables (<b>'+CAB.length*2+' conectores RJ45</b>). Con el 10 % de margen: unos '+fmt(Math.ceil(sum(CAB.map(c=>c.id))*1.1))+' m.'},
+ {name:'Contar conexiones',phase:'Decide',steps:B4,done:'Cada switch necesita, como mínimo, tantos puertos como cables le llegan. Por ejemplo, SW2 tiene 10: un switch de 16 puertos deja sitio para crecer.'}
+];
+
+/* =====================================================================
+   ESTADO Y CONTRATO SIM v1
+   ===================================================================== */
+const KEY='sim_cableado_estructurado_v2';
+const SIMHOST=window.SIM_HOST||null;
+let ST=null,W=null;
+const UI={draw:null,intr:null,side:'right',min:false,force:false,sel:null,focusF:null,mv:{},okMsg:'',topoHidden:false};
+const $=s=>document.querySelector(s);
+const blk=()=>BLOCKS[ST.cur],bst=()=>ST.b[ST.cur],cur=()=>blk().steps[bst().step]||null,isDecide=()=>blk().phase==='Decide';
+const val=x=>typeof x==='function'?x():x;
+const fresh=()=>({cur:0,b:BLOCKS.map(()=>({step:0,max:0,ans:{}})),sent:false});
+function persist(){const d=JSON.stringify(ST);if(SIMHOST){if(typeof SIMHOST.save==='function'){try{SIMHOST.save(d)}catch(e){}}}else{try{localStorage.setItem(KEY,d)}catch(e){}}}
+function progress(){const per=BLOCKS.map((b,i)=>({block:i+1,max:Math.min(ST.b[i].max,b.steps.length),total:b.steps.length,done:ST.b[i].max>=b.steps.length}));const t=per.reduce((a,p)=>a+p.total,0),m=per.reduce((a,p)=>a+p.max,0);return {pct:Math.round(100*m/t),done:per.every(p=>p.done),blocks:per}}
+function reportProgress(){
+  const blocks=BLOCKS.map((b,i)=>{const n=Math.min(ST.b[i].max,b.steps.length);return{id:i+1,name:b.name,step:n,total:b.steps.length,done:ST.b[i].max>=b.steps.length};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function save(){persist();reportProgress()}
+
+/* --- mundo: cables que existen en cada bloque --- */
+const okPath=a=>Array.isArray(a)&&a.length>1&&Array.isArray(a[0]);
+function b1Path(id){const i=B1.findIndex(s=>s.cable===id);const a=ST.b[0].ans[i];return okPath(a)?a:CABM[id].r}
+function b3Path(id){const o=ST.b[2].ans[1]||{};return okPath(o[id])?o[id]:CABM[id].r}
+const B1IDS=B1.filter(s=>s.type==='draw').map(s=>s.cable);
+function rebuild(){
+  const bi=ST.cur,bs=bst(),steps=blk().steps;
+  W={placed:{},cables:[],merged:true};
+  if(bi===0){W.merged=false;for(let i=0;i<bs.step&&i<steps.length;i++){const s=steps[i];if(s.type==='place')W.placed[s.target]=1;if(s.type==='draw')W.cables.push({id:s.cable,path:expand(b1Path(s.cable))})}}
+  else{W.placed={SW1:1,SW2:1,AP1:1};B1IDS.forEach(id=>W.cables.push({id,path:expand(b1Path(id))}));
+    if(bi>=2){const o=(ST.b[2].ans[1])||{};B3OBJ.forEach(id=>{if(bi===3||bs.step>1||okPath(o[id]))W.cables.push({id,path:expand(b3Path(id))})})}}
+  W.merged=W.merged||overlapExists(W.cables)||!!bs.ans.m;
+  UI.draw=null;UI.intr=null;UI.sel=null;UI.focusF=null;UI.mv={};UI.okMsg='';UI.topoHidden=false;
+  const s=cur();if(s&&(s.type==='draw'||s.type==='task'))UI.draw={path:null,from:null};
+}
+function overlapExists(cs,extra){const m=new Map();const add=p=>edgesOf(p).forEach(k=>m.set(k,(m.get(k)||0)+1));cs.forEach(c=>add(c.path));if(extra)add(extra);for(const v of m.values())if(v>1)return true;return false}
+const cab=id=>W.cables.find(c=>c.id===id);
+const clen=id=>{const c=cab(id);return c?c.path.length-1:(CABM[id]?expand(CABM[id].r).length-1:0)};
+const sum=ids=>ids.reduce((a,id)=>a+clen(id),0);
+function segs(id){const c=cab(id);if(!c)return [];const k=compress(c.path);const r=[];for(let i=1;i<k.length;i++)r.push(Math.abs(k[i][0]-k[i-1][0])+Math.abs(k[i][1]-k[i-1][1]));return r}
+const toOf=sw=>CAB.filter(c=>c.to===sw).map(c=>c.id);
+const degree=id=>W.cables.filter(c=>{const m=CABM[c.id];return m.from===id||m.to===id}).length;
+const neigh=id=>W.cables.map(c=>CABM[c.id]).filter(m=>m.from===id||m.to===id).map(m=>DEV[m.from===id?m.to:m.from].name);
+function advance(){const bs=bst();bs.step++;if(bs.step>bs.max)bs.max=bs.step;rebuild();save();render()}
+function enter(i){ST.cur=Math.max(0,Math.min(BLOCKS.length-1,i));rebuild();save();render();hideErr()}
+
+/* =====================================================================
+   VISIBILIDAD Y CAMINOS
+   ===================================================================== */
+function visible(id){const d=DEV[id];if(d.late)return ST.cur>=2;if(d.slot)return !!W.placed[id];return true}
+const isNet=id=>!!DEV[id].net;
+function netAt(n){for(const id in DEV){const d=DEV[id];if(d.net&&d.node&&visible(id)&&same(d.node,n))return id}return null}
+function devAt(n){for(const id in DEV){const d=DEV[id];if(d.node&&visible(id)&&same(d.node,n))return id}return null}
+function adj(n){const r=[];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const m=[n[0]+dx,n[1]+dy];if(m[0]<0||m[1]<0||m[0]>GW||m[1]>GH)continue;if(WALLE.has(ek(n,m)))r.push(m)}return r}
+function bfs(a,b,blockedE){const prev=new Map([[nk(a),null]]);const q=[a];while(q.length){const c=q.shift();if(same(c,b)){const o=[];let k=nk(c);while(k){o.unshift(pn(k));k=prev.get(k)}return o}
+  for(const m of adj(c)){if(blockedE&&blockedE.has(ek(c,m)))continue;if(!same(m,b)&&netAt(m))continue;const mk=nk(m);if(!prev.has(mk)){prev.set(mk,nk(c));q.push(m)}}}return null}
+const pendingObj=id=>cur()&&cur().type==='task'&&B3OBJ.includes(id)&&!cab(id);
+function destOf(){const s=cur(),d=UI.draw;if(!s||!d||!d.from)return null;return s.type==='draw'?CABM[s.cable].to:CABM[d.from]?CABM[d.from].to:null}
+function nextCorner(){const d=UI.draw,to=destOf();if(!d||!d.path||!to)return null;const last=d.path[d.path.length-1];const p=bfs(last,DEV[to].node,new Set(edgesOf(d.path)));if(!p||p.length<2)return null;const h=p[0][1]===p[1][1];let j=1;while(j+1<p.length&&((p[j][1]===p[j+1][1])===h))j++;return p[j]}
+
+/* =====================================================================
+   ICONOS
+   ===================================================================== */
+function icon(t){switch(t){
+ case 'pc':return '<rect x="-13" y="-12" width="26" height="17" rx="2.5" class="ib"/><rect x="-10.5" y="-9.5" width="21" height="12" rx="1" class="isc"/><path d="M-3 5h6l2 5h-10z" class="ib"/><rect x="-8" y="9.5" width="16" height="2.5" rx="1" class="ib"/>';
+ case 'laptop':return '<rect x="-11" y="-11" width="22" height="15" rx="2" class="ib"/><rect x="-8.5" y="-8.5" width="17" height="10" class="isc"/><path d="M-15 4h30l-2.5 5h-25z" class="ib"/>';
+ case 'printer':return '<rect x="-8" y="-14" width="16" height="9" class="ipa"/><rect x="-14" y="-6" width="28" height="13" rx="3" class="ipb"/><rect x="-8" y="3" width="16" height="9" class="ipa"/><circle cx="9" cy="-1.5" r="1.7" class="iled"/>';
+ case 'screen':return '<rect x="-18" y="-13" width="36" height="23" rx="2" class="ib"/><rect x="-15.5" y="-10.5" width="31" height="18" class="isc"/><path d="M-11 4l6-6 4 4 7-8" class="iln" style="stroke:#1d5f9e"/>';
+ case 'phone':return '<rect x="-12" y="-4" width="24" height="15" rx="3" class="ib"/><path d="M-14-5c4-7 24-7 28 0l-3 4c-5-4-17-4-22 0z" class="ib"/><g fill="#cfcfcf"><circle cx="-5" cy="2" r="1.3"/><circle cx="0" cy="2" r="1.3"/><circle cx="5" cy="2" r="1.3"/><circle cx="-5" cy="6.5" r="1.3"/><circle cx="0" cy="6.5" r="1.3"/><circle cx="5" cy="6.5" r="1.3"/></g>';
+ case 'server':return '<rect x="-10" y="-16" width="20" height="32" rx="2.5" class="ib"/><rect x="-7" y="-12" width="14" height="4" rx="1" class="isl"/><rect x="-7" y="-5" width="14" height="4" rx="1" class="isl"/><rect x="-7" y="2" width="14" height="4" rx="1" class="isl"/><circle cx="5" cy="11" r="1.7" class="iled"/>';
+ case 'switch':return '<path d="M-19-3l6-6h32l-6 6z" class="nt"/><rect x="-19" y="-3" width="32" height="10" class="nf"/><path d="M13-3l6-6v10l-6 6z" class="ns"/><path d="M-9-6h9m-2.2-1.6L0-6l-2.2 1.6M8-6h-9m2.2-1.6L-1-6l2.2 1.6" class="na" transform="translate(0,0)"/>';
+ case 'router':return '<path d="M-16-4v9a16 6 0 0 0 32 0v-9" class="nf"/><ellipse cx="0" cy="-4" rx="16" ry="6" class="nt"/><path d="M-3.5-5.5l-6-2.5m0 0l2.6-.1m-2.6.1l1 2.3M3.5-2.5l6 2.5m0 0l-2.6.1m2.6-.1l-1-2.3M3.5-5.5l6-2.5m0 0l-2.6-.1m2.6.1l-1 2.3M-3.5-2.5l-6 2.5m0 0l2.6.1m-2.6-.1l1-2.3" class="na" style="stroke-width:1.4"/>';
+ case 'ap':return '<path d="M-11-6a15 15 0 0 1 22 0" class="nw"/><path d="M-6.5-2a9 9 0 0 1 13 0" class="nw"/><rect x="-11" y="2" width="22" height="9" rx="3" class="nf"/><circle cx="0" cy="6.5" r="1.8" fill="#fff"/>';
+ case 'cloud':return '<path d="M-20 8a8 8 0 0 1 2-15.5a11 11 0 0 1 20-3a9 9 0 0 1 16 6a7.5 7.5 0 0 1-1 12.5z" class="cl"/>';
+}return ''}
+function plant(x,y){let s=`<g transform="translate(${px(x)},${py(y)})">`;for(let i=0;i<7;i++)s+=`<ellipse class="${i%2?'leaf2':'leaf'}" rx="4" ry="11" transform="rotate(${i*51}) translate(0,-6)"/>`;return s+'<circle r="3.5" class="leaf2"/></g>'}
+
+/* =====================================================================
+   PLANO BASE
+   ===================================================================== */
+function cotaH(x1,x2,y,t,id){const Y=py(y),a=px(x1),b=px(x2);return `<g class="cota" data-c="${id}"><line x1="${a}" y1="${Y}" x2="${b}" y2="${Y}"/><line x1="${a}" y1="${Y-7}" x2="${a}" y2="${Y+7}"/><line x1="${b}" y1="${Y-7}" x2="${b}" y2="${Y+7}"/><line x1="${a-4}" y1="${Y+4}" x2="${a+4}" y2="${Y-4}"/><line x1="${b-4}" y1="${Y+4}" x2="${b+4}" y2="${Y-4}"/><text x="${(a+b)/2}" y="${Y-6}">${t}</text></g>`}
+function cotaV(y1,y2,x,t,id){const X=px(x),a=py(y1),b=py(y2),m=(a+b)/2;return `<g class="cota" data-c="${id}"><line x1="${X}" y1="${a}" x2="${X}" y2="${b}"/><line x1="${X-7}" y1="${a}" x2="${X+7}" y2="${a}"/><line x1="${X-7}" y1="${b}" x2="${X+7}" y2="${b}"/><line x1="${X-4}" y1="${a+4}" x2="${X+4}" y2="${a-4}"/><line x1="${X-4}" y1="${b+4}" x2="${X+4}" y2="${b-4}"/><text x="${X-7}" y="${m}" transform="rotate(-90 ${X-7} ${m})">${t}</text></g>`}
+function baseSVG(){
+  let s=`<defs><radialGradient id="wifi"><stop offset="0" stop-color="#2f80d1" stop-opacity=".16"/><stop offset=".7" stop-color="#2f80d1" stop-opacity=".05"/><stop offset="1" stop-color="#2f80d1" stop-opacity="0"/></radialGradient><clipPath id="bld"><rect x="${px(0)}" y="${py(0)}" width="${GW*S}" height="${GH*S}"/></clipPath></defs>`;
+  s+=`<rect class="paper" x="0" y="0" width="${VW}" height="${VH}" rx="14"/><g class="base"><rect class="floor" x="${px(0)}" y="${py(0)}" width="${GW*S}" height="${GH*S}"/>`;
+  for(let x=0;x<=GW;x++)for(let y=0;y<=GH;y++)if(!WALLN.has(x+','+y))s+=`<circle class="dot" cx="${px(x)}" cy="${py(y)}" r="1.6"/>`;
+  // escritorios y sillas de los ordenadores
+  Object.values(DEV).forEach(d=>{if(d.t!=='pc')return;const vert=d.node[1]===d.ic[1];const w=(vert?0.8:1.6)*S,h=(vert?1.6:0.8)*S;const sx=vert?Math.sign(d.ic[0]-d.node[0]):0,sy=vert?0:Math.sign(d.ic[1]-d.node[1]);
+    s+=`<rect class="desk" x="${px(d.ic[0])-w/2+sx*3}" y="${py(d.ic[1])-h/2+sy*3}" width="${w}" height="${h}" rx="3"/>`;
+    s+=`<rect class="chair" x="${px(d.ic[0]+sx*1.12)-10}" y="${py(d.ic[1]+sy*1.12)-10}" width="20" height="20" rx="6"/>`});
+  FURN.forEach(f=>{const [k,a,b,c,e]=f;
+    if(k==='p')s+=plant(a,b);
+    else if(k==='c')s+=`<rect class="chair" x="${px(a)-10}" y="${py(b)-10}" width="20" height="20" rx="6"/>`;
+    else if(k==='c2')s+=`<rect class="chair2" x="${px(a)-9}" y="${py(b)-9}" width="18" height="18" rx="5"/>`;
+    else if(k==='t'){s+=`<circle class="table" cx="${px(a)}" cy="${py(b)}" r="${c*S}"/>`;for(let i=0;i<4;i++){const an=i*Math.PI/2+Math.PI/4,R=c*S+11;s+=`<rect class="chair2" x="${px(a)+Math.cos(an)*R-8}" y="${py(b)+Math.sin(an)*R-8}" width="16" height="16" rx="4"/>`}}
+    else if(k==='rack')s+=`<rect class="rack" x="${px(a)}" y="${py(b)}" width="${c*S}" height="${e*S}" rx="4"/><text class="racklbl" x="${px(a+c/2)}" y="${py(b)+12}">RACK</text>`;
+    else s+=`<rect class="${k}" x="${px(a)}" y="${py(b)}" width="${c*S}" height="${e*S}" rx="${k==='sofa'?8:k==='table'?6:3}"/>`});
+  [['SW1'],['SW2']].forEach(([id])=>{const d=DEV[id];s+=`<rect class="plate" x="${px(d.ic[0])-24}" y="${py(d.ic[1])-16}" width="48" height="30" rx="4" data-plate="${id}"/>`});
+  ROOMS.forEach(r=>r.n.forEach((ln,i)=>{s+=`<text class="rlbl" x="${px(r.l[0])}" y="${py(r.l[1])+i*15}">${ln}</text>`}));
+  WALLS.forEach((w,wi)=>{const n=expand([[w[0],w[1]],[w[2],w[3]]]);let run=null;const flush=()=>{if(run){s+=`<line class="wall${wi<4?' ext':''}" x1="${px(run[0][0])}" y1="${py(run[0][1])}" x2="${px(run[1][0])}" y2="${py(run[1][1])}"/>`;run=null}};
+    for(let i=0;i<n.length-1;i++){if(DOORE.has(ek(n[i],n[i+1]))){flush();continue}if(!run)run=[n[i],n[i+1]];else run[1]=n[i+1]}flush()});
+  DOORS.forEach(d=>{const ax=px(d.a[0]),ay=py(d.a[1]),bx=px(d.b[0]);
+    if(d.open){s+=`<line class="door open" x1="${ax}" y1="${ay}" x2="${bx}" y2="${ay}"/>`;return}
+    const leaf=(hx,ox,L)=>{const ey=ay+d.dir*L,sw=(d.dir>0)===(ox>hx)?1:0;return `<line class="doorleaf" x1="${hx}" y1="${ay}" x2="${hx}" y2="${ey}"/><path class="door" d="M${ox} ${ay}A${L} ${L} 0 0 ${sw} ${hx} ${ey}"/>`};
+    if(d.double){const mx=(ax+bx)/2,L=(bx-ax)/2;s+=leaf(ax,mx,L)+leaf(bx,mx,L)}else s+=leaf(ax,bx,bx-ax)});
+  WALLN.forEach(k=>{const [x,y]=pn(k);s+=`<circle class="wn" cx="${px(x)}" cy="${py(y)}" r="2"/>`});
+  s+=`<text class="entry" x="${px(3)}" y="${py(GH)+20}">▲ ENTRADA</text>`;
+  s+=cotaH(0,4,-0.9,'4 m','top-cpd')+cotaH(4,11,-0.9,'7 m','top-dir')+cotaH(11,26,-0.9,'15 m','top-com')+cotaH(0,26,-1.7,'26 m','top-all');
+  s+=cotaV(0,6,-0.9,'6 m','l-1')+cotaV(6,9,-0.9,'3 m','l-2')+cotaV(9,16,-0.9,'7 m','l-3')+cotaV(0,16,-1.7,'16 m','l-all');
+  s+=cotaH(0,8,GH+1.1,'8 m','b-rec')+cotaH(8,18,GH+1.1,'10 m','b-adm')+cotaH(18,26,GH+1.1,'8 m','b-reu');
+  let sc=`<g class="scale" data-c="scale"><text x="${px(18.6)}" y="${py(GH+2.2)+4}" style="text-anchor:end">ESCALA</text>`;
+  for(let i=0;i<5;i++)sc+=`<rect x="${px(19+i)}" y="${py(GH+2.0)}" width="${S}" height="8" fill="${i%2?'#fbfaf7':'#3d3d3d'}"/>`;
+  for(let i=0;i<=5;i++)sc+=`<text x="${px(19+i)}" y="${py(GH+2.0)+24}">${i}${i===5?' m':''}</text>`;
+  s+=sc+'</g>';
+  // leyenda
+  const ly=py(GH+2.0)+4,ly2=ly+30;
+  s+=`<g class="lg"><line class="cable" x1="${px(0)}" y1="${ly}" x2="${px(1.2)}" y2="${ly}"/><text x="${px(1.45)}" y="${ly+4}">Cableado</text>
+   <text class="xl" x="${px(4.3)}" y="${ly+5}">/3/</text><text x="${px(5.2)}" y="${ly+4}">nº de cables del tramo</text>
+   <rect class="toma" x="${px(10.2)-4}" y="${ly-4}" width="8" height="8"/><text x="${px(10.6)}" y="${ly+4}">Toma de red</text>
+   <g transform="translate(${px(0.5)},${ly2})">${icon('switch')}</g><text x="${px(1.45)}" y="${ly2+4}">Switch</text>
+   <g transform="translate(${px(4.6)},${ly2})">${icon('router')}</g><text x="${px(5.4)}" y="${ly2+4}">Router</text>
+   <g transform="translate(${px(8.0)},${ly2-3})">${icon('ap')}</g><text x="${px(8.6)}" y="${ly2+4}">Punto de acceso</text>
+   <rect class="rack" x="${px(12.4)}" y="${ly2-9}" width="30" height="18" rx="3"/><text x="${px(13.4)}" y="${ly2+4}">Rack (SWC + R1)</text></g>`;
+  s+='</g><g class="dynA" id="dynA"></g><g id="nodes">';
+  for(let x=0;x<=GW;x++)for(let y=0;y<=GH;y++)s+=`<circle class="node" data-t="n.${x},${y}" cx="${px(x)}" cy="${py(y)}" r="15"/>`;
+  return s+'</g><g id="dynB"></g><g id="prev" style="pointer-events:none"></g><g id="fx" style="pointer-events:none"></g>';
+}
+
+/* =====================================================================
+   TRAMOS (/x/)
+   ===================================================================== */
+function tramos(cables){
+  const map=new Map();cables.forEach(c=>edgesOf(c.path).forEach(k=>{if(!map.has(k))map.set(k,new Set());map.get(k).add(c.id)}));
+  const sig=k=>[...map.get(k)].sort().join(','),vis=new Set(),out=[];
+  for(const k of map.keys()){if(vis.has(k))continue;vis.add(k);const [a,b]=k.split('|').map(pn);const h=a[1]===b[1],d=h?[1,0]:[0,1],sg=sig(k),ch=[k];let start=a,end=b;
+    let c=b;for(;;){const n=[c[0]+d[0],c[1]+d[1]],k2=ek(c,n);if(map.has(k2)&&!vis.has(k2)&&sig(k2)===sg){ch.push(k2);vis.add(k2);c=n;end=n}else break}
+    c=a;for(;;){const n=[c[0]-d[0],c[1]-d[1]],k2=ek(n,c);if(map.has(k2)&&!vis.has(k2)&&sig(k2)===sg){ch.unshift(k2);vis.add(k2);c=n;start=n}else break}
+    out.push({count:map.get(k).size,ids:[...map.get(k)],h,start,end,len:ch.length,mid:[start[0]+d[0]*ch.length/2,start[1]+d[1]*ch.length/2]})}
+  return out;
+}
+/* Coloca cada /x/ al lado de su tramo evitando tapar dispositivos u otras etiquetas */
+function devBoxes(){const r=[];for(const id in DEV){if(!visible(id))continue;const d=DEV[id];if(d.slot&&!W.placed[id])continue;const X=px(d.ic[0]),Y=py(d.ic[1]);r.push([X-21,Y-18,X+21,Y+32])}return r}
+const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+function xLabels(ts,selNode){const boxes=devBoxes(),placed=[];let out='';
+  ts.slice().sort((a,b)=>a.len-b.len).forEach(t=>{const txt='/'+t.count+'/',sel=selNode&&(same(t.start,selNode)||same(t.end,selNode)),w=txt.length*(sel?10:7.6)+2,hh=sel?17:14;
+    const cands=[];const shifts=t.len>=2?[0,-0.28,0.28]:[0];const pref=t.h?(t.mid[1]>=GH?-1:1):(t.mid[0]>=GW?-1:1);
+    for(const side of [pref,-pref])for(const sh of shifts){const m=[t.mid[0]+(t.h?sh*t.len:0),t.mid[1]+(t.h?0:sh*t.len)];let x=px(m[0]),y=py(m[1]),anchor,box;
+      if(t.h){anchor='middle';y+=side>0?19:-8;box=[x-w/2,y-hh+2,x+w/2,y+3]}else{anchor=side>0?'start':'end';x+=side>0?9:-9;y+=5;box=side>0?[x,y-hh+2,x+w,y+3]:[x-w,y-hh+2,x,y+3]}
+      cands.push({x,y,anchor,box})}
+    let best=cands.find(c=>!boxes.some(b=>hit(c.box,b))&&!placed.some(b=>hit(c.box,b)))||cands.find(c=>!placed.some(b=>hit(c.box,b)))||cands[0];
+    placed.push(best.box);out+=`<text class="xl${sel?' sel':''}" x="${best.x}" y="${best.y}" style="text-anchor:${best.anchor}">${txt}</text>`});
+  return out}
+function measPills(id){const c=cab(id);if(!c)return '';const k=compress(c.path);let s='';
+  for(let i=1;i<k.length;i++){const a=k[i-1],b=k[i],h=a[1]===b[1],L=Math.abs(b[0]-a[0])+Math.abs(b[1]-a[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    let x=px(mx),y=py(my);const t=L+' m',w=t.length*7.5+12;
+    if(h){y+=my>=GH?17:-17}else{x+=mx>=GW?17:-17}
+    s+=`<g class="meas" transform="translate(${x},${y})${h?'':' rotate(-90)'}"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="10"/><text y="4.5">${t}</text></g>`}
+  return s}
+
+/* =====================================================================
+   DIBUJO DINÁMICO
+   ===================================================================== */
+function renderDyn(){
+  const s=cur(),hl=(s&&s.hl)||{},dp=UI.draw&&UI.draw.path;let a='';
+  ['AP1','AP2'].forEach(id=>{if(visible(id)){const d=DEV[id];a+=`<circle cx="${px(d.ic[0])}" cy="${py(d.ic[1])}" r="${7*S}" fill="url(#wifi)" clip-path="url(#bld)"/>`}});
+  Object.entries(DEV).forEach(([id,d])=>{if(d.node&&visible(id))a+=`<line class="patch" x1="${px(d.ic[0])}" y1="${py(d.ic[1])}" x2="${px(d.node[0])}" y2="${py(d.node[1])}"/>`});
+  const calcIds=new Set();if(hl.calc)calcIds.add(hl.calc);if(UI.focusF&&cab(UI.focusF))calcIds.add(UI.focusF);
+  let selIds=new Set();if(UI.sel){W.cables.forEach(c=>{const m=CABM[c.id];if(m.from===UI.sel||m.to===UI.sel)selIds.add(c.id)})}
+  W.cables.forEach(c=>{a+=`<polyline class="cable" points="${pts(c.path)}"/>`});
+  W.cables.forEach(c=>{if(calcIds.has(c.id))a+=`<polyline class="cable calc" points="${pts(c.path)}"/>`;else if(selIds.has(c.id))a+=`<polyline class="cable sel" points="${pts(c.path)}"/>`});
+  if(UI.intr){const m=new Map();const add=p=>edgesOf(p).forEach(k=>m.set(k,(m.get(k)||0)+1));W.cables.forEach(c=>add(c.path));if(dp)add(dp);
+    for(const [k,v] of m)if(v>1){const [p,q]=k.split('|').map(pn);a+=`<line class="shared" x1="${px(p[0])}" y1="${py(p[1])}" x2="${px(q[0])}" y2="${py(q[1])}"/>`}}
+  if(dp){if(dp.length>1)a+=`<polyline class="path" points="${pts(dp)}"/>`;const e=dp[dp.length-1];a+=`<circle class="pend" cx="${px(e[0])}" cy="${py(e[1])}" r="6"/>`}
+  Object.entries(DEV).forEach(([id,d])=>{if(!d.node||!visible(id))return;const X=px(d.node[0]),Y=py(d.node[1]);a+=d.net?`<circle class="tomanet" cx="${X}" cy="${Y}" r="4"/>`:`<rect class="toma" x="${X-4}" y="${Y-4}" width="8" height="8"/>`});
+  if(W.merged){const cs=W.cables.slice();if(dp&&dp.length>1)cs.push({id:'__cur',path:dp});const sn=UI.sel?DEV[UI.sel].node:null;
+    a+=xLabels(tramos(cs),sn)}
+  if(hl.meas)a+=measPills(hl.meas);
+  $('#dynA').innerHTML=a;
+
+  let b='';
+  Object.entries(DEV).forEach(([id,d])=>{const X=px(d.ic[0]),Y=py(d.ic[1]);
+    if(d.slot&&!W.placed[id]){if(ST.cur!==0)return;const beat=s&&s.type==='place'&&s.target===id;b+=`<g class="slot" data-t="slot.${id}" transform="translate(${X},${Y})"><title>Casilla libre</title><rect x="-21" y="-17" width="42" height="34" rx="6"/><text class="plus" y="7">+</text>${beat?'<circle class="ring" r="24"/>':''}</g>`;return}
+    if(!visible(id))return;
+    let deco='';
+    if(s&&!UI.intr){
+      if(s.type==='pick'&&!d.net)deco+='<circle class="glow" r="23"/><circle class="ring" r="23"/>';
+      if(s.type==='draw'){const c=CABM[s.cable];if((!dp&&c.from===id)||(dp&&c.to===id))deco+='<circle class="ring" r="24"/>'}
+      if(s.type==='task'){if(!dp&&pendingObj(id))deco+='<circle class="pendring" r="23"/>';if(dp&&UI.draw.from===id)deco+='<circle class="pendring" r="23"/>'}}
+    if(hl.dev&&hl.dev.includes(id))deco+='<circle class="hlring" r="27"/>';
+    if(UI.sel===id)deco+='<circle class="selring" r="27"/>';
+    else if(UI.sel&&selIds.size&&W.cables.some(c=>selIds.has(c.id)&&(CABM[c.id].from===id||CABM[c.id].to===id)))deco+='<circle class="selring" r="24"/>';
+    b+=`<g class="dev" data-t="dev.${id}" transform="translate(${X},${Y})"><title>${d.name}</title><rect class="hit" x="-21" y="-19" width="42" height="50" rx="7"/>${deco}<g>${icon(d.t)}</g><text class="dlbl" y="27">${d.name}</text></g>`});
+  $('#dynB').innerHTML=b;
+  document.querySelectorAll('#plan [data-plate]').forEach(p=>p.style.display=visible(p.dataset.plate)?'':'none');
+  $('#plan').classList.toggle('drawing',!!(s&&(s.type==='draw'||s.type==='task')&&!UI.intr));
+  document.querySelectorAll('#plan [data-c]').forEach(g=>{const c=g.dataset.c;g.classList.toggle('hl',(c==='scale'&&!!hl.scale)||(hl.cotas||[]).includes(c))});
+  $('#prev').innerHTML='';
+  renderTopo();
+}
+
+/* =====================================================================
+   TOPOLOGÍA LÓGICA (diagrama en árbol)
+   ===================================================================== */
+const N=(id,kids)=>({t:DEV[id].t,name:DEV[id].name,kids:kids||[]});
+const P=(lines,w)=>({pend:1,lines,w:w||2});
+function treeData(kind){
+  if(kind==='mini')return {t:'router',name:'Router',kids:[{t:'switch',name:'Switch central',kids:[{t:'switch',name:'Switch zona A',kids:[{t:'pc',name:'PC'},{t:'pc',name:'PC'},{t:'printer',name:'Impresora'}]},{t:'switch',name:'Switch zona B',kids:[{t:'pc',name:'PC'},{t:'screen',name:'Pantalla'}]}]}]};
+  const sw1=COM.map(id=>N(id));
+  if(kind==='b1')return {t:'cloud',name:'Internet',kids:[N('R1',[N('SWC',[N('SW1',[...sw1,P(['Dirección','(pendiente)'])]),N('SW2',[P(['Recepción, Administración','y Reuniones (pendiente)'],3)]),P(['Servidor','(pendiente)'])])])]};
+  return {t:'cloud',name:'Internet',kids:[N('R1',[N('SWC',[N('SRV'),N('SW1',['PC-D1','IMP-D',...COM].map(i=>N(i))),N('SW2',toOf('SW2').map(i=>N(i)))])])]};
+}
+function topoSVG(root,LW,LH){
+  let leaf=0,maxd=0;const lay=(n,d)=>{n.d=d;maxd=Math.max(maxd,d);if(!n.kids||!n.kids.length){const w=n.w||1;n.x=(leaf+w/2)*LW;leaf+=w}else{n.kids.forEach(k=>lay(k,d+1));n.x=(n.kids[0].x+n.kids[n.kids.length-1].x)/2}};
+  lay(root,0);const Wd=leaf*LW,Hd=(maxd+1)*LH;let lines='',nodes='';const Y=n=>n.d*LH+LH*0.38;
+  const walk=n=>{(n.kids||[]).forEach(k=>{const y1=Y(n)+20,y2=Y(k)-(k.pend?22:20),my=(y1+y2)/2;lines+=`<path class="ln${k.pend?' pl':''}" d="M${n.x} ${y1}V${my}H${k.x}V${y2}"/>`;walk(k)});
+    if(n.pend){const w=(n.w||2)*LW-12;nodes+=`<g class="pend"><rect x="${n.x-w/2}" y="${Y(n)-22}" width="${w}" height="44" rx="8"/>${n.lines.map((l,i)=>`<text x="${n.x}" y="${Y(n)-4+i*15}">${l}</text>`).join('')}</g>`}
+    else nodes+=`<g transform="translate(${n.x},${Y(n)})">${icon(n.t)}</g><text x="${n.x}" y="${Y(n)+32}">${n.name}</text>`};
+  walk(root);return {w:Wd,h:Hd,svg:lines+nodes};
+}
+function renderTopo(){const s=cur(),t=$('#topo');const kind=s&&s.topo;if(!kind||UI.topoHidden){t.classList.remove('show');return}
+  const r=topoSVG(treeData(kind),kind==='full'?62:84,98);const sv=$('#topoSvg');sv.setAttribute('viewBox',`-10 -6 ${r.w+20} ${r.h+10}`);sv.innerHTML=r.svg;
+  $('#topoT').textContent=kind==='full'?'Topología completa (árbol)':'Topología lógica de lo que has conectado';
+  $('#topoS').textContent=kind==='full'?'Cada switch de zona reúne sus dispositivos y sube con un solo cable al switch central.':'Faltan el resto de departamentos y el servidor: de momento calculamos solo el Dpto. Comercial.';t.classList.add('show')}
+
+/* =====================================================================
+   VISTA PREVIA
+   ===================================================================== */
+function nodeOfT(t){const i=t.indexOf('.'),k=t.slice(0,i),id=t.slice(i+1);if(k==='n')return pn(id);if(k==='dev'&&DEV[id]&&DEV[id].node&&visible(id))return DEV[id].node;return null}
+function preview(t){const g=$('#prev');g.innerHTML='';const d=UI.draw;if(!d||!d.path||UI.intr||!t)return;const n=nodeOfT(t);if(!n)return;const last=d.path[d.path.length-1];if(same(n,last)||(n[0]!==last[0]&&n[1]!==last[1]))return;
+  const seg=expand([last,n]),used=new Set(edgesOf(d.path));let ok=edgesOf(seg).every(k=>WALLE.has(k)&&!used.has(k));for(let i=1;i<seg.length-1;i++)if(netAt(seg[i]))ok=false;const c=ok?'ok':'bad';
+  g.innerHTML=`<line class="prev ${c}" x1="${px(last[0])}" y1="${py(last[1])}" x2="${px(n[0])}" y2="${py(n[1])}"/><text class="prevt ${c}" x="${(px(last[0])+px(n[0]))/2+8}" y="${(py(last[1])+py(n[1]))/2-8}">${ok?'+'+(seg.length-1)+' m':'✗'}</text>`}
+
+/* =====================================================================
+   INTERACCIÓN
+   ===================================================================== */
+let errT=null;
+function err(msg,title){const e=$('#err');e.querySelector('.et').textContent=title||'✗ Ahí no';e.querySelector('.em').innerHTML=msg;e.classList.remove('show');void e.offsetWidth;e.classList.add('show');clearTimeout(errT);errT=setTimeout(hideErr,7000)}
+function hideErr(){$('#err').classList.remove('show');clearTimeout(errT)}
+function handleT(t){
+  const s=cur();if(!s)return;
+  const i=t.indexOf('.'),k=t.slice(0,i),id=t.slice(i+1);
+  if(ST.cur===3&&k==='dev'){UI.sel=UI.sel===id?null:id;return renderDyn()}
+  if(UI.intr)return err('Lee el aviso de la guía y pulsa «Entendido, seguir».');
+  if(s.type==='draw'||s.type==='task')return drawClick(k,id);
+  if(isDecide())return;
+  if(s.type==='pick'){if(k==='dev'&&!isNet(id)){hideErr();bst().ans[bst().step]=id;return advance()}return err(k==='dev'?'Ese es un <b>dispositivo de red</b>. Pulsa uno de los dispositivos finales iluminados.':s.doThis)}
+  if(s.type==='place'&&k==='slot'&&id===s.target){hideErr();return advance()}
+  if(s.type==='place')return err(s.doThis);
+  if(s.type==='view')return err('Lee la explicación y pulsa «Siguiente ▶» en la guía.');
+  return err('Responde en la guía y pulsa «Comprobar».');
+}
+function zoneMsg(from,to){const z=ZONE[from],ok=CABM[from].to;
+  if(ok==='SWC')return `<b>${DEV[from].name}</b> está en ${z}: conéctalo al switch central <b>SWC</b> del rack.`;
+  if(to==='SWC'||to==='R1')return `Los dispositivos de las salas no van al rack: van al switch de su zona. <b>${DEV[from].name}</b> está en ${z}.`;
+  return `<b>${DEV[from].name}</b> está en ${z}: su switch es <b>${DEV[ok].name}</b>${ok==='SW2'?' (Recepción, Administración y Reuniones comparten SW2)':''}.`}
+function drawClick(k,id){
+  const s=cur(),d=UI.draw,guided=s.type==='draw',C=guided?CABM[s.cable]:null;
+  let n=null,clicked=null;
+  if(k==='dev'){const dv=DEV[id];if(!dv.node)return err('Ese dispositivo va por WiFi: no lleva cable.');n=dv.node;clicked=id}
+  else if(k==='n')n=pn(id);
+  else return err('Ahora toca dibujar cables.');
+  if(!d.path){
+    if(guided){if(clicked===C.from||same(n,DEV[C.from].node)){d.path=[n.slice()];d.from=C.from;hideErr();return render()}return err(`Empieza pulsando <b>${DEV[C.from].name}</b>: el cable sale de ahí.`)}
+    const sid=clicked||devAt(n);
+    if(!sid)return err('Empieza pulsando un dispositivo sin conectar (los que tienen el aro naranja).');
+    if(!pendingObj(sid))return err(isNet(sid)?'Empieza por el dispositivo final y termina en el switch: pulsa uno de los que tienen el aro naranja.':'Ese dispositivo ya está conectado.');
+    d.path=[DEV[sid].node.slice()];d.from=sid;hideErr();return render();
+  }
+  const last=d.path[d.path.length-1];
+  if(same(n,last))return;
+  if(clicked&&!isNet(clicked))return err(guided?`Un cable va de un dispositivo a su switch. Este cable tiene que terminar en <b>${DEV[C.to].name}</b>.`:'Un cable no puede terminar en otro dispositivo final: llévalo hasta un switch.');
+  if(n[0]!==last[0]&&n[1]!==last[1])return err('Solo líneas <b>horizontales o verticales</b>: pulsa un punto de la misma fila o columna que el final del cable.');
+  const seg=expand([last,n]),used=new Set(edgesOf(d.path));
+  for(const e of edgesOf(seg)){if(!WALLE.has(e))return err('Por el medio de la sala no: el cable tiene que ir <b>pegado a la pared</b> (las líneas negras del plano).');if(used.has(e))return err('No pases dos veces por el mismo sitio.')}
+  for(let i=1;i<seg.length-1;i++){const nid=netAt(seg[i]);if(nid)return err(`No puedes pasar por encima de <b>${DEV[nid].name}</b>: un cable que llega a un switch o a un router termina en él.`)}
+  const endNet=netAt(n);
+  if(endNet&&endNet===d.from)return err('Ese es el principio del cable.');
+  if(endNet){
+    const to=guided?C.to:CABM[d.from].to;
+    if(endNet!==to)return err(guided?`Este cable tiene que terminar en <b>${DEV[to].name}</b>, no en ${DEV[endNet].name}.`:zoneMsg(d.from,endNet));
+    const test=d.path.concat(seg.slice(1).map(p=>p.slice()));const len=test.length-1,sh=bfs(DEV[d.from].node,DEV[to].node).length-1,lim=sh+Math.max(4,Math.ceil(sh*.4));
+    if(len>lim){d.path=[DEV[d.from].node.slice()];render();return err(`Ese cable mediría ${len} m y por la pared se puede hacer con ${sh} m. Vuelve a empezar desde <b>${DEV[d.from].name}</b> por un camino más corto.`)}
+    d.path=test;hideErr();
+    if(!W.merged&&overlapExists(W.cables,d.path)){UI.intr={done:true};return render()}
+    return finishDraw();
+  }
+  d.path.push(...seg.slice(1).map(p=>p.slice()));hideErr();
+  if(!W.merged&&overlapExists(W.cables,d.path)){UI.intr={done:false};return render()}
+  render();
+}
+function finishDraw(){const s=cur(),bs=bst(),d=UI.draw;
+  if(s.type==='draw'){bs.ans[bs.step]=compress(d.path);UI.okMsg='';return advance()}
+  const o=bs.ans[bs.step]||(bs.ans[bs.step]={});o[d.from]=compress(d.path);W.cables.push({id:d.from,path:d.path.slice()});
+  UI.okMsg=`✔ <b>${DEV[d.from].name}</b> conectado a ${DEV[CABM[d.from].to].name} (${d.path.length-1} m).`;
+  d.path=null;d.from=null;save();if(B3OBJ.every(id=>cab(id))){const m=UI.okMsg;advance();UI.okMsg=m;return renderGuide()}render()}
+function dismissIntr(){const p=UI.intr;UI.intr=null;W.merged=true;bst().ans.m=true;save();if(p&&p.done)return finishDraw();render()}
+function undo(){const d=UI.draw;if(!d||!d.path)return;const c=compress(d.path);c.pop();d.path=c.length?expand(c):null;if(!d.path)d.from=null;render()}
+function clearDraw(){if(UI.draw){UI.draw.path=null;UI.draw.from=null}render()}
+
+function pulse(svg,ms){const el=document.createElementNS('http://www.w3.org/2000/svg','g');el.innerHTML=svg;$('#fx').appendChild(el);setTimeout(()=>el.remove(),ms||2000)}
+const pulseDev=id=>{const d=DEV[id];pulse(`<circle class="fxring" cx="${px(d.ic[0])}" cy="${py(d.ic[1])}" r="26"/>`)};
+function showWhere(){const s=cur();if(!s)return;
+  if(s.type==='pick')return Object.keys(DEV).filter(id=>!isNet(id)).forEach(pulseDev);
+  if(s.type==='place')return pulseDev(s.target);
+  if(s.type==='draw'||s.type==='task'){const d=UI.draw;
+    if(!d.path){if(s.type==='draw')return pulseDev(CABM[s.cable].from);const p=B3OBJ.find(id=>!cab(id));return p&&pulseDev(p)}
+    const c=nextCorner();if(!c)return err('Por aquí no puedes llegar: pulsa «↶ Deshacer tramo».');const l=d.path[d.path.length-1];
+    return pulse(`<line class="fxline" x1="${px(l[0])}" y1="${py(l[1])}" x2="${px(c[0])}" y2="${py(c[1])}"/><circle class="fxring" cx="${px(c[0])}" cy="${py(c[1])}" r="14"/>`)}
+  const hl=s.hl||{};(hl.dev||[]).forEach(pulseDev);
+  [...(hl.cotas||[]),...(hl.scale?['scale']:[])].forEach(c=>{const g=document.querySelector(`#plan [data-c="${c}"]`);if(g){g.classList.remove('flash');void g.getBBox();g.classList.add('flash');setTimeout(()=>g.classList.remove('flash'),2100)}});
+  if(hl.calc){const c=cab(hl.calc);if(c)pulse(`<polyline class="fxline" points="${pts(c.path)}"/>`)}}
+const numOf=raw=>{const str=String(raw==null?'':raw).trim().replace(',','.');return str===''?NaN:parseFloat(str)};
+function checkValue(raw){const s=cur();if(!s||s.type!=='value')return false;const v=numOf(raw);
+  if(isNaN(v)){err('Escribe un número.','✗ Respuesta incorrecta');return false}
+  const ans=val(s.answer),ok=s.tol?Math.abs(v-ans)<=ans*s.tol+1e-9:Math.abs(v-ans)<1e-9;
+  if(ok){hideErr();bst().ans[bst().step]=v;advance();return true}
+  err((s.wrongFn&&s.wrongFn(v))||'Revisa la cuenta y vuelve a intentarlo.','✗ Respuesta incorrecta');const a=$('#ans');if(a)a.select();return false}
+function fieldAns(f){return f.sum?sum(f.sum):clen(f.cable)}
+function fieldOk(f,v){const a=fieldAns(f);return f.tol?Math.abs(v-a)<=a*f.tol+1e-9:Math.abs(v-a)<=0.5+1e-9}
+function checkMulti(){const s=cur(),bs=bst(),fs=s.fields(),saved=bs.ans[bs.step]||(bs.ans[bs.step]={});const bad=[];
+  fs.forEach(f=>{if(f.pre||saved[f.f]!=null)return;const inp=document.querySelector(`.mrow input[data-f="${f.f}"]`);const v=numOf(inp?inp.value:UI.mv[f.f]);UI.mv[f.f]=inp?inp.value:UI.mv[f.f];
+    if(!isNaN(v)&&fieldOk(f,v))saved[f.f]=v;else bad.push(f)});
+  save();
+  if(!bad.length){hideErr();UI.focusF=null;return advance()}
+  renderGuide();
+  err(bad.length===fs.length?'Todavía no hay ningún valor correcto. Mide cada cable de su toma al switch.':'Revisa: <b>'+listY(bad.map(f=>f.label))+'</b>. Los correctos ya están en verde.','✗ Respuesta incorrecta');}
+
+/* =====================================================================
+   GUÍA
+   ===================================================================== */
+const MINI='<svg class="mini" viewBox="0 0 320 96"><text x="80" y="17" class="mt">Así NO</text><line x1="14" y1="40" x2="146" y2="40" class="mw"/><line x1="14" y1="34" x2="146" y2="34" class="mc"/><line x1="14" y1="46" x2="146" y2="46" class="mc"/><path d="M72 26l16 28M88 26l-16 28" class="mx"/><text x="240" y="17" class="mt">Así SÍ</text><line x1="174" y1="40" x2="306" y2="40" class="mw"/><line x1="174" y1="40" x2="306" y2="40" class="mc"/><text x="240" y="64" class="mn">/2/</text><text x="160" y="88" class="ms">una sola línea y, al lado, cuántos cables pasan</text></svg>';
+function sharedNames(){const s=cur(),m=new Map();const add=(p,id)=>edgesOf(p).forEach(k=>{if(!m.has(k))m.set(k,new Set());m.get(k).add(id)});W.cables.forEach(c=>add(c.path,c.id));if(UI.draw&&UI.draw.path)add(UI.draw.path,s.cable||UI.draw.from);
+  const ids=new Set();for(const v of m.values())if(v.size>1)v.forEach(i=>ids.add(i));return listY([...ids].map(i=>{const c=CABM[i];return DEV[c.from].name+' → '+DEV[c.to].name}))}
+function learnFor(i){const p=blk().steps[i-1];return p&&p.learn?val(p.learn):''}
+function renderGuide(){
+  const g=$('#guide'),b=blk(),bs=bst(),steps=b.steps,Nn=steps.length,i=bs.step,dec=isDecide();
+  const st=$('#stage');st.classList.toggle('gl',UI.side==='left');st.classList.toggle('gmin',UI.min);
+  g.className='guide'+(UI.side==='left'?' left':'')+(dec?' decide':'')+(i>=Nn?' fin':'')+(UI.min?' min':'');
+  if(UI.min){g.innerHTML=`<button class="pill" data-act="max">${i>=Nn?'✓ Bloque completado':'Paso '+(i+1)+' de '+Nn} ▸</button>`;return}
+  let h=`<div class="g-top"><div><div class="g-blk">Bloque ${ST.cur+1} · ${b.name}</div><span class="chip ${dec?'dc':'pp'}">${b.phase}</span></div><div class="g-ctl"><button data-act="side" title="Cambiar de lado">⇄</button><button data-act="min" title="Minimizar">–</button></div></div>`;
+  if(i>=Nn){const L=learnFor(Nn);if(L)h+=`<div class="learn">${L}</div>`;h+=`<div class="g-done">✓ ¡Bloque completado!</div><div class="g-text">${val(b.done)}</div><div class="g-btns">`;
+    h+=ST.cur<BLOCKS.length-1?`<button class="btn pri" data-act="nextblk">Ir al bloque siguiente ▸</button>`:(progress().done?'<div class="g-text"><b>🎉 Has terminado el simulador.</b></div>':'<div class="g-text">Te queda algún bloque por terminar: mira las pestañas.</div>');
+    g.innerHTML=h+'</div>';return}
+  const s=steps[i];
+  h+=`<div class="g-count">Paso ${i+1} de ${Nn}</div><div class="bar"><i style="width:${Math.round(i/Nn*100)}%"></i></div>`;
+  if(UI.intr){h+=`<div class="intr"><div class="intr-t">✋ ¡Para un momento!</div><div class="g-text">Dos cables pasan por el mismo sitio (${sharedNames()}). En un plano <b>no se dibujan dos líneas</b>: se dibuja <b>una sola línea</b> y, al lado del tramo, <b>/x/</b> con el número de cables que pasan.</div>${MINI}<div class="g-text">Desde ahora verás un /x/ junto a cada tramo. Al calcular metros, ese número multiplica.</div><div class="g-btns"><button class="btn pri" data-act="ok">Entendido, seguir ▶</button></div></div>`;g.innerHTML=h;return}
+  const L=UI.okMsg||learnFor(i);if(L)h+=`<div class="learn">${L}</div>`;
+  h+=`<div class="g-text">${s.text}</div>`;
+  if(s.tree){const r=topoSVG(treeData('mini'),64,84);h+=`<svg class="gtree ico tp" viewBox="-6 -4 ${r.w+12} ${r.h+4}">${r.svg}</svg>`}
+  const where=`<button class="btn" data-act="where">👁 Mostrar dónde</button>`;
+  if(s.type==='view'){h+=`<div class="g-btns"><button class="btn" data-act="prev" ${i>0&&steps[i-1].type==='view'?'':'disabled'}>◀ Anterior</button><button class="btn pri" data-act="next">Siguiente ▶</button>${s.topo&&UI.topoHidden?'<button class="btn" data-topo="show">Ver topología</button>':''}</div>`}
+  else if(s.type==='value'){h+=`<div class="do-l">${dec?'RESPONDE':'HAZ ESTO'}</div><div class="q">${s.q}</div><div class="ansrow"><input id="ans" type="text" inputmode="decimal" autocomplete="off" aria-label="Respuesta">${s.unit?`<span class="unit">${s.unit}</span>`:''}<button class="btn pri" data-act="check">Comprobar</button></div>`;
+    if(s.tol)h+=`<div class="tol">Se acepta un margen de error de ±${Math.round(s.tol*100)} %.</div>`;
+    if(s.hint)h+=`<details class="hint"><summary>💡 Pista</summary><div>${val(s.hint)}</div></details>`;
+    if(s.hl&&(s.hl.dev||s.hl.calc))h+=`<div class="g-btns">${where}</div>`}
+  else if(s.type==='multi'){const saved=bs.ans[i]||{};h+=`<div class="do-l">HAZ ESTO</div><div class="mrows">`;
+    s.fields().forEach(f=>{const ok=f.pre||saved[f.f]!=null,v=f.pre?fmt(fieldAns(f)):saved[f.f]!=null?fmt(saved[f.f]):(UI.mv[f.f]||'');
+      h+=`<div class="mrow${ok?' ok':''}${f.sum?' tot':''}"><span class="ml">${f.label}</span><input data-f="${f.f}" type="text" inputmode="decimal" autocomplete="off" value="${v}" ${ok?'readonly':''} aria-label="${f.label}"><span class="unit">m</span><span class="mst">${ok?'✓':''}</span></div>`});
+    h+=`</div><div class="tol">Cada cable: valor exacto de la cuadrícula (±0,5 m). Totales: ±10 %.</div><div class="g-btns"><button class="btn pri" data-act="multi">Comprobar</button></div>`;
+    if(s.hint)h+=`<details class="hint"><summary>💡 Pista</summary><div>${val(s.hint)}</div></details>`}
+  else{h+=`<div class="do-l">HAZ ESTO</div><div class="do-box">${s.doThis}</div>`;
+    if(s.type==='task'){const grp=[['SW1','→ SW1 (Dirección)'],['SW2','→ SW2 (Recepción, Administración y Reuniones)'],['SWC','→ SWC (rack)']];
+      h+='<div class="objs">'+grp.map(([sw,lb])=>`<div><div class="og">${lb}</div><div class="ochips">${B3OBJ.filter(id=>CABM[id].to===sw).map(id=>`<span class="ochip${cab(id)?' done':''}">${DEV[id].name}</span>`).join('')}</div></div>`).join('')+'</div>'}
+    if(s.type==='draw'||s.type==='task'){const p=UI.draw&&UI.draw.path;h+=`<div class="status">${p?'Cable de '+DEV[UI.draw.from].name+': '+(p.length-1)+' m · '+Math.max(0,compress(p).length-1)+' tramo(s)':s.type==='draw'?'Pulsa '+DEV[CABM[s.cable].from].name+' para empezar.':'Pulsa un dispositivo sin conectar para empezar.'}</div><div class="g-btns">${where}<button class="btn" data-act="undo" ${p?'':'disabled'}>↶ Deshacer tramo</button><button class="btn" data-act="clear" ${p?'':'disabled'}>✕ Borrar cable</button></div>`}
+    else h+=`<div class="g-btns">${where}</div>`}
+  g.innerHTML=h;
+  if(s.type==='value'&&window.matchMedia&&matchMedia('(pointer:fine)').matches){const a=$('#ans');if(a)setTimeout(()=>a.focus({preventScroll:true}),30)}
+}
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map((b,i)=>{const m=Math.min(ST.b[i].max,b.steps.length),Nn=b.steps.length,done=m>=Nn;return `<button type="button" class="tab${i===ST.cur?' active':''}${done?' done':''}" data-b="${i}"><span class="num">${done?'✓':i+1}</span><span class="tname">${i+1} - ${b.name}</span><span class="tprog">${m}/${Nn}</span></button>`}).join('');
+  $('#title').textContent='Cableado estructurado · '+(ST.cur+1)+'. '+blk().name}
+function render(){renderTabs();renderDyn();renderGuide()}
+
+/* =====================================================================
+   EVENTOS
+   ===================================================================== */
+function bind(){
+  const plan=$('#plan');plan.setAttribute('viewBox',`0 0 ${VW} ${VH}`);plan.innerHTML=baseSVG();
+  plan.addEventListener('click',e=>{const el=e.target.closest('[data-t]');if(el)handleT(el.dataset.t)});
+  plan.addEventListener('pointerover',e=>{const el=e.target.closest('[data-t]');preview(el?el.dataset.t:null)});
+  plan.addEventListener('pointerleave',()=>preview(null));
+  const G=$('#guide');
+  G.addEventListener('click',e=>{const tb=e.target.closest('[data-topo]');if(tb){UI.topoHidden=tb.dataset.topo==='hide';renderTopo();return renderGuide()}
+    const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,bs=bst();
+    if(a==='next'){hideErr();advance()}else if(a==='prev'){bs.step=Math.max(0,bs.step-1);rebuild();save();render()}
+    else if(a==='check')checkValue($('#ans').value);else if(a==='multi')checkMulti();else if(a==='where')showWhere();
+    else if(a==='undo')undo();else if(a==='clear')clearDraw();else if(a==='ok')dismissIntr();
+    else if(a==='side'){UI.side=UI.side==='right'?'left':'right';renderGuide()}else if(a==='min'){UI.min=true;renderGuide()}else if(a==='max'){UI.min=false;renderGuide()}
+    else if(a==='nextblk')enter(ST.cur+1)});
+  G.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='ans'){e.preventDefault();checkValue(e.target.value)}else if(e.target.dataset.f){e.preventDefault();checkMulti()}});
+  G.addEventListener('input',e=>{if(e.target.dataset.f)UI.mv[e.target.dataset.f]=e.target.value});
+  G.addEventListener('focusin',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&cab(f)){UI.focusF=f;renderDyn()}else if(f&&UI.focusF){UI.focusF=null;renderDyn()}});
+  $('#topo').addEventListener('click',e=>{const tb=e.target.closest('[data-topo]');if(tb){UI.topoHidden=true;renderTopo();renderGuide()}});
+  $('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-b]');if(t)enter(+t.dataset.b)});
+  let armT=null;const rb=$('#reset');
+  rb.addEventListener('click',()=>{if(rb.classList.contains('arm')){clearTimeout(armT);rb.classList.remove('arm');rb.textContent='Reiniciar bloque';ST.b[ST.cur]={step:0,max:0,ans:{}};rebuild();save();render();hideErr()}
+    else{rb.classList.add('arm');rb.textContent='¿Seguro? Pulsa otra vez';armT=setTimeout(()=>{rb.classList.remove('arm');rb.textContent='Reiniciar bloque'},3000)}});
+  $('#err button').addEventListener('click',hideErr);
+  $('#force').addEventListener('click',()=>{UI.force=true;fit()});
+  window.addEventListener('resize',fit);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.draw&&UI.draw.path&&!UI.intr)undo()});
+}
+function fit(){const small=innerWidth<1280||innerHeight<680,app=$('#app');$('#small').style.display=small&&!UI.force?'flex':'none';
+  if(small&&UI.force){const k=Math.min(innerWidth/1280,innerHeight/720);app.classList.add('forced');app.style.transform=`scale(${k})`}else{app.classList.remove('forced');app.style.transform=''}}
+
+/* =====================================================================
+   API DE PRUEBAS  (window.__SIM)
+   ===================================================================== */
+const strip=h=>String(h||'').replace(/<[^>]+>/g,'');
+function simTarget(){const s=cur();if(!s)return null;if(UI.intr)return 'act.ok';
+  if(s.type==='view')return 'act.next';if(s.type==='value')return 'act.check';if(s.type==='multi')return 'act.multi';
+  if(s.type==='pick')return 'dev.PC-C1';if(s.type==='place')return 'slot.'+s.target;
+  const d=UI.draw;if(!d.path){if(s.type==='draw')return 'dev.'+CABM[s.cable].from;const p=B3OBJ.find(id=>!cab(id));return p?'dev.'+p:null}
+  const c=nextCorner(),to=destOf();return c?(same(c,DEV[to].node)?'dev.'+to:'n.'+nk(c)):null}
+window.__SIM={
+  state(){const b=blk(),bs=bst(),s=cur();let answer=null;if(s){if(s.type==='value')answer=val(s.answer);if(s.type==='multi'){answer={};s.fields().forEach(f=>answer[f.f]=fieldAns(f))}}
+    return {block:ST.cur+1,step:bs.step,max:bs.max,total:b.steps.length,on:'PLAN',act:s?s.type:null,target:simTarget(),question:s&&s.q?strip(s.q):null,options:null,answer,objs:s&&s.type==='task'?B3OBJ.map(id=>({id,done:!!cab(id)})):null,text:s?strip(s.text):'',interrupt:!!UI.intr}},
+  enter(n){enter(n-1)},
+  do(){let g=0;while(g++<80){const s=cur();if(!s)return false;const t=simTarget();if(!t)return false;
+    if(t==='act.ok'){dismissIntr();continue}
+    if(s.type==='value')return checkValue(val(s.answer));
+    if(s.type==='multi'){s.fields().forEach(f=>UI.mv[f.f]=String(fieldAns(f)));renderGuide();checkMulti();return true}
+    if(t==='act.next'){advance();return true}
+    const before=bst().step;handleT(t);if(s.type!=='draw'&&s.type!=='task'||bst().step!==before||cur()!==s)return true;
+    if(s.type==='task'&&!UI.draw.path&&!UI.intr)return true}return false},
+  answer(v){return checkValue(v)},progress(){return progress()},world(){return JSON.parse(JSON.stringify(W))}
+};
+
+/* =====================================================================
+   ARRANQUE
+   ===================================================================== */
+async function simBoot(){
+  let raw=null;
+  if(SIMHOST){if(SIMHOST.ready){try{await SIMHOST.ready}catch(e){console.error(e)}}raw=SIMHOST.state}else{try{raw=localStorage.getItem(KEY)}catch(e){raw=null}}
+  ST=fresh();
+  try{if(raw){const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&Array.isArray(o.b)&&o.b.length===BLOCKS.length){ST=o;ST.cur=Math.max(0,Math.min(BLOCKS.length-1,ST.cur|0));ST.b.forEach((b,i)=>{b.ans=b.ans||{};b.step=Math.max(0,Math.min(BLOCKS[i].steps.length,b.step|0));b.max=Math.max(b.step,Math.min(BLOCKS[i].steps.length,b.max|0))})}}}catch(e){ST=fresh()}
+  bind();rebuild();render();fit();reportProgress();
+}
+simBoot();
+</script>
+</body>
+</html>

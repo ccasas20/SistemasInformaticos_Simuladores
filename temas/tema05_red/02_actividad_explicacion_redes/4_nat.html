@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<title>Redes · NAT y CGNAT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: aula de redes, claro y rápido (Guía del Simulador de Redes v1)
+   IDEA: el viaje de un paquete desde tu casa a Internet a través de dos NAT
+   PICTURE: zonas de red coloreadas, routers en las fronteras y un paquete que enseña su origen y su destino
+   COLOUR and TYPE: tokens de la guía; redes privadas en naranja, proveedor en azul, Internet en cian
+   LAYOUT: cabecera con pestañas, escenario SVG con las tablas NAT abajo y guía superpuesta */
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;--term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;--ok:#2ea043;--err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px;overflow:hidden}
+button{font-family:inherit}
+code,.mono{font-family:var(--mono)}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{flex:none;line-height:1.25}.ttl b{font-size:15px;display:block}.ttl small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;justify-content:center;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px;flex:none}
+.tab:hover{border-color:var(--line);color:var(--txt)}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#2a2a31;border:1px solid var(--line);font-weight:700;font-size:12px;color:var(--txt)}
+.tab .pg{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.tab.on{background:#33231c;border-color:#5a2f1d;color:#ffb48f}.tab.on .n{background:var(--orange);border-color:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+#reset{flex:none;white-space:nowrap}#reset.arm{border-color:var(--orange);color:#ffb48f}
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .nm,.tab:not(.on) .pg{display:none}}
+main{flex:1;min-height:0;padding:14px 16px 16px;display:flex}
+.win{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);border:1px solid #000}
+.tbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;padding:0 90px}
+.wb{position:absolute;right:12px;top:11px;display:flex;gap:8px}.wb i{width:14px;height:14px;border-radius:50%;background:#4a4a52;display:block}.wb i:last-child{background:var(--orange)}
+.stagewrap{flex:1;position:relative;min-height:0}
+#stage{position:absolute;left:0;top:0;width:calc(100% - 440px);height:100%;display:block}
+.stagewrap.gmin #stage{width:100%}
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 34px rgba(0,0,0,.5);z-index:5}
+.guide.q{border-color:var(--blue)}.guide.done{border-color:var(--ok)}
+.guide.min{width:auto;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+.gpill{background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.g-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.g-x{background:none;border:1px solid var(--line);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+.g-m{display:flex;align-items:center;gap:10px;margin:8px 0 7px;font-size:12px;color:var(--muted)}
+.chip{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.g-bar{height:4px;background:#2a2a31;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.q .g-bar i{background:var(--blue)}.guide.done .g-bar i{background:var(--ok)}
+.g-t{font-size:14px;line-height:1.55;color:#dcdce0}.g-t b{color:#fff}
+.g-t code,.g-done code{background:#2a2a31;border:1px solid #3a3a42;padding:0 5px;border-radius:4px;font-size:13.5px;color:#ffd2bd;white-space:nowrap}
+.g-q{margin-top:12px;padding-top:12px;border-top:1px dashed #2c4a6e}
+.g-r{font-size:11px;font-weight:700;letter-spacing:.12em;color:#9cc7ff;margin-bottom:8px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{background:#1d2a3a;border:1px solid #2c4a6e;color:#cfe3ff;padding:9px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;text-align:left;line-height:1.35}
+.opt:hover:not(:disabled){border-color:var(--blue);background:#22344c}.opt:disabled{opacity:.5;cursor:default}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--orange2)}.btn:disabled,.btn2:disabled{opacity:.45;cursor:default}
+.btn2{background:#2a2a31;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.g-n{display:flex;justify-content:space-between;gap:8px;margin-top:14px}.g-n .btn{margin-left:auto}
+.g-done{margin-top:14px;padding:12px 13px;border-radius:10px;background:#15291b;border:1px solid #2e6b3a}
+.g-done b{color:#9be39b;font-size:15px}.g-done p{margin:6px 0 10px;font-size:13.5px;line-height:1.5;color:#cfe9d2}
+.err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:#c62828;border:1px solid #ff8a80;border-radius:10px;padding:12px 44px 12px 16px;color:#fff;display:none;z-index:20;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
+.err.show{display:block;animation:shake .45s}.err b{display:block;margin-bottom:2px}
+.err .ex{position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;width:30px;height:30px;line-height:1}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+
+/* Escenario */
+#stage text{font-family:Ubuntu,system-ui,sans-serif}
+#stage .mono{font-family:var(--mono)}
+.zn rect{stroke-width:1.5;stroke-dasharray:6 5}
+.zn.priv rect{fill:rgba(233,84,32,.06);stroke:#6a3420}.zn.priv text{fill:#ffb48f}
+.zn.isp rect{fill:rgba(74,144,240,.06);stroke:#2c4a6e}.zn.isp text{fill:#9cc7ff}
+.zn.inet rect{fill:rgba(52,198,217,.06);stroke:#1f5560}.zn.inet text{fill:#8fe3ef}
+.zn text{font-size:11px;font-weight:700;letter-spacing:.06em}
+.zn .zs{font-weight:400;letter-spacing:0;opacity:.8}
+.lk{stroke:#4b4b55;stroke-width:3}
+.mon-r{fill:#2a2a31;stroke:#9a9aa3;stroke-width:1.5}.scr{fill:#13253a}.prm{fill:#4ec931;font-size:13px;font-weight:700}.stand{fill:#3a3a42}
+.rt{fill:#1d2a3a;stroke:#4a90f0;stroke-width:2}.rt.cg{fill:#1a2440;stroke:#7aa5e8;stroke-width:2.5}
+.rta{stroke:#9cc7ff;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.srv{fill:#2a2a31;stroke:#9a9aa3;stroke-width:1.5}.slot{fill:#3a3a42}.led{fill:#4ec931}
+.dname{fill:#e8e8ea;font-size:13.5px;font-weight:700;text-anchor:middle}
+.dip{fill:#9a9aa3;font-size:12px}
+.dip.pub{fill:#8fe3ef}.dip.cg{fill:#9cc7ff}.dip.pv{fill:#ffb48f}
+.pk .bx{fill:#1d2a3a;stroke:#4a90f0;stroke-width:1.6}
+.pk .tag{fill:#4a90f0}.pk .tagt{fill:#fff;font-size:9.5px;font-weight:700;letter-spacing:.06em}
+.pk .lab{fill:#7f9cc0;font-size:9.5px;font-weight:700;letter-spacing:.06em}
+.pk .val{font-size:13px;fill:#d6e8ff}
+.pk .val .pt{fill:#e0b3f0}
+.pk .val.chg,.pk .val.chg .pt{fill:#ff8f5e;font-weight:700}
+.pk .old{fill:#9a9aa3;font-size:11.5px;text-anchor:middle}
+.pk .was{text-decoration:line-through;text-decoration-color:#ff6b6b;fill:#b8b8c0}
+.pk .mk circle{fill:#2ea043;stroke:#fff;stroke-width:1.2}.pk .mk text{fill:#fff;font-size:11px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.st text{font-size:12.5px;dominant-baseline:central;font-weight:500;text-anchor:middle}
+.st.info rect{fill:#1d2a3a;stroke:#4a90f0}.st.info text{fill:#9cc7ff}
+.st.warn rect{fill:#33231c;stroke:#E95420}.st.warn text{fill:#ffb48f}
+.st.ok rect{fill:#15301e;stroke:#2ea043}.st.ok text{fill:#a6e3a1}
+.pnl>rect{fill:#121216;stroke:#3a3a42}
+.pnl.hl>rect{stroke:#E95420}
+.pt2{fill:#9a9aa3;font-size:10.5px;letter-spacing:.08em;font-weight:500}
+.th{fill:#7d7d87;font-size:10px;letter-spacing:.06em;font-weight:500}
+.td{fill:#d3d7cf;font-size:13.5px}
+.td.ar{fill:#62626c;text-anchor:middle}
+.rw.new rect{fill:rgba(233,84,32,.22)}.rw.hit rect{fill:rgba(46,160,67,.25)}.rw rect{fill:transparent}
+.empt{fill:#4a4a52;font-size:12.5px}
+[data-fx]{animation-duration:.45s;animation-fill-mode:both;animation-timing-function:ease-out}
+[data-fx="in"]{animation-name:fxIn}
+[data-fx="pop"]{animation-name:fxPop;transform-box:fill-box;transform-origin:center}
+@keyframes fxIn{from{opacity:0}to{opacity:1}}
+@keyframes fxPop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.1)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){[data-fx]{animation-duration:.01s!important}.err.show{animation:none}}
+@media (max-width:820px){
+  html,body{height:auto}body{overflow:auto}
+  header{flex-wrap:wrap;gap:10px 14px}.tabs{order:3;flex-basis:100%;justify-content:flex-start}.tab .nm,.tab .pg{display:none}
+  main{padding:10px}.tbar{padding:0 70px}
+  .stagewrap{display:flex;flex-direction:column}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:12px 12px 0;order:-1}
+  .guide.min{margin:10px 12px 0}
+  #stage,.stagewrap.gmin #stage{position:relative;width:100%;height:auto;aspect-ratio:900/640}
+  .err{position:fixed}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></div>
+  <div class="ttl"><b id="hTitle"></b><small id="hSub"></small></div>
+  <nav class="tabs" id="tabs" aria-label="Bloques"></nav>
+  <button class="btn2" id="reset">Reiniciar bloque</button>
+</header>
+<main>
+  <div class="win">
+    <div class="tbar"><span id="winTitle"></span><div class="wb" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="stagewrap" id="stagewrap">
+      <svg id="stage" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Redes: tu casa, la casa del vecino, el proveedor e Internet"></svg>
+      <div class="guide" id="guide"></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </div>
+</main>
+<script>
+{
+/* ======================================================================
+   CONTENIDO: TITLE / STORE / NET / BLOCKS
+   ====================================================================== */
+const TITLE='Redes · NAT y CGNAT';
+const SUBTITLE='Simulador de red · La NAT de tu casa y la de tu proveedor';
+const STORE='simRed_NAT_v1';
+
+/* ---------- Contrato SIM v1 ---------- */
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){const st=state&&state.b?state.b[B.id]:null;const total=B.steps.length-1;return{n:Math.min(st?st.max:0,total),total};}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+
+/* ---------- La red ---------- */
+const NET={
+  label:'Topología · Tu casa, tu proveedor e Internet',
+  view:[900,640],
+  zones:[
+    {cls:'priv',x:14,y:24,w:256,h:226,t:'TU CASA',s:'red privada 192.168.1.0/24'},
+    {cls:'priv',x:14,y:260,w:256,h:226,t:'CASA DEL VECINO',s:'red privada 192.168.1.0/24'},
+    {cls:'isp',x:270,y:24,w:350,h:462,t:'RED DEL PROVEEDOR (ISP)',s:'100.64.0.0/10 · no es pública'},
+    {cls:'inet',x:620,y:24,w:266,h:462,t:'INTERNET',s:'direcciones públicas'},
+  ],
+  dev:{
+    TU:{type:'pc',name:'Tu PC',at:[70,156],ip:'192.168.1.10',card:[114,100],st:[110,242]},
+    RC:{type:'router',name:'Router de casa',at:[270,156],lan:'192.168.1.1',wan:'100.64.12.34',card:[300,100],st:[270,242]},
+    PV:{type:'pc',name:'PC del vecino',at:[70,392],ip:'192.168.1.10',card:[114,336],st:[110,476]},
+    RV:{type:'router',name:'Router del vecino',at:[270,392],lan:'192.168.1.1',wan:'100.64.12.35',card:[300,336],st:[270,476]},
+    CG:{type:'cgnat',name:'CGNAT del proveedor',at:[620,268],lan:'100.64.0.1',wan:'203.0.113.5',card:[620,206],st:[620,358]},
+    SRV:{type:'server',name:'Servidor web',at:[800,268],ip:'198.51.100.20',card:[778,206],st:[790,360]},
+  },
+  links:[['TU','RC'],['RC','CG'],['PV','RV'],['RV','CG'],['CG','SRV']],
+  tables:{rc:{title:'Tabla NAT · Router de casa',x:14},cg:{title:'Tabla NAT · CGNAT del proveedor',x:460}},
+};
+const IN_RC={in:'192.168.1.10:51000',out:'100.64.12.34:51000'};
+const IN_CG={in:'100.64.12.34:51000',out:'203.0.113.5:62001'};
+
+/* ---------- Ayudas para los pasos ---------- */
+const P1='Comunicación guiada', PR='Comprueba';
+const st_=(dev,k,t)=>({status:{dev,k,t}});
+
+/* ======================================================================
+   BLOQUES
+   ====================================================================== */
+const BLOCKS=[
+{id:1,name:'La ida: de tu casa a Internet',
+ doneMsg:'Al salir, cada NAT cambia la <b>IP de origen</b> (y a veces el puerto) y lo apunta en su tabla. Con CGNAT hay dos NAT seguidos: el de tu casa y el de tu proveedor.',
+ steps:[
+  {ph:P1,start:true,text:'Tu <b>PC</b> está en tu casa, en una red <b>privada</b> (192.168.1.0/24). Va a pedir una página al <b>servidor web</b> <code>198.51.100.20</code>, que está en Internet. Fíjate en lo que le pasa al paquete por el camino.',seq:[]},
+  {ph:P1,text:'<b>El paquete sale del PC:</b> origen <code>192.168.1.10:51000</code> (su IP privada y un puerto que elige al azar) y destino <code>198.51.100.20:443</code> (el servidor web, puerto HTTPS).',
+   seq:[{show:{id:'p',at:'TU',src:'192.168.1.10:51000',dst:'198.51.100.20:443'}}]},
+  {ph:P1,text:'El paquete va a la puerta de enlace: el <b>router de casa</b>.',
+   seq:[{move:{id:'p',to:'RC'}}]},
+  {ph:PR,text:'El router de casa va a enviar el paquete hacia el proveedor. ¿Qué <b>IP de origen</b> le pondrá?',seq:[],
+   q:{answer:'b',options:[{id:'a',label:'192.168.1.10, la de tu PC'},{id:'b',label:'100.64.12.34, la IP de fuera del router'},{id:'c',label:'198.51.100.20, la del servidor'}],
+      wrong:{a:'Una IP privada como 192.168.1.10 no puede salir de casa: se repite en millones de casas. El router la cambia por la suya de fuera.',
+             c:'Esa es la IP de destino, y el destino no cambia.'}}},
+  {ph:P1,text:'<b>NAT en tu router:</b> cambia el origen por su IP de fuera, <code>100.64.12.34</code>, y apunta la traducción en su <b>tabla NAT</b> para saber a quién devolver la respuesta.',
+   seq:[{nat:{id:'p',f:'src',to:'100.64.12.34:51000'}},{natAdd:{t:'rc',row:IN_RC}},st_('RC','warn','NAT: cambia el origen')]},
+  {ph:P1,text:'<b>Sorpresa:</b> <code>100.64.12.34</code> tampoco es una IP pública. Es del rango <code>100.64.0.0/10</code>, que los proveedores reservan para sus clientes. El paquete cruza la red del proveedor hasta su router <b>CGNAT</b>.',
+   seq:[{move:{id:'p',to:'CG'}}]},
+  {ph:PR,text:'El <b>CGNAT</b> es la NAT del proveedor. ¿Qué IP de origen llevará el paquete cuando salga a Internet?',seq:[],
+   q:{answer:'a',options:[{id:'a',label:'203.0.113.5, la IP pública del proveedor'},{id:'b',label:'100.64.12.34, la de tu router'},{id:'c',label:'192.168.1.10, la de tu PC'}],
+      wrong:{b:'Esa IP solo vale dentro de la red del proveedor. En Internet hace falta una IP pública.',
+             c:'La IP de tu PC ya se cambió en tu router: aquí no queda ni rastro de ella.'}}},
+  {ph:P1,text:'<b>NAT del proveedor (CGNAT):</b> cambia el origen por su IP pública <code>203.0.113.5</code>. También cambia el <b>puerto</b> (62001), porque esa IP pública la comparten muchos clientes. Lo apunta en su tabla NAT.',
+   seq:[{nat:{id:'p',f:'src',to:'203.0.113.5:62001'}},{natAdd:{t:'cg',row:IN_CG}},st_('CG','warn','NAT: cambia IP y puerto')]},
+  {ph:P1,text:'El paquete cruza Internet y llega al servidor. El servidor solo ve <code>203.0.113.5:62001</code>: no sabe nada de tu casa ni de tu IP privada.',
+   seq:[{move:{id:'p',to:'SRV'}},{accept:{id:'p'}},st_('SRV','ok','Me escribe 203.0.113.5:62001')]},
+  {ph:PR,text:'¿Cuántas veces ha cambiado la IP de origen del paquete por el camino?',seq:[],
+   q:{answer:'2',options:[{id:'0',label:'Ninguna'},{id:'1',label:'Una'},{id:'2',label:'Dos'}],
+      wrong:{'0':'Compara el origen que tenía al salir del PC con el que ha llegado al servidor.','1':'Cuenta los routers que han hecho NAT: el de tu casa… y alguno más.'}}},
+  {ph:P1,text:'<b>Doble NAT:</b> tu router traduce tu IP privada a la IP que te da el proveedor, y el CGNAT del proveedor la traduce a una IP pública. El <b>destino</b> no ha cambiado en ningún momento.',seq:[]},
+ ]},
+{id:2,name:'La vuelta: la respuesta',
+ doneMsg:'A la vuelta, cada NAT busca en su tabla y deshace la traducción cambiando la <b>IP de destino</b>. Lo que llega sin una fila en la tabla se descarta.',
+ init:{tables:{rc:[IN_RC],cg:[IN_CG]}},
+ steps:[
+  {ph:P1,start:true,text:'El servidor contesta. ¿A quién? A la única dirección que conoce: <code>203.0.113.5:62001</code>. Abajo siguen apuntadas las tablas NAT de la ida.',seq:[]},
+  {ph:P1,text:'<b>La respuesta:</b> origen <code>198.51.100.20:443</code> (el servidor) y destino <code>203.0.113.5:62001</code>.',
+   seq:[{show:{id:'r',at:'SRV',src:'198.51.100.20:443',dst:'203.0.113.5:62001'}}]},
+  {ph:P1,text:'La respuesta cruza Internet y llega al CGNAT del proveedor.',
+   seq:[{move:{id:'r',to:'CG'}}]},
+  {ph:PR,text:'El CGNAT busca <code>203.0.113.5:62001</code> en su tabla NAT. ¿Por qué <b>destino</b> lo cambiará?',seq:[],
+   q:{answer:'a',options:[{id:'a',label:'100.64.12.34:51000, tu router'},{id:'b',label:'192.168.1.10:51000, tu PC'},{id:'c',label:'No lo cambia'}],
+      wrong:{b:'El CGNAT no conoce tu IP privada: en su tabla solo está la IP de tu router.',c:'Si no lo cambiara, el paquete no sabría a qué cliente del proveedor tiene que ir.'}}},
+  {ph:P1,text:'<b>NAT de vuelta:</b> encuentra la fila en su tabla (en verde) y cambia el destino por <code>100.64.12.34:51000</code>: tu router.',
+   seq:[{natHit:{t:'cg',i:0}},{nat:{id:'r',f:'dst',to:'100.64.12.34:51000'}},st_('CG','ok','Encontrado en la tabla')]},
+  {ph:P1,text:'El paquete cruza la red del proveedor hasta tu router.',
+   seq:[{move:{id:'r',to:'RC'}}]},
+  {ph:P1,text:'<b>Tu router hace lo mismo:</b> busca <code>100.64.12.34:51000</code> en su tabla y cambia el destino por <code>192.168.1.10:51000</code>: tu PC.',
+   seq:[{natHit:{t:'rc',i:0}},{nat:{id:'r',f:'dst',to:'192.168.1.10:51000'}},st_('RC','ok','Encontrado en la tabla')]},
+  {ph:P1,text:'La respuesta llega a tu PC. Para tu PC es como si hubiera hablado directamente con el servidor: no se entera de las dos NAT.',
+   seq:[{move:{id:'r',to:'TU'}},{accept:{id:'r'}},st_('TU','ok','¡Aquí está mi página!')]},
+  {ph:PR,text:'Alguien de Internet envía un paquete a <code>203.0.113.5:62999</code> sin que nadie de dentro lo haya pedido. ¿Qué hace el CGNAT?',seq:[],
+   q:{answer:'a',options:[{id:'a',label:'Lo descarta: no hay ninguna fila con ese puerto en su tabla'},{id:'b',label:'Se lo entrega a tu PC'},{id:'c',label:'Se lo entrega a todos sus clientes'}],
+      wrong:{b:'El CGNAT solo sabe a quién entregar si hay una fila en su tabla, y para el puerto 62999 no hay ninguna.',c:'La NAT no reparte paquetes a todos: sin fila en la tabla, no hay destino.'}}},
+  {ph:P1,text:'<b>Exacto.</b> Por eso, detrás de un CGNAT no puedes ofrecer servicios hacia Internet (un servidor de juegos, una cámara…) aunque abras puertos en tu router: la NAT del proveedor no deja entrar nada que no se haya pedido desde dentro.',seq:[]},
+ ]},
+{id:3,name:'Tu vecino también navega',
+ doneMsg:'Las IP privadas se repiten en cada casa. El router de cada cliente las traduce a una IP distinta del proveedor, y el CGNAT las junta en una sola IP pública, distinguiendo cada conexión por el <b>puerto</b>.',
+ init:{tables:{rc:[IN_RC],cg:[IN_CG]}},
+ steps:[
+  {ph:P1,start:true,text:'Tu vecino es cliente del mismo proveedor. Su casa tiene <b>la misma red privada</b> que la tuya, y su PC también es <code>192.168.1.10</code>. ¿Cómo no se mezclan vuestras conexiones?',seq:[]},
+  {ph:P1,text:'El PC del vecino envía un paquete al mismo servidor: origen <code>192.168.1.10:51000</code> y destino <code>198.51.100.20:443</code>. ¡Idéntico al tuyo!',
+   seq:[{show:{id:'v',at:'PV',src:'192.168.1.10:51000',dst:'198.51.100.20:443'}}]},
+  {ph:P1,text:'El paquete llega al router del vecino.',
+   seq:[{move:{id:'v',to:'RV'}}]},
+  {ph:P1,text:'<b>NAT en el router del vecino:</b> cambia el origen por su IP de fuera, <code>100.64.12.35</code>. Ya no se confunde con el tuyo: cada cliente tiene una IP distinta en la red del proveedor.',
+   seq:[{nat:{id:'v',f:'src',to:'100.64.12.35:51000'}},st_('RV','warn','NAT: cambia el origen')]},
+  {ph:P1,text:'El paquete llega al CGNAT del proveedor.',
+   seq:[{move:{id:'v',to:'CG'}}]},
+  {ph:PR,text:'El CGNAT ya usa <code>203.0.113.5:62001</code> para tu conexión. ¿Qué <b>origen</b> pondrá al paquete del vecino?',seq:[],
+   q:{answer:'a',options:[{id:'a',label:'203.0.113.5:62002: la misma IP pública, con otro puerto'},{id:'b',label:'203.0.113.5:62001: el mismo que el tuyo'},{id:'c',label:'100.64.12.35:51000: no lo cambia'}],
+      wrong:{b:'Si usara el mismo puerto, al volver la respuesta no sabría si es para ti o para tu vecino.',c:'100.64.12.35 no vale en Internet: no es una IP pública.'}}},
+  {ph:P1,text:'<b>Misma IP pública, otro puerto:</b> el CGNAT usa <code>203.0.113.5:62002</code> y añade una fila a su tabla. Ahora tiene dos: una para ti y otra para tu vecino.',
+   seq:[{nat:{id:'v',f:'src',to:'203.0.113.5:62002'}},{natAdd:{t:'cg',row:{in:'100.64.12.35:51000',out:'203.0.113.5:62002'}}},st_('CG','warn','NAT: misma IP, otro puerto')]},
+  {ph:P1,text:'El paquete llega al servidor. Para el servidor, las dos conexiones vienen de la <b>misma IP</b> (203.0.113.5); solo las distingue el <b>puerto</b>.',
+   seq:[{move:{id:'v',to:'SRV'}},{accept:{id:'v'}},st_('SRV','ok','Otra vez 203.0.113.5, ahora :62002')]},
+  {ph:PR,text:'¿Por qué el CGNAT tiene que cambiar también el puerto?',seq:[],
+   q:{answer:'a',options:[{id:'a',label:'Porque muchos clientes comparten la misma IP pública y el puerto distingue cada conexión'},{id:'b',label:'Porque el puerto 51000 está prohibido en Internet'},{id:'c',label:'Para que el paquete vaya más rápido'}],
+      wrong:{b:'El 51000 es un puerto normal. El problema es que dos clientes pueden usar el mismo.',c:'Cambiar el puerto no acelera nada: sirve para distinguir conexiones.'}}},
+  {ph:P1,text:'<b>Así de compartida está Internet:</b> miles de casas salen con la misma IP pública del proveedor, y su tabla NAT distingue cada conexión por el puerto.',seq:[]},
+ ]},
+];
+
+/* ======================================================================
+   MOTOR
+   ====================================================================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const GAP=600,MOVE=1100;
+function blankScene(){return{pk:[],tables:{rc:[],cg:[]},tfx:{},status:[],fresh:{},moves:{},animEnd:0};}
+const pkOf=(s,id)=>s.pk.find(p=>p.id===id);
+const fx=(s,k,t)=>{s.fresh[k]=t;};
+const ACT={
+  show(s,v,t){s.pk=s.pk.filter(p=>p.id!==v.id);s.pk.push({id:v.id,at:v.at,src:v.src,dst:v.dst,chg:null,ok:false});fx(s,'pk:'+v.id,t);return 450;},
+  move(s,v,t){const p=pkOf(s,v.id);s.moves[v.id]={from:NET.dev[p.at].card,to:NET.dev[v.to].card,t};p.at=v.to;p.chg=null;p.ok=false;return MOVE;},
+  nat(s,v,t){const p=pkOf(s,v.id);p.chg={f:v.f,old:p[v.f]};p[v.f]=v.to;fx(s,'nat:'+v.id,t);return 500;},
+  natAdd(s,v,t){s.tables[v.t].push(v.row);s.tfx[v.t]={i:s.tables[v.t].length-1,k:'new'};fx(s,'tb:'+v.t,t);return 450;},
+  natHit(s,v,t){s.tfx[v.t]={i:v.i,k:'hit'};fx(s,'tb:'+v.t,t);return 450;},
+  accept(s,v,t){const p=pkOf(s,v.id);p.ok=true;fx(s,'ok:'+v.id,t);return 300;},
+  status(s,v,t){s.status=s.status.filter(x=>x.dev!==v.dev);s.status.push(v);fx(s,'st:'+v.dev,t);return 300;},
+};
+function applyStep(s,step){
+  s.fresh={};s.moves={};s.status=[];s.tfx={};s.pk.forEach(p=>{p.chg=null;});
+  let t=0,end=0;
+  for(const a of (step.seq||[])){const k=Object.keys(a).find(x=>x!=='wait');const ret=ACT[k](s,a[k],t)||0;end=Math.max(end,t+ret);t+=a.wait!=null?a.wait:ret+GAP;}
+  const fv=Object.values(s.fresh);s.animEnd=Math.max(end,fv.length?Math.max(...fv)+450:0)+300;
+}
+function sceneAt(B,idx){const s=blankScene();if(B.init&&B.init.tables){s.tables=clone(B.init.tables);}
+  for(let i=0;i<=idx;i++)applyStep(s,B.steps[i]);return s;}
+
+/* ---------- Dibujo ---------- */
+function devSVG(id){const D=NET.dev[id],[x,y]=D.at;let g='';
+  if(D.type==='pc')g=`<rect class="mon-r" x="${x-34}" y="${y-28}" width="68" height="46" rx="5"/><rect class="scr" x="${x-29}" y="${y-23}" width="58" height="34" rx="2"/><text class="prm mono" x="${x-23}" y="${y-1}">&gt;_</text><rect class="stand" x="${x-5}" y="${y+18}" width="10" height="8"/><rect class="stand" x="${x-17}" y="${y+26}" width="34" height="4" rx="2"/>
+    <text class="dname" x="${x}" y="${y+48}">${D.name}</text><text class="dip mono pv" x="${x}" y="${y+64}" style="text-anchor:middle">${D.ip}</text>`;
+  else if(D.type==='server')g=`<rect class="srv" x="${x-22}" y="${y-30}" width="44" height="60" rx="5"/><rect class="slot" x="${x-14}" y="${y-20}" width="28" height="4" rx="2"/><rect class="slot" x="${x-14}" y="${y-10}" width="28" height="4" rx="2"/><rect class="slot" x="${x-14}" y="${y}" width="28" height="4" rx="2"/><circle class="led" cx="${x+12}" cy="${y+20}" r="3"/>
+    <text class="dname" x="${x}" y="${y+50}">${D.name}</text><text class="dip mono pub" x="${x}" y="${y+66}" style="text-anchor:middle">${D.ip}</text>`;
+  else{const r=D.type==='cgnat'?30:26;const outCls=D.type==='cgnat'?'pub':'cg',inCls=D.type==='cgnat'?'cg':'pv';
+    g=`<circle class="rt${D.type==='cgnat'?' cg':''}" cx="${x}" cy="${y}" r="${r}"/><path class="rta" d="M${x} ${y-7}V${y-18}m-5 5l5-5 5 5M${x} ${y+7}V${y+18}m-5-5l5 5 5-5M${x-7} ${y}H${x-18}m5-5l-5 5 5 5M${x+7} ${y}H${x+18}m-5-5l5 5-5 5"/>
+    <text class="dname" x="${x}" y="${y+r+20}">${D.name}</text>
+    <text class="dip mono ${inCls}" x="${x-8}" y="${y+r+36}" style="text-anchor:end">${D.lan}</text><text class="dip mono ${outCls}" x="${x+8}" y="${y+r+36}">${D.wan}</text>`;}
+  return `<g><title>${D.name}${D.ip?': '+D.ip:': dentro '+D.lan+', fuera '+D.wan}</title>${g}</g>`;}
+function edge(a,b){const A=NET.dev[a],B=NET.dev[b];const pa=A.at.slice(),pb=B.at.slice();
+  const off=d=>d.type==='pc'?34:d.type==='server'?22:d.type==='cgnat'?30:26;
+  const dx=pb[0]-pa[0],dy=pb[1]-pa[1],L=Math.hypot(dx,dy);
+  return[[pa[0]+dx/L*off(A),pa[1]+dy/L*off(A)],[pb[0]-dx/L*off(B),pb[1]-dy/L*off(B)]];}
+function pillSVG(x,y,t,cls,f){const w=Math.round(t.length*6.6+24);const x0=Math.max(6,Math.min(894-w,x-w/2));
+  return `<g class="${cls}"${f}><rect x="${x0}" y="${y-12}" width="${w}" height="24" rx="12"/><text x="${x0+w/2}" y="${y}">${esc(t)}</text></g>`;}
+const ipPort=v=>{const i=v.lastIndexOf(':');return `${esc(v.slice(0,i))}:<tspan class="pt">${esc(v.slice(i+1))}</tspan>`;};
+function pkSVG(p,fa){const[x,y]=NET.dev[p.at].card;
+  const row=(lab,v,yy,ch)=>`<text class="lab" x="-100" y="${yy}">${lab}</text><text class="val mono${ch?' chg':''}" x="-42" y="${yy}">${ipPort(v)}</text>`;
+  let old='';if(p.chg)old=`<g${fa('nat:'+p.id)}><text class="old mono" x="0" y="-40">antes: <tspan class="was">${esc(p.chg.old)}</tspan></text></g>`;
+  return `<g class="pk" data-pk="${p.id}" transform="translate(${x},${y})"${fa('pk:'+p.id)}>${old}
+    <rect class="bx" x="-108" y="-22" width="216" height="44" rx="7"/><rect class="tag" x="-108" y="-33" width="78" height="14" rx="3"/><text class="tagt" x="-102" y="-22">PAQUETE IP</text>
+    ${row('ORIGEN',p.src,-3,p.chg&&p.chg.f==='src')}${row('DESTINO',p.dst,15,p.chg&&p.chg.f==='dst')}
+    ${p.ok?`<g class="mk"${fa('ok:'+p.id,'pop')}><circle cx="108" cy="-22" r="9"/><text x="108" y="-22">✓</text></g>`:''}</g>`;}
+function tableSVG(k,s,fa){const T=NET.tables[k],rows=s.tables[k],x=T.x,y=500,w=426,fxx=s.tfx[k];
+  let g=`<g class="pnl${fxx?' hl':''}"><rect x="${x}" y="${y}" width="${w}" height="134" rx="8"/><text class="pt2" x="${x+14}" y="${y+19}">${esc(T.title.toUpperCase())}</text>
+    <text class="th" x="${x+18}" y="${y+42}">DENTRO (ANTES)</text><text class="th" x="${x+238}" y="${y+42}">FUERA (DESPUÉS)</text><line x1="${x+1}" y1="${y+50}" x2="${x+w-1}" y2="${y+50}" stroke="#2a2a31"/>`;
+  if(!rows.length)g+=`<text class="empt" x="${x+18}" y="${y+76}">Vacía: todavía no ha traducido nada</text>`;
+  rows.forEach((r,i)=>{const yy=y+56+i*26;const c=fxx&&fxx.i===i?fxx.k:'';
+    g+=`<g class="rw ${c}"${c?fa('tb:'+k):''}><rect x="${x+6}" y="${yy}" width="${w-12}" height="24" rx="4"/><text class="td mono" x="${x+18}" y="${yy+17}">${esc(r.in)}</text><text class="td ar mono" x="${x+212}" y="${yy+17}">↔</text><text class="td mono" x="${x+238}" y="${yy+17}">${esc(r.out)}</text></g>`;});
+  return g+'</g>';}
+function renderStage(anim){
+  const s=scene,F=anim?s.fresh:{},o=[];
+  const fa=(k,c)=>(k in F)?` data-fx="${c||'in'}" style="animation-delay:${F[k]}ms"`:'';
+  $('#winTitle').textContent=NET.label;
+  NET.zones.forEach(z=>o.push(`<g class="zn ${z.cls}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10"/><text x="${z.x+12}" y="${z.y+19}">${z.t} <tspan class="zs">· ${z.s}</tspan></text></g>`));
+  NET.links.forEach(([a,b])=>{const[p,q]=edge(a,b);o.push(`<line class="lk" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`);});
+  Object.keys(NET.dev).forEach(d=>o.push(devSVG(d)));
+  o.push(tableSVG('rc',s,fa),tableSVG('cg',s,fa));
+  s.status.forEach(st=>{const[x,y]=NET.dev[st.dev].st;o.push(pillSVG(x,y,st.t,'st '+st.k,fa('st:'+st.dev)));});
+  s.pk.forEach(p=>o.push(pkSVG(p,fa)));
+  const svg=$('#stage');svg.innerHTML=o.join('');
+  if(anim)Object.entries(s.moves).forEach(([id,m])=>{const el=svg.querySelector(`[data-pk="${id}"]`);if(!el||!el.animate)return;
+    try{el.animate([{transform:`translate(${m.from[0]}px,${m.from[1]}px)`},{transform:`translate(${m.to[0]}px,${m.to[1]}px)`}],{duration:MOVE,delay:m.t,fill:'both',easing:'ease-in-out'});}catch(e){}});
+}
+
+/* ---------- Estado y navegación ---------- */
+function blankState(){const b={};BLOCKS.forEach(B=>{b[B.id]={step:0,max:0};});return{cur:1,b};}
+function loadState(){
+  let raw=null;
+  try{if(SIMHOST){raw=typeof SIMHOST.state==='function'?SIMHOST.state():SIMHOST.state;}else raw=localStorage.getItem(STORE);}catch(e){}
+  let o=null;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){o=null;}
+  const s=blankState();if(!o||typeof o!=='object'||!o.b||typeof o.b!=='object')return s;
+  if(BLOCKS.some(B=>B.id===o.cur))s.cur=o.cur;
+  BLOCKS.forEach(B=>{const v=o.b[B.id];if(!v||typeof v!=='object')return;const L=B.steps.length-1,cl=x=>Math.max(0,Math.min(L,Number.isInteger(x)?x:0));
+    const max=cl(v.max);s.b[B.id]={step:Math.min(cl(v.step),max),max};});
+  return s;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+let scene=blankScene(),animating=false,animT=null,gmin=false;
+const blk=()=>BLOCKS.find(B=>B.id===state.cur);
+const bst=()=>state.b[state.cur];
+const curQ=()=>{const S=blk().steps[bst().step];return S&&S.q||null;};
+function draw(anim){clearTimeout(animT);animating=!!anim;renderStage(anim);renderGuide();renderTabs();
+  if(anim)animT=setTimeout(()=>{animating=false;renderStage(false);renderGuide();},scene.animEnd);}
+function go(idx,anim){const B=blk(),st=bst();st.step=idx;st.max=Math.max(st.max,idx);scene=sceneAt(B,idx);hideErr();draw(anim);save();}
+function enterBlock(n){state.cur=n;go(bst().step,false);}
+function next(){if(animating)return;const B=blk(),st=bst(),S=B.steps[st.step];if(S.q||st.step>=B.steps.length-1)return;go(st.step+1,true);}
+function prev(){if(animating)return;const st=bst();if(st.step<=0)return;go(st.step-1,false);}
+function submit(v){if(animating)return{busy:true};const q=curQ();if(!q)return{noq:true};
+  if(v===q.answer){hideErr();go(bst().step+1,true);return{ok:true};}
+  const m=(q.wrong&&(q.wrong[v]||q.wrong._))||'No es la respuesta correcta.';showErr(m);return{bad:m};}
+
+/* ---------- Guía ---------- */
+function renderGuide(){
+  const g=$('#guide'),B=blk(),st=bst(),i=st.step,N=B.steps.length,S=B.steps[i],q=S.q,last=i===N-1;
+  $('#stagewrap').classList.toggle('gmin',gmin);
+  g.className='guide'+(q?' q':'')+(last?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · ${last?'¡Completado!':`Paso ${i+1} de ${N}`} ▸</button>`;return;}
+  const dis=animating?' disabled':'';
+  let h=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip ${S.ph===PR?'pr':'p1'}">${S.ph}</span><span>Paso ${i+1} de ${N}</span></div>
+  <div class="g-bar"><i style="width:${(i/(N-1)*100).toFixed(1)}%"></i></div><div class="g-t">${S.text}</div>`;
+  if(q)h+=`<div class="g-q"><div class="g-r">RESPONDE</div><div class="opts">${q.options.map(o=>`<button class="opt" data-a="opt" data-v="${esc(o.id)}"${dis}>${esc(o.label)}</button>`).join('')}</div></div>`;
+  if(last){const nb=BLOCKS.find(x=>x.id===B.id+1);
+    h+=`<div class="g-done"><b>¡Bloque completado!</b><p>${B.doneMsg}</p>${nb?`<button class="btn" data-a="nextblk">Ir al bloque siguiente ▸</button>`:'<p style="margin:0">Has terminado la actividad.</p>'}</div>`;}
+  h+=`<div class="g-n">${i>0?`<button class="btn2" data-a="prev"${dis}>◀ Anterior</button>`:'<span></span>'}${(!q&&!last)?`<button class="btn" data-a="next"${dis}>${S.start?'Iniciar ▶':'Siguiente ▶'}</button>`:''}</div>`;
+  g.innerHTML=h;
+}
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),on=B.id===state.cur,dn=p.n>=p.total;
+    return `<button class="tab${on?' on':''}${dn?' done':''}" data-b="${B.id}" title="${B.id} - ${esc(B.name)}"><span class="n">${dn?'✓':B.id}</span><span class="nm">${B.id} - ${esc(B.name)}</span><span class="pg">${p.n}/${p.total}</span></button>`;}).join('');
+}
+let errT=null;
+function showErr(msg){const e=$('#err');clearTimeout(errT);
+  e.innerHTML=`<button class="ex" data-a="xerr" aria-label="Cerrar">×</button><b>✗ Respuesta incorrecta</b><div>${msg}</div>`;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');errT=setTimeout(hideErr,7000);}
+function hideErr(){clearTimeout(errT);const e=$('#err');if(e)e.classList.remove('show');}
+
+/* ---------- Eventos ---------- */
+$('#hTitle').textContent=TITLE;$('#hSub').textContent=SUBTITLE;
+$('#err').addEventListener('click',e=>{if(e.target.closest('[data-a="xerr"]'))hideErr();});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b)enterBlock(+b.dataset.b);});
+$('#guide').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='next')next();else if(a==='prev')prev();else if(a==='min'){gmin=true;renderGuide();}else if(a==='max'){gmin=false;renderGuide();}
+  else if(a==='nextblk')enterBlock(blk().id+1);else if(a==='opt')submit(b.dataset.v);});
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;
+  if(e.key==='Escape'){hideErr();return;}
+  if(tg==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();next();}else if(e.key==='ArrowLeft'){e.preventDefault();prev();}});
+let resetArm=null;
+$('#reset').addEventListener('click',()=>{const btn=$('#reset');
+  if(!resetArm){btn.textContent='¿Seguro? Pulsa otra vez';btn.classList.add('arm');resetArm=setTimeout(()=>{resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');state.b[blk().id]={step:0,max:0};enterBlock(blk().id);});
+
+/* ---------- API de pruebas ---------- */
+window.__SIM={
+  state(){const B=blk(),st=bst(),S=B.steps[st.step],q=S.q;
+    return{block:B.id,step:st.step,max:st.max,total:B.steps.length-1,animating,question:!!q,qtype:q?'choice':null,options:q?q.options.map(o=>o.id):null,answer:q?q.answer:null,text:S.text};},
+  enter(n){enterBlock(n);},next(){next();},prev(){prev();},
+  answer(v){return submit(v);},
+  progress(){return reportProgress();},
+};
+
+/* ---------- Arranque (contrato SIM v1) ---------- */
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();reportProgress();enterBlock(state.cur||1);
+})();
+}
+</script>
+</body>
+</html>

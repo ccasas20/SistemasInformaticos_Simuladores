@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguridad · Ataques DoS y DDoS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;--orange:#E95420;--orange2:#ff7a45;--term-bg:#0c0c0c;--term-fg:#d3d7cf;--green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;--amber:#e5c07b;--ok:#2ea043;--err:#c62828;--mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;--spd:1;
+  --l7bg:#332b16;--l7bd:#5a4a1d;--l7tx:#f0d58c;--l4bg:#2a1d33;--l4bd:#4a2c5a;--l4tx:#e0b3f0;--l3bg:#1d2a3a;--l3bd:#2c4a6e;--l3tx:#9cc7ff;--l2bg:#33231c;--l2bd:#5a2f1d;--l2tx:#ffb48f;--l1bg:#10262a;--l1bd:#1f5560;--l1tx:#8fe6f2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+button,input{font-family:inherit}
+code{font-family:var(--mono);font-size:15px;background:#000;border-radius:4px;padding:1px 5px;color:#ffd2bf}
+/* Cabecera */
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl b{display:block;font-size:15px;font-weight:700;white-space:nowrap}.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer;font-size:13px}
+.tab:hover{border-color:#55555f}
+.tab .n{width:26px;height:26px;border-radius:50%;background:#3a3a42;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.tab .p{color:var(--muted);font-size:12px}
+.tab.on{border-color:var(--orange);background:#2d1d16}.tab.on .n{background:var(--orange)}.tab.done .n{background:var(--ok)}
+.hbtns{display:flex;gap:8px}
+.hbtn{font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);cursor:pointer}
+.hbtn:hover{border-color:#55555f}.hbtn.warn{border-color:#ff8a80;background:#4a1d1d}
+/* Ventana */
+main{flex:1;padding:16px;min-height:0;display:flex}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:0}
+.wbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px}
+.wbar .dots{position:absolute;right:12px;display:flex;gap:8px}.wbar .dots i{width:14px;height:14px;border-radius:50%;background:#555;display:block}.wbar .dots i:last-child{background:var(--orange)}
+.stage{flex:1;position:relative;min-height:0;padding:10px 440px 12px 12px;transition:padding .2s;display:flex;flex-direction:column;gap:8px}
+.stage.gmin{padding-right:12px}
+#topo{flex:1;min-height:0;width:100%;display:block;user-select:none}
+.stage.wb #topo{flex:0 0 auto;height:42%;min-height:190px}
+/* Escenario */
+.zone{fill:rgba(255,255,255,.018);stroke:#3a3a42;stroke-width:1.5;stroke-dasharray:6 5}.zone.core{fill:rgba(52,198,217,.025);stroke:rgba(52,198,217,.45)}
+.zlabel{fill:#bfc3cc;font:700 14px Ubuntu,system-ui,sans-serif}.zlabel tspan.n{fill:var(--muted);font:400 13px var(--mono)}.zlabel.core{fill:#7fd9e6}
+.netlbl{fill:#77777f;font:12px var(--mono);text-anchor:middle}
+.link{stroke:#4b4b55;stroke-width:3}
+.link.wan{stroke:var(--cyan);stroke-dasharray:7 7;animation:dash .9s linear infinite;opacity:.7}
+.link.passed{stroke:#2f6f7a}.link.sig{stroke:var(--cyan);stroke-dasharray:10 6;animation:dash .5s linear infinite;stroke-width:4;opacity:1}
+@keyframes dash{to{stroke-dashoffset:-16}}
+.plink{stroke-width:6;stroke-linecap:round;opacity:.75}.plink.ok{stroke:var(--orange)}.plink.fail{stroke:var(--err)}
+.node{cursor:pointer}
+.node .mon,.node .tower,.node .sw,.node .swbody{fill:#2a2a31;stroke:#9a9aa3;stroke-width:2;transition:stroke .15s}
+.node .swbody,.node .sw{fill:#202027}.node .sw.hub{stroke-dasharray:5 4}
+.node .scr{fill:#13253a}
+.node .rt{fill:#1d2a3a;stroke:var(--blue);stroke-width:2.5;transition:stroke .15s}
+.node:hover .mon,.node:hover .rt,.node:hover .tower,.node:hover .sw,.node:hover .swbody{stroke:var(--orange2)}
+.cloud{fill:#1a1d24;stroke:#5a6170;stroke-width:2}
+.nlabel{fill:var(--txt);font:700 14px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.nip{fill:var(--muted);font:12.5px var(--mono);text-anchor:middle}
+.plabel{fill:#bfc3bb;font:12px var(--mono)}
+.port{fill:#3a3a42;stroke:#6a6a74;stroke-width:1.5}.port.known{fill:#1b3b24;stroke:var(--ok)}
+.port.in,.port.learn{fill:var(--orange);stroke:#ffb48f}.port.out{fill:var(--blue);stroke:#9cc7ff}
+.port.pick{fill:#1d2a3a;stroke:var(--blue);stroke-width:2.5;cursor:pointer;animation:pk 1.1s ease-in-out infinite}
+@keyframes pk{50%{stroke:#cfe3ff;stroke-width:4}}
+.ring{fill:none;stroke:var(--orange2);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ring 1.1s ease-out infinite}
+@keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(2.6);opacity:0}}
+.tag rect{fill:#0f2230;stroke:var(--cyan);stroke-width:1.2}.tag text{fill:#8fd3ff;font:12.5px var(--mono);text-anchor:middle}.tag line{stroke:var(--cyan);stroke-width:1.2;stroke-dasharray:3 3}
+.tag.fresh rect{fill:#33231c;stroke:var(--orange2)}.tag.fresh text{fill:#ffb48f}.tag.fresh line{stroke:var(--orange2)}
+.tbl .box{fill:#121216;stroke:#3a3a42;stroke-width:1.5}.tbl.miss .box{stroke:var(--orange);stroke-width:2.5}
+.tbl .th{fill:#9a9aa3;font:500 12px Ubuntu,system-ui,sans-serif;letter-spacing:.04em}.tbl .tt{fill:var(--txt);font:700 13px Ubuntu,system-ui,sans-serif}
+.tbl .td{fill:var(--term-fg);font:13.5px var(--mono)}.tbl .empty{fill:#77777f;font:italic 13px Ubuntu,system-ui,sans-serif}
+.tbl .rowfresh{fill:rgba(233,84,32,.28)}.tbl .rowfound{fill:rgba(46,160,67,.32)}
+.status rect{stroke-width:1.3}.status text{font:13px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.status.info rect{fill:#1d2a3a;stroke:#2c4a6e}.status.info text{fill:#9cc7ff}.status.warn rect{fill:#33231c;stroke:#5a2f1d}.status.warn text{fill:#ffb48f}.status.ok rect{fill:#16301d;stroke:#2a5a35}.status.ok text{fill:#8fe0a0}
+.badge text{font:700 12.5px Ubuntu,system-ui,sans-serif;text-anchor:middle;fill:#fff}.badge.ok rect{fill:var(--ok)}.badge.x rect{fill:var(--err)}
+.frame{cursor:pointer}.frame .fb{stroke-width:1.5}.frame.trama .fb{fill:var(--orange);stroke:#ffb48f}.frame.paquete .fb{fill:var(--blue);stroke:#9cc7ff}
+.frame text{fill:#fff;font:700 12px Ubuntu,system-ui,sans-serif;text-anchor:middle;pointer-events:none}
+.frame .pl{fill:none;stroke:var(--orange2);stroke-width:2;animation:pl 1.2s ease-in-out infinite}@keyframes pl{0%,100%{stroke-opacity:1}50%{stroke-opacity:.15}}
+.frame.x{opacity:.5}.frame.moving,.frame.env{cursor:default;pointer-events:none}
+.tok rect{stroke-width:1.4}.tok text{font:700 11.5px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.tok.datos rect{fill:var(--l7bg);stroke:var(--amber)}.tok.datos text{fill:var(--l7tx)}.tok.segmento rect{fill:var(--l4bg);stroke:var(--mag)}.tok.segmento text{fill:var(--l4tx)}
+.tok.paquete rect{fill:var(--blue);stroke:#9cc7ff}.tok.paquete text{fill:#fff}.tok.trama rect{fill:var(--orange);stroke:#ffb48f}.tok.trama text{fill:#fff}
+.tok.bits rect{fill:var(--l1bg);stroke:var(--cyan)}.tok.bits text{fill:var(--l1tx);font-family:var(--mono)}
+.proc{fill:none;stroke:var(--orange2);stroke-width:3;transform-box:fill-box;transform-origin:center;animation:ring2 1.1s ease-out infinite}@keyframes ring2{from{transform:scale(1);opacity:1}to{transform:scale(1.7);opacity:0}}
+.legend text{fill:#bfc3cc;font:13px Ubuntu,system-ui,sans-serif}.rarrow line{stroke-width:3;stroke-linecap:round}
+/* Ataques (§ATAQUE) */
+.zone.bad{fill:rgba(239,68,68,.035);stroke:rgba(239,68,68,.5)}.zlabel.bad{fill:#ff9b93}
+.node.atk .mon{stroke:#ef4444}.node.atk .scr{fill:#3a1414}
+.fl{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.15}.fl.legit{stroke-width:4;opacity:.22}
+.fx{font:700 16px Ubuntu,system-ui,sans-serif;fill:#ff5252;text-anchor:middle;paint-order:stroke;stroke:#0c0c0c;stroke-width:3px}
+.inf-glow{fill:rgba(239,68,68,.10);stroke:rgba(239,68,68,.65);stroke-width:1.6;stroke-dasharray:5 4}
+.inf-glow.attack{fill:rgba(239,68,68,.2);stroke:#ef4444;stroke-dasharray:none;animation:ipl 1s ease-in-out infinite}@keyframes ipl{50%{fill:rgba(239,68,68,.04)}}
+.itag rect{stroke-width:1.2}.itag text{font:700 11px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.itag.inf rect{fill:#2a1416;stroke:#ef4444}.itag.inf text{fill:#ff9b93}.itag.wait rect{fill:#33231c;stroke:#c9822f}.itag.wait text{fill:#ffcf8a}.itag.attack rect{fill:#c62828;stroke:#ff8a80}.itag.attack text{fill:#fff}
+.badge.warn rect{fill:#b8741f}
+.frame.atk .fb{fill:#c62828;stroke:#ff8a80}.frame.resp .fb{fill:#2ea043;stroke:#8fe0a0}
+.btok rect{stroke-width:1.6}.btok text{font:700 11.5px Ubuntu,system-ui,sans-serif;text-anchor:middle}
+.ld .bg{fill:#26262c}.ld .lt{fill:#c9c9cf;font:12.5px Ubuntu,system-ui,sans-serif}.ld .st{font:700 13px Ubuntu,system-ui,sans-serif;text-anchor:end}.ld .blk{fill:#ff8a80;font:italic 12px Ubuntu,system-ui,sans-serif}
+.tbl .cst{font:700 12px Ubuntu,system-ui,sans-serif}.ld .bst{font:700 11px Ubuntu,system-ui,sans-serif;fill:#fff;letter-spacing:.06em;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:2px}
+.lgd text{fill:#bfc3cc;font:13px Ubuntu,system-ui,sans-serif}
+.fbox rect{fill:#c62828;stroke:#ff8a80;stroke-width:1.3}.fbox text{fill:#fff;font:700 11px Ubuntu,system-ui,sans-serif;text-anchor:middle}.lgd .fbox text{fill:#fff;font:700 9px Ubuntu,system-ui,sans-serif}
+dd.tx{font-family:Ubuntu,system-ui,sans-serif;font-size:14px;line-height:1.4}dd.bad{color:#ff8a80}dd.good{color:#8fe0a0}dd code{font-size:13px}
+/* Banco de encapsulado */
+.bench{flex:1;min-height:0;display:flex;flex-direction:column;background:#121216;border:1px solid #2e2e35;border-radius:10px;overflow:hidden}.bench[hidden]{display:none}
+.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#1a1a1f;border-bottom:1px solid #2e2e35}.bh b{font-size:14px}
+.ph{font-size:12px;padding:3px 10px;border-radius:999px;background:#1d2a3a;border:1px solid #2c4a6e;color:#9cc7ff;white-space:nowrap}
+.ph.l2{background:var(--l2bg);border-color:var(--l2bd);color:var(--l2tx)}.ph.good{background:#16301d;border-color:#2a5a35;color:#8fe0a0}.ph.bad{background:#4a1d1d;border-color:#ff8a80;color:#ffd0cc}
+.bb{flex:1;min-height:0;display:flex;gap:12px;padding:10px 12px;overflow:auto}
+.stack{flex:0 0 178px;display:flex;flex-direction:column;gap:3px}
+.lay{display:grid;grid-template-columns:20px 1fr auto;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;background:#1c1c21;border:1px solid #2a2a30;font-size:12.5px;color:#c9c9cf;position:relative}
+.lay .num{font-weight:700;color:var(--muted)}.lay .pn{font-family:var(--mono);font-size:12.5px;color:var(--muted)}.lay.off{opacity:.38}.lay.off2{opacity:.3}.lay.cur,.lay.cur .num{color:#fff}
+.lay.cur.l7{background:var(--l7bg);border-color:var(--amber)}.lay.cur.l7 .pn{color:var(--l7tx)}.lay.cur.l4{background:var(--l4bg);border-color:var(--mag)}.lay.cur.l4 .pn{color:var(--l4tx)}
+.lay.cur.l3{background:var(--l3bg);border-color:var(--blue)}.lay.cur.l3 .pn{color:var(--l3tx)}.lay.cur.l2{background:var(--l2bg);border-color:var(--orange)}.lay.cur.l2 .pn{color:var(--l2tx)}.lay.cur.l1{background:var(--l1bg);border-color:var(--cyan)}.lay.cur.l1 .pn{color:var(--l1tx)}
+.lay .arr{position:absolute;right:-16px;color:var(--orange2);font-weight:700;font-size:14px}
+.stnote{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.35}
+.pduw{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.pdu{display:flex;align-items:stretch;overflow-x:auto;padding:16px 2px 4px}
+.empty{color:#66666f;font-style:italic;padding:20px 4px}
+.u{position:relative;display:flex;border:2px solid;border-radius:8px;padding:5px;gap:5px;transition:border-color calc(.5s/var(--spd)),background calc(.5s/var(--spd)),padding calc(.5s/var(--spd))}
+.u>.ut{position:absolute;top:-11px;left:8px;font-size:10.5px;font-weight:700;letter-spacing:.07em;padding:1px 6px;border-radius:4px;text-transform:uppercase;transition:opacity calc(.4s/var(--spd))}
+.u-trama{border-color:var(--orange);background:rgba(233,84,32,.05)}.u-trama>.ut{background:var(--orange);color:#fff}
+.u-paquete{border-color:var(--blue);background:rgba(74,144,240,.05)}.u-paquete>.ut{background:var(--blue);color:#fff}
+.u-segmento{border-color:var(--mag);background:rgba(198,120,221,.05)}.u-segmento>.ut{background:var(--mag);color:#fff}
+.u.dim{opacity:.4;filter:saturate(.5)}.u.dim:after{content:'🔒 el router no lo abre';position:absolute;top:-10px;right:8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.h{border:1px solid;border-radius:6px;padding:5px 8px;display:flex;flex-direction:column;gap:2px;white-space:nowrap;overflow:hidden;max-width:260px;transition:max-width calc(.5s/var(--spd)),opacity calc(.4s/var(--spd)),padding calc(.5s/var(--spd)),border-width calc(.5s/var(--spd))}
+.h small{font-size:10px;letter-spacing:.06em;font-weight:700;text-transform:uppercase}
+.h .f{display:flex;flex-direction:column;line-height:1.2;margin-top:2px}.h .f span{font-size:11px;color:#a9a9b0}.h .f b{font-family:var(--mono);font-size:14px;font-weight:400;color:#fff}.h .f b.ph0{color:#77777f;font-style:italic}
+.h .au{font-size:11px;color:#8a8a92;margin-top:2px}
+.h-eth{background:var(--l2bg);border-color:var(--l2bd)}.h-eth small{color:var(--l2tx)}.h-ip{background:var(--l3bg);border-color:var(--l3bd)}.h-ip small{color:var(--l3tx)}
+.h-tcp{background:var(--l4bg);border-color:var(--l4bd)}.h-tcp small{color:var(--l4tx)}.h-data{background:var(--l7bg);border-color:var(--l7bd)}.h-data small{color:var(--l7tx)}
+.h-data pre{margin:2px 0 0;font-family:var(--mono);font-size:13.5px;color:#fff;white-space:pre}
+.h-fcs{background:var(--l2bg);border-color:var(--l2bd);justify-content:center;align-items:center;padding:4px}.h-fcs small{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--l2tx)}
+.h.draft{border-style:dashed;box-shadow:0 0 0 2px rgba(74,144,240,.35)}.u.draftu{border-style:dashed}
+.u.peel{border-color:transparent;background:transparent;padding:0}.u.peel>.ut{opacity:0}.u.peel>.own{max-width:0;opacity:0;padding-left:0;padding-right:0;border-width:0}
+.u.enter{animation:uin calc(.6s/var(--spd)) ease}.u.enter>.own{animation:hin calc(.6s/var(--spd)) ease}
+@keyframes uin{from{border-color:transparent;padding:0}}@keyframes hin{from{max-width:0;opacity:0;padding-left:0;padding-right:0}}
+.bits{border:2px solid var(--cyan);background:var(--l1bg);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px;color:var(--l1tx);line-height:1.35;word-break:break-all;max-width:640px;animation:bfl 1.2s steps(2) infinite}
+.bits small{display:block;font-family:Ubuntu,system-ui,sans-serif;font-size:10.5px;letter-spacing:.07em;font-weight:700;margin-bottom:4px}@keyframes bfl{50%{color:#c9f6fc}}
+.bmsg{font-size:13.5px;line-height:1.5;color:#dcdce0;padding:2px 2px 0}.bmsg b{color:#fff}
+.app{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:6px 10px;border-radius:8px;background:#16301d;border:1px solid #2a5a35;color:#bfeccb;font-size:13px}
+/* Bocadillo de procesado */
+.co{position:absolute;z-index:6;width:416px;background:rgba(18,18,22,.97);border:1px solid var(--blue);border-radius:11px;padding:10px 12px 12px;box-shadow:0 14px 34px rgba(0,0,0,.65);pointer-events:none;opacity:0;transition:opacity .2s}.co.show{opacity:1}
+.co-t{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.co-t b{font-size:14px}
+.co-ph{font-size:12px;padding:2px 9px;border-radius:999px;background:#1d2a3a;border:1px solid #2c4a6e;color:#9cc7ff;white-space:nowrap}
+.co-ph.l2{background:#33231c;border-color:#5a2f1d;color:#ffb48f}.co-ph.bad{background:#4a1d1d;border-color:#ff8a80;color:#ffd0cc}.co-ph.good{background:#16301d;border-color:#2a5a35;color:#8fe0a0}
+.cpdu{display:flex;align-items:stretch;min-height:96px}
+.pl2,.pl3{border-radius:6px;padding:6px 8px;border:1px solid;overflow:hidden;white-space:nowrap}
+.pl2{background:#33231c;border-color:#5a2f1d;flex:0 0 200px;margin-right:4px;transition:flex-basis calc(.55s / var(--spd)) ease,opacity calc(.45s / var(--spd)) ease,padding calc(.55s / var(--spd)) ease,margin calc(.55s / var(--spd)) ease,border-width calc(.55s / var(--spd))}
+.pl2.gone{flex-basis:0;padding-left:0;padding-right:0;margin-right:0;opacity:0;border-width:0}
+.pl2.strike .v{text-decoration:line-through;text-decoration-color:#ff5252;text-decoration-thickness:2px;opacity:.7}
+.pl3{background:#1d2a3a;border-color:#2c4a6e;flex:1}
+.cpdu small{display:block;font-size:10.5px;letter-spacing:.07em;font-weight:700;margin-bottom:4px}.pl2 small{color:#ffb48f}.pl3 small{color:#9cc7ff}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#c9c9cf;line-height:1.55}.kv .v{font-family:var(--mono);font-size:13.5px;color:#fff}
+.kv .v.flash{color:#ffb48f;animation:fl .8s ease 2}@keyframes fl{50%{background:#5a2f1d}}
+.co-msg{margin-top:9px;font-size:13px;line-height:1.45;color:#dcdce0;white-space:normal}.co-msg b{color:#fff}
+/* Guía */
+.guide{position:absolute;top:10px;right:16px;width:400px;max-height:calc(100% - 22px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:5}
+.guide.ask{border-color:var(--blue)}.guide.done{border-color:var(--ok)}
+.g-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.g-blk{font-weight:700;font-size:14px}
+.g-min{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:14px;line-height:1}
+.g-meta{display:flex;align-items:center;gap:10px;margin:10px 0 8px;font-size:13px;color:var(--muted)}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid}.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.bar{height:5px;background:#2e2e35;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange);transition:width .3s}.guide.done .bar i{background:var(--ok)}
+.g-text{margin-top:12px;line-height:1.5;font-size:14.5px}.g-text b{color:#fff}.g-text ol{margin:6px 0 0;padding-left:20px}.g-text li{margin:3px 0}
+.g-lbl{margin-top:14px;font-size:11.5px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.g-act{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+.gbtn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#2a2a31;color:var(--txt);font-size:14px;cursor:pointer}
+.gbtn.main{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}.gbtn.main:hover{background:var(--orange2)}
+.gbtn.blue{background:#1d2a3a;border-color:var(--blue);color:#cfe3ff;font-weight:700}.gbtn.blue:hover{background:#24364c}.gbtn:disabled{opacity:.45;cursor:default}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin-top:8px}.opts.col{grid-template-columns:1fr}
+.opt{padding:10px 8px;border-radius:8px;border:1px solid #2c4a6e;background:#1d2a3a;color:#cfe3ff;font-size:14px;font-weight:500;cursor:pointer;text-align:center;line-height:1.35}
+.opts.col .opt{text-align:left;padding:10px 12px;font-weight:400}.opt:hover{border-color:var(--blue);background:#24364c}
+.opt.on{border-color:var(--blue);background:#2a4a74;color:#fff}.opt.on:before{content:'✓ ';font-weight:700}
+.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px}.fld label{font-size:13px;color:#c9c9cf}.fld label small{color:var(--muted)}
+.fi{background:#000;border:1px solid #2c4a6e;border-radius:6px;color:#fff;font-family:var(--mono);font-size:16px;padding:7px 10px;outline:none;width:100%;margin-top:8px}
+.fi:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}.fi.bad{border-color:#ff8a80;box-shadow:0 0 0 2px rgba(198,40,40,.35)}
+.g-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:#16301d;border:1px solid #2a5a35;line-height:1.5}.g-done h4{margin:0 0 6px;color:#8fe0a0;font-size:15px}
+.g-done .gbtn{margin-top:10px;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.g-open{position:absolute;top:10px;right:16px;z-index:5;display:none;padding:8px 14px;border-radius:8px;border:1px solid rgba(233,84,32,.75);background:rgba(26,26,31,.96);color:var(--txt);cursor:pointer;font-size:13px}
+.stage.gmin .guide{display:none}.stage.gmin .g-open{display:block}
+.hint{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.45}
+.result{margin-top:10px;padding:9px 11px;border-radius:8px;font-size:13.5px;line-height:1.45}.result.ok{background:#16301d;border:1px solid #2a5a35;color:#bfeccb}.result.bad{background:#3a1717;border:1px solid #7a2a2a;color:#ffd0cc}.result b{color:#fff}
+.chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px}.chain span{padding:3px 8px;border-radius:999px;background:#26262c;border:1px solid #3a3a42;font-family:var(--mono);font-size:13px}
+.chain span.cur{border-color:var(--orange);background:#33231c;color:#ffb48f}.chain span.ok{border-color:var(--ok);background:#16301d;color:#8fe0a0}.chain span.bad{border-color:#ff8a80;background:#4a1d1d;color:#ffd0cc}.chain i{color:#666;font-style:normal}
+.stats{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--muted)}.stats b{color:#fff;font-family:var(--mono);font-size:15px}
+.objs{list-style:none;margin:10px 0 0;padding:0}.objs li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:#202027;border:1px solid var(--line);margin-bottom:6px;font-size:14px}
+.objs li i{width:20px;height:20px;border-radius:50%;border:2px solid #55555f;display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}
+.objs li.ok{border-color:#2a5a35;background:#16301d}.objs li.ok i{background:var(--ok);border-color:var(--ok);color:#fff}
+/* Error */
+.err{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 44px 12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:40;display:none;line-height:1.45}
+.err.show{display:block;animation:shake .45s}#errT{display:block;font-size:15px;margin-bottom:3px}.err ul{margin:4px 0 0;padding-left:18px}
+.err .xx{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 9px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 6px))}}
+/* Ventanas */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.ov.show{display:flex}
+.x{width:26px;height:26px;border-radius:50%;border:0;background:var(--orange);color:#fff;cursor:pointer;font-size:16px;line-height:26px;padding:0}
+.monitor{width:min(580px,100%)}
+.bezel{background:#1b1b1f;border:1px solid #34343b;border-radius:14px;padding:14px 14px 26px;box-shadow:0 24px 60px rgba(0,0,0,.6);position:relative}
+.bezel:after{content:'';position:absolute;bottom:9px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--orange)}
+.screen{border-radius:5px;overflow:hidden;background:radial-gradient(circle at 80% 110%,#E95420 0,#77216f 38%,#2c001e 75%);min-height:300px;display:flex;flex-direction:column}
+.screen.srv{background:radial-gradient(circle at 80% 110%,#1f5560 0,#14303a 45%,#0b161b 80%)}
+.topbar{height:24px;background:#000;color:#ddd;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.appwin{margin:20px auto;width:calc(100% - 40px);background:var(--panel);border-radius:9px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.appbar{height:34px;background:#2b2b2b;color:#ddd;display:flex;align-items:center;justify-content:center;position:relative;font-size:13px;font-weight:500}.appbar .x{position:absolute;right:6px;top:4px}
+.appbody{padding:14px 18px 16px}
+.ifh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}.ifh i{width:9px;height:9px;border-radius:50%;background:var(--green);display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:0;font-size:14px}dt{color:var(--muted)}dd{margin:0;font-family:var(--mono);font-size:16px}dd.hl{color:#8fd3ff;font-weight:700}
+.neck{width:80px;height:42px;margin:0 auto;background:linear-gradient(#26262c,#1b1b1f)}.foot{width:220px;height:12px;margin:0 auto;border-radius:7px;background:#26262c}
+.ports{margin-top:14px}.ports h5{margin:0 0 6px;font-size:11.5px;letter-spacing:.08em;color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:12px}table.t th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid #3a3a42}
+table.t td{padding:6px 8px;border-bottom:1px solid #26262c;font-family:var(--mono);font-size:14.5px;white-space:nowrap}table.t td.tx{font-family:Ubuntu,system-ui,sans-serif;font-size:13.5px;white-space:normal}
+table.t tr.conn td{color:#9a9aa3}table.t tr.edit{background:rgba(74,144,240,.07)}table.t tr.edit td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+.rp{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid #3a3a42;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.rp-top{position:sticky;top:0;z-index:2;height:42px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#ddd}.rp-top .x{position:absolute;right:10px;top:8px}
+.rp-body{padding:14px 18px 18px}.rp h4{margin:6px 0 8px;font-size:12px;letter-spacing:.08em;color:var(--muted)}.rp h4+p{margin:-2px 0 8px;font-size:13px;color:var(--muted)}
+.tp{display:inline-block;width:20px;text-align:center;border-radius:4px;font-weight:700;font-size:12px}.tp.c{background:#16301d;color:#8fe0a0}.tp.s{background:#1d2a3a;color:#9cc7ff}
+.nh{width:150px;background:#000;border:1px solid #2c4a6e;border-radius:6px;color:#fff;font-family:var(--mono);font-size:15px;padding:5px 8px;outline:none}
+.nh:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}.nh.bad{border-color:#ff8a80;box-shadow:0 0 0 2px rgba(198,40,40,.35)}.nh.good{border-color:var(--ok)}
+.dc{color:#77777f;font-style:italic;font-family:Ubuntu,system-ui,sans-serif;font-size:13px}.rp .note{font-size:13px;color:#b9b9c0;line-height:1.5;margin:0}
+.dest{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.info{width:min(440px,100%);background:var(--panel);border:1px solid #3a3a42;border-radius:12px;padding:16px 18px;position:relative;line-height:1.5}.info .x{position:absolute;right:10px;top:10px}
+.insp{width:min(680px,100%);background:rgba(26,26,31,.98);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:16px 18px 18px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.insp>.x{position:absolute;right:10px;top:10px}.insp h3{margin:0 0 4px;font-size:16px}
+.crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 14px;font-size:13px;color:var(--muted)}
+.crumb button{background:#26262c;border:1px solid #3a3a42;color:#dcdce0;border-radius:999px;padding:2px 10px;cursor:pointer;font-size:12.5px}.crumb button.on{border-color:var(--orange);color:#ffb48f}
+.frm{display:flex;gap:4px;flex-wrap:wrap}
+.seg{flex:1 1 130px;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:5px;text-align:left;border:1px solid}
+.seg small{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}.seg code{background:none;padding:0;color:#fff;font-size:15.5px;white-space:pre-wrap}
+.seg.L2{background:var(--l2bg);border-color:var(--l2bd)}.seg.L2 small{color:var(--l2tx)}.seg.L3{background:var(--l3bg);border-color:var(--l3bd)}.seg.L3 small{color:var(--l3tx)}
+.seg.L4{background:var(--l4bg);border-color:var(--l4bd)}.seg.L4 small{color:var(--l4tx)}.seg.L7{background:var(--l7bg);border-color:var(--l7bd)}.seg.L7 small{color:var(--l7tx)}
+.seg.pay{cursor:pointer;flex:1.3 1 150px;color:#dcdce0;font:inherit}.seg.pay b{color:#fff;font-size:14.5px}.seg.pay em{font-style:normal;font-size:12px;color:var(--muted)}.seg.pay:disabled{cursor:not-allowed;opacity:.75}
+.insp .note{margin:16px 0 0;font-size:13.5px;line-height:1.5;color:#c9c9cf}
+/* Responsive */
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .lbl{display:none}}
+@media (max-width:820px){
+  body{overflow:auto;height:auto;min-height:100vh}.tabs{order:3;flex-basis:100%;justify-content:flex-start}.tab .lbl{display:none}main{padding:8px}
+  .stage,.stage.gmin{padding:0 0 10px}.guide{position:static;width:auto;max-height:none;margin:10px;order:-1}.g-open{position:static;margin:10px;align-self:flex-end}
+  #topo,.stage.wb #topo{height:auto;aspect-ratio:var(--ar);min-height:0;flex:none}.bench{margin:0 8px;flex:none}.bb{flex-direction:column}
+  .stack{flex:none;display:grid;grid-template-columns:repeat(4,1fr)}.stnote{grid-column:1/-1}.lay .arr{display:none}.co{width:300px}.cpdu{flex-direction:column}.pl2{flex-basis:auto;margin:0 0 4px}.pl2.gone{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="8" y="9" width="8" height="6" rx="1.5"/><circle cx="4" cy="4" r="2"/><circle cx="20" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="20" r="2"/><path d="M5.5 5.5 8 9M18.5 5.5 16 9M5.5 18.5 8 15M18.5 18.5 16 15"/></svg></div>
+    <div class="ttl"><b id="title"></b><span id="subtitle"></span></div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="hbtns"><button class="hbtn" id="btnReset">Reiniciar bloque</button></div>
+</header>
+<main>
+  <div class="win">
+    <div class="wbar"><span id="wtitle"></span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="stage" id="stage">
+      <svg id="topo" preserveAspectRatio="xMidYMid meet">
+        <g id="gZones"></g><g id="gLinks"></g><g id="gPath"></g><g id="gFlow"></g><g id="gRoutes"></g><g id="gInfect"></g><g id="gStatic"></g><g id="gFlowX"></g><g id="gPorts"></g><g id="gTags"></g><g id="gPanels"></g>
+        <g id="gStatus"></g><g id="gInfTag"></g><g id="gProc"></g><g id="gBadges"></g><g id="gTok"></g><g id="gFrames"></g><g id="gAnim"></g><g id="gLegend"></g>
+      </svg>
+      <div class="bench" id="bench" hidden>
+        <div class="bh"><b id="bTitle"></b><span class="ph" id="bPh"></span></div>
+        <div class="bb"><div class="stack" id="bStack"></div><div class="pduw"><div class="pdu" id="bPdu"></div><div class="bmsg" id="bMsg"></div></div></div>
+      </div>
+      <div class="co" id="co"></div>
+      <button class="g-open" id="gOpen">Mostrar guía ▾</button>
+      <div class="guide" id="guide"></div>
+    </div>
+  </div>
+</main>
+<div class="err" id="err"><button class="xx" id="errX" aria-label="Cerrar">×</button><b id="errT"></b><div id="errM"></div></div>
+<div class="ov" id="ov"></div>
+<script>
+'use strict';
+/* ═══ MAPA DEL CÓDIGO ═══ Busca la marca (§NOMBRE). En una actividad nueva solo cambia §ACTIVIDAD.
+ §UTIL       Direcciones IP y MAC, normalizadores de respuestas (NORM), P1/PR.
+ §ACTIVIDAD  TITLE, SUBTITLE, STORE, NETS (las redes) y BLOCKS (los bloques).
+ §RED        buildNet, segmentos de capa 2, rutas, lookup y simulate(): las reglas de comportamiento.
+ §PDU        eth(), pkt() y referencias {EQUIPO.campo} en los textos.
+ §DIBUJO     Equipos, enlaces, puertos, tablas, sobres, señal y recorridos.
+ §BANCO      Banco de encapsulado (pila OSI y PDU anidada) y encapTour().
+ §BOCADILLO  Procesado dentro de cada equipo y reproducción de simulate().
+ §ATAQUE     Ampliación DoS/DDoS: flujos de tráfico, ráfagas, infección, paneles de carga y del C&C, equipos attacker e iot.
+ §PASOS      Bloques type:'steps' (por defecto): escena, acciones de seq y preguntas.
+ §AUTO       Bloques type:'auto': reproducción automática de un envío.
+ §CONFIG     Bloques type:'config': el alumno escribe rutas y prueba envíos.
+ §CONSTRUIR  Bloques type:'build': construye la PDU y la envía (falla donde fallaría de verdad).
+ §VENTANAS   Pantalla de PC y servidor, panel del router, switch e inspector de PDU.
+ §GUIA       Guía, pestañas y error.
+ §ESTADO     Persistencia y actividadRealizada(), la marca que usa el paquete SCORM (no tocar).
+ §UI         Cambio de bloque, eventos, window.__SIM y arranque.
+*/
+
+/* ═══ §UTIL ═══ */
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const P1='Comunicación guiada',PR='Comprueba',BCAST='FF:FF:FF:FF:FF:FF';
+const ip2n=s=>s.split('.').reduce((a,o)=>a*256+(+o),0);
+const n2ip=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255].join('.');
+const maskN=p=>p===0?0:(0xFFFFFFFF<<(32-p))>>>0;
+const netOf=(ip,p)=>(ip2n(ip)&maskN(p))>>>0;
+const maskStr=p=>n2ip(maskN(p));
+const cidrOf=(ip,p)=>n2ip(netOf(ip,p))+'/'+p;
+const lkey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const OUIS=['00:1E:7A','00:26:CB','58:AC:78','70:CA:9B','F4:CF:E2','00:1B:54','2C:31:24','A4:4C:11','00:23:04','E8:B7:48'];
+const hx=n=>n.toString(16).padStart(2,'0').toUpperCase();
+function autoMac(id,i){const h=hash(id);return OUIS[h%OUIS.length]+':'+hx(h>>>8&255)+':'+hx(h>>>16&255)+':'+hx((h>>>24&0xF0)+i)}
+/* Normalizadores (guía 5.4): devuelven la forma canónica o null si el formato no vale */
+const NORM={
+  ip:v=>{const m=/^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*$/.exec(v||'');if(!m)return null;const o=m.slice(1).map(Number);return o.every(x=>x<=255)?o.join('.'):null},
+  mac:v=>{const h=String(v||'').replace(/[\s:.\-]/g,'');return /^[0-9a-fA-F]{12}$/.test(h)?h.toUpperCase().match(/../g).join(':'):null},
+  port:v=>{const s=String(v??'').trim().replace(/\/(tcp|udp)$/i,'');if(!/^\d{1,5}$/.test(s))return null;const n=+s;return n<=65535?n:null},
+  mask:v=>{const s=String(v||'').trim().replace(/^\//,'');if(/^\d{1,2}$/.test(s))return +s<=32?+s:null;const ip=NORM.ip(s);if(!ip)return null;const n=ip2n(ip);for(let p=0;p<=32;p++)if(maskN(p)===n)return p;return null},
+  int:v=>{const s=String(v??'').trim();return /^-?\d+$/.test(s)?+s:null},
+  text:v=>{const s=String(v??'').trim().toLowerCase().replace(/\s+/g,' ');return s||null},
+  ifc:v=>{const s=String(v||'').trim().toLowerCase().replace(/\s+/g,'');const m=/^(fastethernet|fa|f|gigabitethernet|gi|g)(\d+\/\d+)$/.exec(s);return m?(m[1][0]==='f'?'Fa':'Gi')+m[2]:s||null},
+};
+const FMT={ip:'Eso no es una dirección IPv4 válida: cuatro números del 0 al 255 separados por puntos.',mac:'Eso no es una MAC válida: tiene que tener 12 dígitos hexadecimales (0–9, A–F).',port:'Un puerto es un número entero entre 0 y 65535.',mask:'Escribe la máscara en decimal (255.255.255.0) o como prefijo (/24).',int:'Escribe un número entero.',text:'Escribe una respuesta.'};
+
+/* ═══ §ACTIVIDAD ═══ Ataques de denegación de servicio: DoS, botnet y DDoS. Usa la ampliación §ATAQUE (equipos attacker/iot,
+ acciones flow/stop/burst/infect/load/mark/unbadge y paneles load/cc). El formato general está en el comentario de §RED y §PASOS. */
+const TITLE='Seguridad · Ataques DoS y DDoS';
+const SUBTITLE='Simulador de red';
+const STORE='simRed_DoS_DDoS_v1';
+/* Petición o respuesta HTTP entre dos equipos (se muestra desde la capa 3: en Internet las MAC cambian en cada salto) */
+const http=(a,b,txt,o)=>()=>{o=o||{};const A=N.dev[a],B=N.dev[b];return {l3:{src:A.ip,dst:B.ip,ttl:o.ttl||54,proto:6},l4:{proto:'tcp',sport:o.sport||51544,dport:o.dport||80,flags:''},l7:{app:'HTTP',text:txt}}};
+const ZOMB=['CAM1','TV1','RTC','CAM2','NAS'];
+const NETS={
+ dos:{label:'Topología · DoS: un atacante contra una tienda online',view:[1060,520],statusAt:[560,335],
+  legendAt:[452,420],legend:[['legit','Tráfico legítimo'],['atk','Peticiones de ataque']],
+  zones:[{at:[10,10,420,180],name:'Clientes legítimos'},{at:[10,300,420,200],name:'Atacante',bad:true},{at:[690,150,360,355],name:'Red de la tienda',sub:'203.0.113.0/24'}],
+  dev:{
+   PCA:{type:'pc',name:'PC-ANA',at:[110,105],ip:'198.51.100.23/24',gw:'198.51.100.1',mac:'3C:52:82:4A:10:23'},
+   PCL:{type:'pc',name:'PC-LUIS',at:[330,85],ip:'198.51.100.140/24',gw:'198.51.100.1',mac:'F0:1F:AF:6B:21:8C'},
+   ATK:{type:'attacker',name:'ATACANTE',at:[215,390],ip:'198.51.100.66/24',sub:'equipo del atacante',
+    facts:[['Objetivo','Dejar sin servicio <code>www.tienda.test</code>'],['Cómo','Envía miles de peticiones por segundo desde su equipo',1]]},
+   WAN:{type:'cloud',name:'Internet',at:[560,250],ip:'100.64.0.5/30'},
+   R1:{type:'router',name:'R-TIENDA',at:[745,240],ifs:{'G0/0':{ip:'203.0.113.1/24',mac:'00:1E:7A:52:C3:01'},'G0/1':{ip:'100.64.0.6/30',mac:'00:1E:7A:52:C3:02'}},routes:[['0.0.0.0/0','100.64.0.5']]},
+   SW1:{type:'switch',name:'SW-TIENDA',at:[858,240]},
+   SRV1:{type:'server',name:'SRV-WEB',at:[980,240],ip:'203.0.113.100/24',gw:'203.0.113.1',mac:'00:0C:29:D1:5E:44',domain:'www.tienda.test',ports:[[80,'HTTP'],[443,'HTTPS']]},
+  },
+  links:[['PCA','WAN'],['PCL','WAN'],['ATK','WAN'],['WAN','R1.G0/1',{wan:true}],['R1.G0/0','SW1'],['SW1','SRV1']],
+  panels:[{type:'load',dev:'SRV1',at:[705,330],w:330,cap:1000}],
+ },
+ ddos:{label:'Topología · DDoS: una botnet contra una tienda online',view:[1060,560],statusAt:[470,212],
+  legendAt:[905,30],legend:[['legit','Tráfico legítimo'],['atk','Peticiones de ataque'],['malware','Malware'],['beat','Avisos al C&C'],['cmd','Órdenes']],
+  zones:[{at:[10,10,190,160],name:'Botmaster',bad:true},{at:[215,10,190,160],name:'Servidor C&C',bad:true},{at:[690,10,200,170],name:'Cliente legítimo'},
+   {at:[10,352,730,203],name:'Dispositivos domésticos'},{at:[755,190,295,368],name:'Red de la tienda',sub:'192.0.2.0/24'}],
+  dev:{
+   BM:{type:'attacker',name:'BOTMASTER',at:[105,92],ip:'203.0.113.9/24',sub:'controla la botnet',
+    facts:[['Papel','Crea y controla la botnet',1],['Cómo ataca','No envía tráfico a la víctima: da órdenes al C&amp;C, que las reparte a los zombies']]},
+   CC:{type:'server',name:'C&C',at:[310,88],ip:'198.51.100.50/24',gw:'198.51.100.1',mac:'08:00:27:3B:9E:50',
+    facts:[['Papel','Servidor de mando y control (C&amp;C)',1],['Qué hace','Recibe las órdenes del botmaster y las reparte a los zombies']]},
+   PCM:{type:'pc',name:'PC-MARTA',at:[800,105],ip:'203.0.113.45/24',gw:'203.0.113.1',mac:'3C:52:82:77:0A:45'},
+   CAM1:{type:'iot',icon:'cam',name:'CAM-PORTAL',at:[70,440],ip:'198.51.100.17/24',sub:'cámara de vigilancia',
+    facts:[['Dispositivo','Cámara IP del portal'],['Contraseña','La de fábrica, sin cambiar',1],['Firmware','Sin actualizar desde hace años',1]]},
+   TV1:{type:'iot',icon:'tv',name:'TV-SALÓN',at:[195,460],ip:'198.51.100.203/24',sub:'televisor inteligente',
+    facts:[['Dispositivo','Televisor inteligente'],['Software','Sin actualizar',1],['Acceso remoto','Activado y sin usar',1]]},
+   PCE:{type:'iot',icon:'pc',name:'PC-ESTUDIO',at:[320,472],ip:'203.0.113.88/24',sub:'ordenador',safe:true,
+    facts:[['Dispositivo','Ordenador de sobremesa'],['Contraseña','Cambiada, larga y única',2],['Sistema','Actualizado',2],['Antivirus','Activo',2]]},
+   RTC:{type:'iot',icon:'rtr',name:'ROUTER-CASA',at:[445,472],ip:'203.0.113.190/24',sub:'router doméstico',
+    facts:[['Dispositivo','Router doméstico'],['Contraseña','La de fábrica, sin cambiar',1],['Acceso remoto','Abierto desde Internet',1]]},
+   CAM2:{type:'iot',icon:'cam',name:'CAM-GARAJE',at:[570,460],ip:'198.51.100.121/24',sub:'cámara de vigilancia',
+    facts:[['Dispositivo','Cámara IP del garaje'],['Contraseña','La de fábrica, sin cambiar',1],['Firmware','Sin actualizar',1]]},
+   NAS:{type:'iot',icon:'nas',name:'NAS-FAMILIA',at:[695,440],ip:'203.0.113.234/24',sub:'disco de red',
+    facts:[['Dispositivo','Disco de red con las fotos de la familia'],['Software','Con un fallo conocido sin corregir',1],['Contraseña','Débil y fácil de adivinar',1]]},
+   WAN:{type:'cloud',name:'Internet',at:[470,300],ip:'100.64.0.9/30'},
+   R2:{type:'router',name:'R-MERCADO',at:[800,280],ifs:{'G0/0':{ip:'192.0.2.1/24',mac:'F4:CF:E2:08:6B:01'},'G0/1':{ip:'100.64.0.10/30',mac:'F4:CF:E2:08:6B:02'}},routes:[['0.0.0.0/0','100.64.0.9']]},
+   SW2:{type:'switch',name:'SW-MERCADO',at:[893,280]},
+   SRV2:{type:'server',name:'SRV-MERCADO',at:[993,280],ip:'192.0.2.100/24',gw:'192.0.2.1',mac:'00:0C:29:7B:20:C9',domain:'www.mercado.test',ports:[[80,'HTTP'],[443,'HTTPS']]},
+  },
+  links:[['BM','WAN'],['CC','WAN'],['PCM','WAN'],['CAM1','WAN'],['TV1','WAN'],['PCE','WAN'],['RTC','WAN'],['CAM2','WAN'],['NAS','WAN'],['WAN','R2.G0/1',{wan:true}],['R2.G0/0','SW2'],['SW2','SRV2']],
+  panels:[{type:'cc',dev:'CC',at:[415,14],w:268},{type:'load',dev:'SRV2',at:[765,350],w:280,cap:1000}],
+ },
+};
+/* Flujos que se repiten en varios pasos */
+const F_OK1={id:'ok',from:['PCA','PCL'],to:'SRV1',kind:'legit',rate:.45};
+const F_OK2={id:'ok',from:['PCM'],to:'SRV2',kind:'legit',rate:.45};
+const F_BEAT={id:'beat',from:ZOMB,to:'CC',kind:'beat',rate:.3,spd:.8};
+const F_DDOS={id:'atk',from:ZOMB,to:'SRV2',kind:'atk',rate:.75,spd:1.3};
+const ROWS_DDOS=[['{CAM1.ip}',1100],['{TV1.ip}',950],['{CAM2.ip}',900],['{RTC.ip}',800],['{NAS.ip}',750],['{PCM.ip}',2]];
+const BLOCKS=[
+/* ─────────────── Bloque 1 · DoS ─────────────── */
+{id:1,name:'DoS: denegación de servicio',net:'dos',open:7,
+ doneMsg:'Un <b>DoS</b> agota los recursos de un servicio para que deje de estar <b>disponible</b>. Como el ataque salía de <b>un solo origen</b>, ha bastado con bloquear su IP en el router.',
+ steps:[
+  {ph:P1,start:true,text:'La tienda online <b>SRV-WEB</b> (<code>www.tienda.test</code>) atiende a sus clientes por Internet. Los puntos <b>verdes</b> son su tráfico normal.<br><br>Todo servidor tiene una <b>capacidad limitada</b>: este puede atender unas <b>1000 peticiones por segundo</b>. Fíjate en su <b>panel de carga</b>, abajo a la derecha.<br><br>Haz clic en los equipos para ver sus datos. Pulsa <b>Iniciar</b>.',
+   seq:[{flow:F_OK1},{load:{dev:'SRV1',v:1,rps:3,rows:[['{PCA.ip}',2],['{PCL.ip}',1]]}}]},
+  {ph:P1,text:'<b>Petición legítima:</b> PC-ANA quiere ver el catálogo y envía una <b>petición HTTP</b> a SRV-WEB. Haz clic en ella para ver qué lleva dentro.',
+   seq:[{show:{id:'q1',pdu:http('PCA','SRV1','GET /catalogo HTTP/1.1\nHost: www.tienda.test'),at:'PCA',k:'paquete',lbl:'Petición'}},{status:{k:'info',t:'PC-ANA pide el catálogo'}}]},
+  {ph:P1,text:'La petición cruza Internet y el router de la tienda, <b>R-TIENDA</b>, se la entrega al servidor.',
+   seq:[{move:[{id:'q1',to:'SRV1'}]},{status:{k:'info',t:'La petición llega a SRV-WEB'}}]},
+  {ph:P1,text:'<b>El servidor responde:</b> va sobrado de capacidad (mira su carga), así que atiende la petición y devuelve la página.',
+   seq:[{remove:['q1']},{show:{id:'r1',pdu:http('SRV1','PCA','HTTP/1.1 200 OK\nContent-Type: text/html\n\n<h1>Catálogo</h1>',{sport:80,dport:51544}),at:'SRV1',k:'resp',lbl:'Respuesta'}},{badge:{SRV1:{k:'ok',t:'✓ Atiende'}}},{status:{k:'ok',t:'SRV-WEB responde: 200 OK'}}]},
+  {ph:P1,text:'La respuesta llega a PC-ANA y su navegador muestra el catálogo. Así funciona un servicio <b>disponible</b>.',
+   seq:[{move:[{id:'r1',to:'PCA'}]},{mark:{id:'r1',m:'ok'}},{badge:{PCA:{k:'ok',t:'✓ Página cargada'}}},{status:{k:'ok',t:'PC-ANA ve el catálogo'}}]},
+  {ph:P1,text:'Abajo a la izquierda está el <b>atacante</b>. No quiere robar datos: quiere <b>tumbar la tienda</b> para que nadie pueda comprar.<br><br>Ha preparado una petición. Haz clic en el <b>sobre rojo</b>: es una petición <b>normal</b>, igual que la de PC-ANA. Lo peligroso no será su contenido, sino la <b>cantidad</b>.',
+   seq:[{clear:true},{show:{id:'a1',pdu:http('ATK','SRV1','GET / HTTP/1.1\nHost: www.tienda.test',{sport:61001}),at:'ATK',k:'atk',lbl:'Petición'}},{status:{k:'warn',t:'El atacante prepara el ataque'}}]},
+  {ph:P1,text:'<b>Inundación (<i>flood</i>):</b> el atacante envía <b>miles de peticiones por segundo</b> a SRV-WEB. Mira el panel de carga: sube sin parar.',
+   seq:[{move:[{id:'a1',to:'SRV1'}]},{remove:['a1']},{flow:{id:'atk',from:['ATK'],to:'SRV1',kind:'atk',rate:1.25,spd:1.4},wait:300},
+    {load:{dev:'SRV1',v:100,rps:4803,rows:[['{ATK.ip}',4800],['{PCA.ip}',2],['{PCL.ip}',1]]}},{status:{k:'warn',t:'SRV-WEB: carga al 100 %'}}]},
+  {ph:P1,text:'<b>Saturación:</b> le llegan unas <b>4800 peticiones por segundo</b> y solo puede atender 1000. Su cola se llena y empieza a <b>descartar</b> peticiones, también las de los clientes (las ✕ rojas junto al servidor).<br><br>Fíjate: el servidor no distingue unas de otras, porque todas son peticiones normales.',
+   seq:[{flow:Object.assign({},F_OK1,{x:true})},{status:{k:'warn',t:'SRV-WEB descarta peticiones'}}]},
+  {ph:P1,text:'<b>Denegación de servicio:</b> PC-LUIS intenta entrar en la tienda. Su petición llega, pero el servidor está desbordado y <b>no la atiende</b>. Para PC-LUIS, la tienda «no carga».',
+   seq:[{show:{id:'q2',pdu:http('PCL','SRV1','GET / HTTP/1.1\nHost: www.tienda.test',{sport:53210}),at:'PCL',k:'paquete',lbl:'Petición'}},{move:[{id:'q2',to:'SRV1'}]},{mark:{id:'q2',m:'x'}},
+    {badge:{SRV1:{k:'x',t:'✗ Saturado'},PCL:{k:'warn',t:'✗ Sin respuesta'}}},{status:{k:'warn',t:'PC-LUIS no puede entrar'}}]},
+  {ph:PR,text:'Repasa lo que ha pasado: nadie ha robado ni modificado ningún dato, pero los clientes ya no pueden usar la tienda.',seq:[],
+   q:{type:'choice',ask:'¿Qué propiedad de la seguridad de la información ataca un DoS?',
+    options:[{id:'c',label:'Confidencialidad: que solo lea la información quien debe'},{id:'i',label:'Integridad: que nadie la modifique sin permiso'},{id:'d',label:'Disponibilidad: que el servicio funcione cuando se necesita'}],answer:'d',
+    wrong:{c:'El atacante no ha leído ningún dato: la información de la tienda sigue siendo secreta.',i:'No se ha modificado nada: los datos de la tienda están intactos.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> Un DoS ataca la <b>disponibilidad</b>.<br><br>El administrador de la tienda quiere frenar el ataque en su router. El <b>panel de carga</b> indica cuántas peticiones llegan desde cada IP de origen.',seq:[],
+   q:{type:'value',kind:'ip',ask:'¿Qué IP de origen debe bloquear R-TIENDA?',ph:'0.0.0.0',answer:'198.51.100.66',
+    wrong:{'198.51.100.23':'Es la IP de PC-ANA, una clienta legítima: solo envía 2 peticiones por segundo. Bloquearla no frena el ataque y además la deja fuera de la tienda.',
+     '198.51.100.140':'Es la IP de PC-LUIS, un cliente legítimo. Busca la IP que envía miles de peticiones por segundo.',
+     '203.0.113.100':'Es la IP del propio servidor: bloquearla dejaría la tienda sin servicio para todos.',
+     '203.0.113.1':'Es la IP del router de la tienda. Busca en el panel de carga la IP de origen del ataque.',
+     _:'Esa IP no aparece en el panel de carga. Busca la que envía miles de peticiones por segundo.'},
+    hint:'Puedes hacer clic en SRV-WEB y en el atacante para comprobar sus datos.'}},
+  {ph:PR,text:'<b>¡Correcto!</b> R-TIENDA descarta todo lo que llega desde <code>{ATK.ip}</code>: las peticiones del atacante mueren en el router (las ✕) y ya no llegan al servidor. La carga baja y la tienda vuelve a funcionar.',
+   seq:[{unbadge:['SRV1','PCL']},{remove:['q2']},{flow:{id:'atk',from:['ATK'],to:'SRV1',kind:'atk',rate:1.25,spd:1.4,drop:'R1'},wait:300},
+    {load:{dev:'SRV1',v:1,rps:3,rows:[['{PCA.ip}',2],['{PCL.ip}',1],['{ATK.ip}',0,'bloqueada']]}},{flow:F_OK1},{status:{k:'ok',t:'R-TIENDA bloquea {ATK.ip}'}}]},
+  {ph:PR,text:'PC-LUIS vuelve a intentarlo y esta vez el servidor le atiende.',
+   seq:[{show:{id:'q3',pdu:http('PCL','SRV1','GET / HTTP/1.1\nHost: www.tienda.test',{sport:53211}),at:'PCL',k:'paquete',lbl:'Petición'}},{move:[{id:'q3',to:'SRV1'}]},{mark:{id:'q3',m:'ok'}},{badge:{SRV1:{k:'ok',t:'✓ Atiende'}}}],
+   q:{type:'choice',ask:'¿Por qué ha bastado con bloquear una sola IP?',
+    options:[{id:'a',label:'Porque todo el ataque salía de un único equipo'},{id:'b',label:'Porque el router es más rápido que el servidor'},{id:'c',label:'Porque el atacante ha dejado de atacar'},{id:'d',label:'Porque PC-LUIS tiene prioridad sobre los demás'}],answer:'a',
+    wrong:{b:'La velocidad del router no importa aquí: lo que cuenta es de dónde viene el tráfico.',c:'El atacante sigue enviando: mira las ✕ rojas junto a R-TIENDA.',d:'Para el servidor todos los clientes valen lo mismo. Fíjate en cuántos orígenes tenía el ataque.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> El ataque salía de <b>un solo origen</b>, así que se ha podido cortar en el router.<br><br><b>Resumen · DoS</b> (<i>Denial of Service</i>): un atacante envía más peticiones de las que el servidor puede atender para dejarlo <b>sin servicio</b>. No roba datos: ataca la <b>disponibilidad</b>.<br><br>¿Y si el ataque viniera de muchos equipos a la vez? Lo verás en los bloques 2 y 3.',
+   seq:[{remove:['q3']},{show:{id:'r3',pdu:http('SRV1','PCL','HTTP/1.1 200 OK\nContent-Type: text/html\n\n<h1>Bienvenido</h1>',{sport:80,dport:53211}),at:'SRV1',k:'resp',lbl:'Respuesta'}},{move:[{id:'r3',to:'PCL'}]},{mark:{id:'r3',m:'ok'}},{badge:{PCL:{k:'ok',t:'✓ Página cargada'}}}]},
+ ]},
+/* ─────────────── Bloque 2 · Botnet ─────────────── */
+{id:2,name:'Botnet: botmaster, C&C y zombies',net:'ddos',open:7,
+ doneMsg:'Ya conoces las piezas de una <b>botnet</b>: el <b>botmaster</b> la controla, el <b>C&amp;C</b> reparte sus órdenes y los <b>zombies</b> esperan a recibirlas sin que sus dueños lo sepan.',
+ steps:[
+  {ph:P1,start:true,text:'Un <b>DDoS</b> (<i>Distributed Denial of Service</i>) es un DoS lanzado desde <b>muchos equipos a la vez</b>. Para conseguirlos, el atacante forma una <b>botnet</b>. Vas a ver cómo.<br><br>Abajo hay dispositivos de casas normales: cámaras, una tele, un PC, un router, un disco de red… Haz clic en ellos: varios tienen <b>fallos de seguridad</b>.<br><br>A la derecha está la tienda SRV-MERCADO, que de momento funciona con normalidad. Pulsa <b>Iniciar</b>.',
+   seq:[{flow:F_OK2},{load:{dev:'SRV2',v:1,rps:2,rows:[['{PCM.ip}',2]]}}]},
+  {ph:P1,text:'<b>Botmaster:</b> es la persona que crea y controla la botnet. Está arriba a la izquierda. Haz clic en su equipo.',
+   seq:[{status:{k:'warn',t:'El botmaster controla la botnet'}}]},
+  {ph:P1,text:'<b>Servidor de mando y control (C&amp;C):</b> el botmaster no da órdenes a cada dispositivo uno a uno. Usa un servidor intermedio desde el que las reparte y detrás del cual <b>se esconde</b>.<br><br>Su panel, arriba en el centro, todavía no tiene ningún bot conectado.',
+   seq:[{status:{k:'warn',t:'El C&C repartirá las órdenes'}}]},
+  {ph:P1,text:'<b>Infección:</b> el botmaster suelta un <b>programa malicioso</b> (<i>malware</i>) que recorre Internet buscando dispositivos vulnerables y se instala en ellos aprovechando sus fallos: contraseñas de fábrica, programas sin actualizar…',
+   seq:[{burst:{from:'BM',to:['CAM1','TV1','PCE','RTC','CAM2','NAS'],kind:'malware'}},{infect:{dev:ZOMB,st:'inf'},wait:500},{badge:{PCE:{k:'ok',t:'✓ Protegido'}}},{status:{k:'warn',t:'5 dispositivos infectados'}}]},
+  {ph:P1,text:'Mira <b>PC-ESTUDIO</b>: el malware <b>no ha podido instalarse</b>. Haz clic en él y compáralo con la cámara CAM-PORTAL.',
+   seq:[{status:{k:'ok',t:'PC-ESTUDIO no se ha infectado'}}]},
+  {ph:P1,text:'<b>Zombies:</b> cada dispositivo infectado se <b>conecta al C&amp;C</b> para avisar de que está listo. Mira cómo se llena el panel del C&amp;C.',
+   seq:[{unbadge:['PCE']},{burst:{from:ZOMB,to:'CC',kind:'beat'}},{infect:{dev:ZOMB,st:'wait'}},{status:{k:'warn',t:'5 zombies conectados al C&C'}}]},
+  {ph:P1,text:'Desde ahora son <b>zombies</b>: siguen funcionando con normalidad y sus dueños <b>no notan nada</b>, pero están <b>a la espera de órdenes</b>. De vez en cuando preguntan al C&amp;C si hay algo que hacer (los puntos morados).<br><br>Haz clic en un zombie para ver su estado.',
+   seq:[{flow:F_BEAT},{status:{k:'warn',t:'Los zombies esperan órdenes'}}]},
+  {ph:P1,text:'<b>Botnet:</b> el conjunto de zombies controlados desde el C&amp;C forma una <b>botnet</b> (red de robots). El botmaster puede usarla cuando quiera: para enviar correo basura, robar datos o, como verás en el bloque 3, lanzar un <b>DDoS</b>.',
+   seq:[{status:{k:'ok',t:'Botnet lista'}}]},
+  {ph:PR,text:'Comprueba que distingues las piezas de una botnet.',seq:[],
+   q:{type:'device',ask:'¿Qué equipo usa la persona que controla la botnet?',options:['CC','BM','CAM1'],answer:'BM',
+    wrong:{CC:'El C&C es el servidor intermedio: reparte las órdenes, pero no decide nada. Busca a quien se las da.',CAM1:'CAM-PORTAL es un zombie: un dispositivo infectado que obedece órdenes.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> El <b>botmaster</b> controla la botnet a través del C&amp;C.',seq:[],
+   q:{type:'value',kind:'int',ask:'¿Cuántos zombies forman esta botnet?',ph:'número',answer:5,
+    wrong:{'6':'Hay 6 dispositivos, pero no todos se han infectado. Cuenta los bots del panel del C&C.','1':'El botmaster no es un zombie. Cuenta los bots del panel del C&C.','0':'Mira el panel del C&C: hay bots conectados.',_:'Cuenta los bots conectados en el panel del C&C.'},hint:'El panel del C&C muestra los bots conectados.'}},
+  {ph:PR,text:'<b>¡Correcto!</b> Son 5: PC-ESTUDIO no forma parte de la botnet.',seq:[],
+   q:{type:'choice',ask:'¿Por qué no se ha infectado PC-ESTUDIO?',
+    options:[{id:'a',label:'Tiene la contraseña cambiada y el sistema actualizado'},{id:'b',label:'Es un ordenador, y el malware solo infecta cámaras'},{id:'c',label:'Estaba apagado'},{id:'d',label:'Tiene más velocidad de Internet'}],answer:'a',
+    wrong:{b:'La tele, el router y el disco de red también se han infectado: el malware ataca cualquier dispositivo con fallos.',c:'PC-ESTUDIO está encendido. Haz clic en él y mira su seguridad.',d:'La velocidad no protege. Haz clic en PC-ESTUDIO y mira su seguridad.'},hint:'Haz clic en PC-ESTUDIO y compáralo con un zombie.'}},
+  {ph:PR,text:'<b>¡Correcto!</b> El malware entra por los fallos de seguridad: si no los hay, no puede instalarse.',seq:[],
+   q:{type:'choice',multi:true,ask:'¿Qué es cierto sobre un zombie? Marca todas las respuestas correctas.',
+    options:[{id:'a',label:'Su dueño normalmente no nota nada'},{id:'b',label:'Espera órdenes del C&C'},{id:'c',label:'Su dueño es el botmaster'},{id:'d',label:'Ataca por su cuenta en cuanto se infecta'},{id:'e',label:'Sigue funcionando con normalidad mientras espera'}],answer:['a','b','e'],
+    wrong:{c:'El dueño es una persona normal que no sabe nada: el botmaster solo controla el dispositivo a escondidas.',d:'Un zombie no hace nada hasta que recibe una orden: está a la espera.'},
+    miss:{a:'Te falta una: haz clic en un zombie y mira qué nota su dueño.',b:'Te falta una: piensa en qué hace un zombie mientras no ataca.',e:'Te falta una: la cámara sigue grabando y la tele sigue funcionando.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b><br><br><b>Resumen:</b><br>• <b>Botmaster</b>: la persona que controla la botnet.<br>• <b>C&amp;C</b>: el servidor desde el que reparte las órdenes.<br>• <b>Zombie</b>: dispositivo infectado que espera órdenes sin que su dueño lo sepa.<br>• <b>Botnet</b>: el conjunto de zombies.',seq:[]},
+ ]},
+/* ─────────────── Bloque 3 · DDoS ─────────────── */
+{id:3,name:'DDoS: ataque distribuido',net:'ddos',open:7,
+ doneMsg:'Has visto un <b>DDoS</b>: el botmaster ordena, el C&amp;C reparte la orden y los zombies atacan a la vez. Bloquear IP no basta: hay que filtrar el ataque antes de que llegue y evitar que los dispositivos se conviertan en zombies.',
+ steps:[
+  {ph:P1,start:true,text:'La botnet del bloque anterior está lista: <b>5 zombies</b> esperan órdenes. A la derecha, la tienda <b>SRV-MERCADO</b> (<code>www.mercado.test</code>) funciona con normalidad y PC-MARTA está comprando en ella.<br><br>Pulsa <b>Iniciar</b>.',
+   seq:[{infect:{dev:ZOMB,st:'wait'}},{flow:F_BEAT},{flow:F_OK2},{load:{dev:'SRV2',v:1,rps:2,rows:[['{PCM.ip}',2]]}}]},
+  {ph:P1,text:'<b>La orden:</b> el botmaster se conecta al C&amp;C y le indica el objetivo: atacar <code>www.mercado.test</code>. Fíjate en que él <b>no envía nada</b> a la tienda.',
+   seq:[{burst:{from:'BM',to:'CC',kind:'cmd'}},{status:{k:'warn',t:'Orden: atacar www.mercado.test'}}]},
+  {ph:P1,text:'<b>El C&amp;C reparte la orden</b> a todos los zombies a la vez.',
+   seq:[{stop:['beat']},{burst:{from:'CC',to:ZOMB,kind:'cmd'}},{status:{k:'warn',t:'Los 5 zombies reciben la orden'}}]},
+  {ph:P1,text:'<b>Ataque distribuido:</b> los 5 zombies envían peticiones a SRV-MERCADO <b>al mismo tiempo</b>. Mira el panel de carga: cada zombie envía unas 1000 por segundo, pero entre todos suman más de 4000.<br><br>Fíjate en el cable que entra en la tienda: ahí se juntan todos los ataques.',
+   seq:[{infect:{dev:ZOMB,st:'attack'},wait:300},{flow:F_DDOS,wait:300},{load:{dev:'SRV2',v:100,rps:4502,rows:ROWS_DDOS}},{flow:Object.assign({},F_OK2,{x:true})},{status:{k:'warn',t:'SRV-MERCADO saturado'}}]},
+  {ph:P1,text:'<b>Denegación de servicio:</b> PC-MARTA intenta pagar su compra, pero el servidor está desbordado y no le responde.',
+   seq:[{show:{id:'q1',pdu:http('PCM','SRV2','POST /pagar HTTP/1.1\nHost: www.mercado.test',{sport:55120}),at:'PCM',k:'paquete',lbl:'Petición'}},{move:[{id:'q1',to:'SRV2'}]},{mark:{id:'q1',m:'x'}},
+    {badge:{SRV2:{k:'x',t:'✗ Saturado'},PCM:{k:'warn',t:'✗ Sin respuesta'}}},{status:{k:'warn',t:'PC-MARTA no puede pagar'}}]},
+  {ph:P1,text:'<b>¿Y si bloqueamos una IP?</b> El administrador hace lo mismo que en el bloque 1: bloquea en R-MERCADO la IP que más peticiones envía, la de CAM-PORTAL. Mira el panel de carga.',
+   seq:[{unbadge:['PCM']},{remove:['q1']},{flow:Object.assign({},F_DDOS,{drop:{CAM1:'R2'}}),wait:300},
+    {load:{dev:'SRV2',v:100,rps:3402,rows:[['{TV1.ip}',950],['{CAM2.ip}',900],['{RTC.ip}',800],['{NAS.ip}',750],['{PCM.ip}',2],['{CAM1.ip}',0,'bloqueada']]}},{status:{k:'warn',t:'Sigue saturado: llegan 3402 pet./s'}}]},
+  {ph:PR,text:'El servidor sigue igual de saturado.',seq:[],
+   q:{type:'choice',ask:'¿Por qué bloquear una IP no ha servido esta vez?',
+    options:[{id:'a',label:'Porque el ataque llega desde muchos orígenes distintos'},{id:'b',label:'Porque el router no sabe bloquear direcciones IP'},{id:'c',label:'Porque los zombies cifran sus peticiones'},{id:'d',label:'Porque la IP bloqueada era la del botmaster'}],answer:'a',
+    wrong:{b:'Sí sabe: las peticiones de CAM-PORTAL mueren en R-MERCADO (la ✕). El problema es otro.',c:'Cifradas o no, el router bloquea por la IP de origen. Cuenta cuántas IP atacan.',d:'El botmaster no envía nada a la tienda: la IP bloqueada es la de un zombie.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> Una botnet real puede tener miles de zombies: bloquearlos uno a uno no sirve. Además, cada zombie por separado parece un cliente normal.',seq:[],
+   q:{type:'choice',ask:'¿Quién envía realmente los paquetes que saturan SRV-MERCADO?',
+    options:[{id:'z',label:'Los zombies'},{id:'b',label:'El botmaster'},{id:'c',label:'El servidor C&C'}],answer:'z',
+    wrong:{b:'El botmaster solo da la orden: no envía ni un paquete a la tienda. Por eso es tan difícil llegar hasta él.',c:'El C&C solo reparte la orden. Mira de dónde salen las peticiones rojas.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> Los paquetes salen de los <b>zombies</b>: dispositivos de personas que ni saben que están atacando.<br><br><b>Mitigación:</b> la tienda activa el servicio <b>anti-DDoS</b> de su proveedor. Sus filtros reconocen el tráfico de la botnet y lo descartan <b>en Internet</b> (las ✕), antes de que llegue a la tienda. El tráfico legítimo sigue pasando.',
+   seq:[{unbadge:['SRV2']},{flow:Object.assign({},F_DDOS,{drop:'WAN'}),wait:300},
+    {load:{dev:'SRV2',v:1,rps:2,rows:[['{PCM.ip}',2],['{CAM1.ip}',0,'filtrada'],['{TV1.ip}',0,'filtrada'],['{CAM2.ip}',0,'filtrada'],['{RTC.ip}',0,'filtrada'],['{NAS.ip}',0,'filtrada']]}},
+    {flow:F_OK2},{status:{k:'ok',t:'El proveedor filtra el ataque'}}]},
+  {ph:PR,text:'La tienda ya funciona, pero los zombies siguen infectados. La mejor defensa es que los dispositivos <b>no acaben en una botnet</b>.',seq:[],
+   q:{type:'choice',multi:true,ask:'¿Qué medidas evitan que un dispositivo se convierta en zombie? Marca todas las respuestas correctas.',
+    options:[{id:'a',label:'Cambiar la contraseña de fábrica'},{id:'b',label:'Instalar las actualizaciones'},{id:'c',label:'Desactivar el acceso remoto si no se usa'},{id:'d',label:'Contratar más velocidad de Internet'},{id:'e',label:'Desactivar el antivirus para que vaya más rápido'}],answer:['a','b','c'],
+    wrong:{d:'Más velocidad no protege: un zombie con más velocidad ataca con más fuerza.',e:'Al revés: el antivirus ayuda a detectar el malware.'},
+    miss:{a:'Te falta una: la contraseña de fábrica es lo primero que prueba el malware.',b:'Te falta una: las actualizaciones corrigen los fallos que aprovecha el malware.',c:'Te falta una: un acceso remoto abierto es una puerta de entrada.'}}},
+  {ph:PR,text:'<b>¡Correcto!</b> Así se protegía PC-ESTUDIO en el bloque 2.',seq:[],
+   q:{type:'choice',ask:'¿Cuál es la diferencia principal entre un DoS y un DDoS?',
+    options:[{id:'a',label:'El DDoS se lanza desde muchos equipos a la vez (una botnet)'},{id:'b',label:'El DDoS roba datos y el DoS no'},{id:'c',label:'El DoS solo afecta a páginas web'},{id:'d',label:'El DDoS usa un solo equipo muy potente'}],answer:'a',
+    wrong:{b:'Ninguno de los dos roba datos: los dos atacan la disponibilidad.',c:'Un DoS puede tumbar cualquier servicio: una web, el correo, un juego en línea…',d:'Eso sería un DoS. La D de más significa «distribuido».'}}},
+  {ph:PR,text:'<b>¡Correcto!</b><br><br><b>DoS</b>: el ataque sale de <b>un solo origen</b>. Se frena bloqueando su IP.<br><br><b>DDoS</b>: el ataque sale de <b>muchos orígenes</b>, los zombies de una botnet. Bloquear IP no basta: hay que filtrar el tráfico antes de que llegue (servicios anti-DDoS) y, sobre todo, <b>proteger los dispositivos</b> para que no acaben siendo zombies.',seq:[]},
+ ]},
+];
+
+/* ═══ §RED ═══ */
+let N=null;const NETC={};
+const getNet=k=>{k=k||Object.keys(NETS)[0];return NETC[k]||(NETC[k]=buildNet(NETS[k]))};
+const isSw=id=>{const t=N.dev[id].type;return t==='switch'||t==='hub'};
+const isHost=id=>{const t=N.dev[id].type;return t==='pc'||t==='server'||t==='iot'||t==='attacker'};
+function buildNet(src){
+  const net={label:src.label,view:src.view||[1000,600],zones:src.zones||[],labels:src.labels||[],panels:src.panels||[],statusAt:src.statusAt,legend:src.legend,legendAt:src.legendAt,dev:{},L:[],adj:{}};
+  const cut=s=>{const [ip,p]=s.split('/');return [ip,p==null?24:+p]};
+  for(const id in src.dev){const d=Object.assign({},src.dev[id]);d.id=id;
+    if(d.ip)[d.ip,d.pfx]=cut(d.ip);
+    if(d.ifs){const o={};Object.entries(d.ifs).forEach(([k,i],n)=>{const [ip,pfx]=cut(i.ip);o[k]=Object.assign({},i,{ip,pfx,mac:i.mac||autoMac(id,n)})});d.ifs=o}
+    d.st=(d.routes||[]).map(([c,nh])=>{const [n,p]=cut(c);return {net:n,pfx:p,nh}});
+    net.dev[id]=d;net.adj[id]=[]}
+  const sp=s=>{const i=s.indexOf('.');return i<0?[s,null]:[s.slice(0,i),s.slice(i+1)]};
+  for(const l of src.links){const [a,pa]=sp(l[0]),[b,pb]=sp(l[1]),L={a,pa,b,pb,wan:!!(l[2]&&l[2].wan)};net.L.push(L);
+    net.adj[a].push({nb:b,port:pa,nbPort:pb,L});net.adj[b].push({nb:a,port:pb,nbPort:pa,L})}
+  const prev=N;N=net;(src.auto||[]).forEach(autoRoute);N=prev;
+  return net}
+/* Equipos (no switch) del mismo dominio de difusión que dev.port */
+function segment(dev,port){const out=[],seen=new Set([dev]),q=N.adj[dev].filter(a=>port==null||a.port===port);
+  while(q.length){const a=q.shift();if(seen.has(a.nb))continue;seen.add(a.nb);if(isSw(a.nb))q.push(...N.adj[a.nb]);else out.push({dev:a.nb,port:a.nbPort})}
+  return out}
+/* Camino de capa 2 (solo a través de switches) */
+function l2path(a,b){const prev={[a]:null},q=[a];
+  while(q.length){const u=q.shift();if(u===b)break;if(u!==a&&!isSw(u))continue;
+    for(const x of N.adj[u]){if(x.nb in prev)continue;if(x.nb!==b&&!isSw(x.nb))continue;prev[x.nb]=u;q.push(x.nb)}}
+  if(!(b in prev))return null;const p=[];for(let v=b;v!=null;v=prev[v])p.unshift(v);return p}
+const addrOf=x=>{const d=N.dev[x.dev];return d.ifs&&x.port&&d.ifs[x.port]?d.ifs[x.port]:d};
+function ipOwner(ip){for(const id in N.dev){const d=N.dev[id];if(d.ip===ip)return {dev:id};if(d.ifs)for(const k in d.ifs)if(d.ifs[k].ip===ip)return {dev:id,ifc:k}}return null}
+function macOwner(mac){for(const id in N.dev){const d=N.dev[id];if(d.mac===mac)return {dev:id};if(d.ifs)for(const k in d.ifs)if(d.ifs[k].mac===mac)return {dev:id,ifc:k}}return null}
+const macOf=(dev,ifc)=>{const d=N.dev[dev];return ifc&&d.ifs&&d.ifs[ifc]?d.ifs[ifc].mac:d.mac};
+const ifcFor=(r,ip)=>Object.keys(N.dev[r].ifs).find(k=>{const i=N.dev[r].ifs[k];return netOf(ip,i.pfx)===netOf(i.ip,i.pfx)});
+const cidrDev=id=>{const d=N.dev[id];return cidrOf(d.ip,d.pfx)};
+/* Rutas de un router. extra = {routes:{R:{'red/p':nh}} (las del alumno), hide:['red/p'] (rutas que no existen en este bloque)} */
+function routesOf(r,extra){const d=N.dev[r],out=[];
+  for(const k in d.ifs){const i=d.ifs[k];out.push({net:n2ip(netOf(i.ip,i.pfx)),pfx:i.pfx,type:'C',ifc:k})}
+  const add=(net,pfx,nh,user)=>{if(!out.some(x=>x.net===net&&x.pfx===pfx))out.push({net,pfx,type:'S',nh,ifc:ifcFor(r,nh),user})};
+  const ex=(extra&&extra.routes&&extra.routes[r])||{};for(const c in ex){const [n,p]=c.split('/');add(n,+p,ex[c],true)}
+  for(const s of d.st)if(!(extra&&extra.hide&&extra.hide.includes(s.net+'/'+s.pfx)))add(s.net,s.pfx,s.nh);
+  return out}
+function lookup(r,dst,extra){let b=null;for(const x of routesOf(r,extra))if(netOf(dst,x.pfx)===ip2n(x.net)&&(!b||x.pfx>b.pfx))b=x;return b}
+function rNeighbors(r){const d=N.dev[r],out=[];for(const k in d.ifs)for(const x of segment(r,k)){const o=N.dev[x.dev];if(o.type==='router'&&o.ifs[x.port])out.push({nb:x.dev,nh:o.ifs[x.port].ip})}return out}
+function autoRoute(c){const [n,p]=c.split('/'),pfx=+p,net=ip2n(n),R=Object.keys(N.dev).filter(id=>N.dev[id].type==='router'),dist={},q=[];
+  R.forEach(r=>{if(Object.values(N.dev[r].ifs).some(i=>i.pfx===pfx&&netOf(i.ip,pfx)===net)){dist[r]=0;q.push(r)}});
+  while(q.length){const u=q.shift();for(const x of rNeighbors(u))if(!(x.nb in dist)){dist[x.nb]=dist[u]+1;q.push(x.nb)}}
+  for(const r of R){if(!dist[r])continue;const x=rNeighbors(r).find(y=>dist[y.nb]===dist[r]-1),d=N.dev[r];if(x&&!d.st.some(s=>s.net===n&&s.pfx===pfx))d.st.push({net:n,pfx,nh:x.nh})}}
+/* Envío de un paquete de src a dst siguiendo las reglas (guía 3.3). Devuelve la lista de acontecimientos:
+ pc · move{path} · router{dev,inIf,old,nw,pkt,ttlIn,m,nb,fail:'noroute'|'nohost'|'ttl',cloud} · deliver · lost · loop · nogw */
+function simulate(src,dst,extra){
+  const ev=[],S=N.dev[src],D=N.dev[dst],pkt={src:S.ip,dst:D.ip,ttl:64},mv=(a,b)=>ev.push({t:'move',path:l2path(a,b)||[a,b]});
+  if(netOf(S.ip,S.pfx)===netOf(pkt.dst,S.pfx)){const f={src:S.mac,dst:macOf(dst)};ev.push({t:'pc',dev:src,frame:f,pkt:{...pkt},direct:true,nb:dst});mv(src,dst);ev.push({t:'deliver',dev:dst,frame:f,pkt:{...pkt}});return ev}
+  const g=ipOwner(S.gw);if(!g||!N.dev[g.dev].ifs){ev.push({t:'nogw',dev:src});return ev}
+  let frame={src:S.mac,dst:macOf(g.dev,g.ifc)},r=g.dev,inIf=g.ifc;const seen=new Set();
+  ev.push({t:'pc',dev:src,frame:{...frame},pkt:{...pkt},gw:g.dev});mv(src,g.dev);
+  for(;;){const R=N.dev[r],base={t:'router',dev:r,inIf,old:{...frame}};
+    if(seen.has(r)){ev.push({t:'loop',dev:r});break}seen.add(r);
+    if(Object.values(R.ifs).some(i=>i.ip===pkt.dst)){ev.push({t:'deliver',dev:r,frame:{...frame},pkt:{...pkt}});break}
+    const m=lookup(r,pkt.dst,extra);if(!m){ev.push({...base,pkt:{...pkt},fail:'noroute'});break}
+    const ttlIn=pkt.ttl;pkt.ttl--;let to,toIfc;
+    if(m.type==='C'){const x=segment(r,m.ifc).find(y=>addrOf(y).ip===pkt.dst);if(x){to=x.dev;toIfc=x.port}}
+    else{const o=ipOwner(m.nh);if(o){to=o.dev;toIfc=o.ifc}}
+    if(!to){ev.push({...base,pkt:{...pkt},ttlIn,m,fail:'nohost'});break}
+    if(pkt.ttl<=0){ev.push({...base,pkt:{...pkt},ttlIn,m,fail:'ttl'});break}
+    if(N.dev[to].type==='cloud'){ev.push({...base,pkt:{...pkt},ttlIn,m,nb:to,cloud:true});mv(r,to);ev.push({t:'lost',dev:to});break}
+    const nf={src:R.ifs[m.ifc].mac,dst:macOf(to,toIfc)};ev.push({...base,nw:nf,pkt:{...pkt},ttlIn,m,nb:to});mv(r,to);
+    if(N.dev[to].type!=='router'){ev.push({t:'deliver',dev:to,frame:nf,pkt:{...pkt}});break}
+    frame=nf;r=to;inIf=toIfc}
+  return ev}
+
+/* ═══ §PDU ═══ Una PDU es {l2:{src,dst,type}, l3?:{src,dst,ttl,proto}, l4?:{proto,sport,dport,flags}, l7?:{app,text}, open?}.
+ En los textos, {PCA.mac}, {R1.G0/0.ip} o {SRV1.name} se sustituyen por el valor de la red del bloque. */
+function ref(p){const k=p.split('.'),d=N.dev[k[0]];if(!d)return null;if(k.length===3&&d.ifs&&d.ifs[k[1]])return d.ifs[k[1]][k[2]];return d[k[1]]??null}
+const val=s=>typeof s==='string'?s.replace(/\{([A-Za-z0-9_\-]+\.[^{}]+)\}/g,(m,k)=>{const v=ref(k);return v==null?m:v}):s;
+function eth(a,b,o){return Object.assign({l2:{src:macOf(a),dst:b==='*'?BCAST:macOf(b),type:'0x0800'}},o||{})}
+function pkt(a,b,o){o=o||{};const A=N.dev[a],B=N.dev[b],dip=B.ip||'',same=netOf(A.ip,A.pfx)===netOf(dip,A.pfx),g=ipOwner(A.gw);
+  const p={l2:{src:A.mac,dst:same?macOf(b):g?macOf(g.dev,g.ifc):'?',type:'0x0800'},l3:{src:A.ip,dst:dip,ttl:o.ttl||64,proto:o.dport?(o.l4==='udp'?17:6):1}};
+  if(o.dport)p.l4={proto:o.l4||'tcp',sport:o.sport||51000,dport:o.dport,flags:o.flags||''};
+  if(o.data)p.l7={app:o.app||'Datos',text:o.data};if(o.open)p.open=o.open;return p}
+const mkPdu=p=>typeof p==='function'?p():p;
+
+/* ═══ §DIBUJO ═══ */
+const portPt=(dev,port)=>{const d=N.dev[dev];return d.big&&port&&d.big.ports[port]?d.big.ports[port]:d.at};
+const linkEnds=L=>[portPt(L.a,L.pa),portPt(L.b,L.pb)];
+const linkBetween=(a,b)=>N.L.find(L=>(L.a===a&&L.b===b)||(L.a===b&&L.b===a));
+/* Punto de reposo de un sobre: sobre el cable sin pisar el equipo, su etiqueta ni su insignia (PC y servidor), dentro del switch grande o encima del equipo */
+function rest(id){const d=N.dev[id];
+  if(isHost(id)&&N.adj[id][0]){const L=N.adj[id][0].L,[e1,e2]=linkEnds(L),far=L.a===id?e2:e1,a=d.at,len=Math.hypot(far[0]-a[0],far[1]-a[1])||1,ux=(far[0]-a[0])/len,uy=(far[1]-a[1])/len;
+    for(let k=50;k<=len-25;k+=3){const x=a[0]+ux*k,y=a[1]+uy*k,dx=Math.abs(x-a[0]),dy=y-a[1];if((dx>62||Math.abs(dy)>42)&&(dx>82||dy<16||dy>76)&&(dx>77||dy<-76||dy>-24))return [x,y]}
+    const k=Math.min(95,len*.55);return [a[0]+ux*k,a[1]+uy*k]}
+  return d.big?d.at:[d.at[0],d.at[1]-40]}
+function anchors(a,b){const L=linkBetween(a,b),pa=L?(L.a===a?L.pa:L.pb):null,pb=L?(L.a===a?L.pb:L.pa):null,out=[],A=N.dev[a],Bd=N.dev[b];
+  if(A.big&&pa&&A.big.ports[pa])out.push(A.big.ports[pa]);else if(!isHost(a))out.push(A.at);
+  if(Bd.big&&pb&&Bd.big.ports[pb])out.push(Bd.big.ports[pb]);else if(!isHost(b))out.push(Bd.at);return out}
+function routeH(path){const pts=[rest(path[0])],pair=[],push=(p,i)=>{const l=pts[pts.length-1];if(l[0]===p[0]&&l[1]===p[1])return;pts.push(p);pair.push(i)};
+  for(let i=1;i<path.length;i++){if(i>1&&N.dev[path[i-1]].big)push(N.dev[path[i-1]].at,i-1);anchors(path[i-1],path[i]).forEach(p=>push(p,i-1))}
+  push(rest(path[path.length-1]),path.length-2);return {pts,pair}}
+const route=path=>routeH(path).pts;
+function polyLen(p){let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L}
+function ptAt(p,t){const L=polyLen(p)*t;let acc=0;for(let i=1;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(acc+s>=L){const k=s?(L-acc)/s:0;return {pt:[p[i-1][0]+(p[i][0]-p[i-1][0])*k,p[i-1][1]+(p[i][1]-p[i-1][1])*k],seg:i-1}}acc+=s}return {pt:p[p.length-1],seg:Math.max(0,p.length-2)}}
+const ARROWS='<g stroke="#9cc7ff" stroke-width="2.2" fill="none" stroke-linecap="round" transform="scale(.82)"><path d="M-14-14l9 9M-14-14h7M-14-14v7"/><path d="M14 14l-9-9M14 14h-7M14 14v-7"/><path d="M14-14l-9 9M14-14h-7M14-14v7"/><path d="M-14 14l9-9M-14 14h7M-14 14v-7"/></g>';
+function devSVG(id){const d=N.dev[id],[x,y]=d.at,nm=esc(d.name),g=(cls,inner)=>`<g class="node ${cls}" data-node="${id}" transform="translate(${x},${y})"><title>${nm}</title>${inner}</g>`;
+  const lab=`<text class="nlabel" y="44">${nm}</text><text class="nip" y="60">${d.ip}</text>`,hit='<rect x="-46" y="-32" width="92" height="100" fill="transparent"/>',
+    pcI=c=>`<rect class="mon" x="-30" y="-26" width="60" height="40" rx="4"/><rect class="scr" x="-25" y="-21" width="50" height="30" rx="2"/><text x="-18" y="-1" style="fill:${c};font:700 11px var(--mono)">&gt;_</text><rect x="-5" y="14" width="10" height="7" fill="#9a9aa3"/><rect x="-15" y="21" width="30" height="3" rx="1.5" fill="#9a9aa3"/>`;
+  if(d.type==='attacker')return g('atk',hit+pcI('#ff5c5c')+lab);
+  if(d.type==='iot'){const I={
+    cam:`<path d="M-8 4v12M-18 18h20" stroke="#9a9aa3" stroke-width="3" stroke-linecap="round"/><rect class="mon" x="-26" y="-16" width="38" height="22" rx="5"/><circle class="scr" cx="14" cy="-5" r="9" style="stroke:#9a9aa3;stroke-width:2"/><circle cx="14" cy="-5" r="3.2" fill="#4a90f0"/><circle cx="-18" cy="-9" r="2.2" fill="#ef4444"/>`,
+    tv:`<path d="M-12 23h24M0 16v7" stroke="#9a9aa3" stroke-width="3" stroke-linecap="round"/><rect class="mon" x="-32" y="-24" width="64" height="40" rx="3"/><rect class="scr" x="-28" y="-20" width="56" height="32" rx="2"/>`,
+    pc:pcI('#4ec931'),
+    rtr:`<path d="M-16 -2l-6-20M16 -2l6-20" stroke="#9a9aa3" stroke-width="3" stroke-linecap="round"/><rect class="mon" x="-28" y="-4" width="56" height="20" rx="5"/><g fill="#4ec931"><circle cx="-16" cy="6" r="2"/><circle cx="-8" cy="6" r="2"/><circle cx="0" cy="6" r="2"/></g>`,
+    nas:`<rect class="tower" x="-20" y="-24" width="40" height="44" rx="4"/><g fill="#55555f"><rect x="-14" y="-17" width="28" height="7" rx="1.5"/><rect x="-14" y="-6" width="28" height="7" rx="1.5"/></g><circle cx="10" cy="12" r="2.4" fill="#4ec931"/>`};
+    return g('',hit+(I[d.icon]||I.pc)+lab)}
+  if(d.type==='pc')return g('',`<rect x="-46" y="-32" width="92" height="100" fill="transparent"/><rect class="mon" x="-30" y="-26" width="60" height="40" rx="4"/><rect class="scr" x="-25" y="-21" width="50" height="30" rx="2"/><text x="-18" y="-1" style="fill:#4ec931;font:700 11px var(--mono)">&gt;_</text><rect x="-5" y="14" width="10" height="7" fill="#9a9aa3"/><rect x="-15" y="21" width="30" height="3" rx="1.5" fill="#9a9aa3"/><text class="nlabel" y="42">${nm}</text><text class="nip" y="58">${d.ip}</text>`);
+  if(d.type==='server')return g('',`<rect x="-46" y="-30" width="92" height="98" fill="transparent"/><rect class="tower" x="-17" y="-25" width="34" height="50" rx="4"/><g fill="#55555f"><rect x="-11" y="-17" width="22" height="4" rx="1"/><rect x="-11" y="-9" width="22" height="4" rx="1"/><rect x="-11" y="-1" width="22" height="4" rx="1"/></g><circle cx="8" cy="15" r="2.6" fill="#4ec931"/><text class="nlabel" y="44">${nm}</text><text class="nip" y="60">${d.ip}</text>`);
+  if(d.type==='router')return g('',`<circle class="rt" r="24"/>${ARROWS}<text class="nlabel" y="44">${nm}</text>`);
+  if(d.type==='cloud')return g('',`<path class="cloud" d="M-58 22 a20 20 0 0 1 4-38 a28 28 0 0 1 50-10 a24 24 0 0 1 40 12 a20 20 0 0 1-2 36 z"/><text class="nlabel" x="2" y="8" style="font-size:13px;fill:#cfd3dc">${nm}</text>`);
+  if(d.big){const {w,h}=d.big,x0=x-w/2,y0=y-h/2;let s=`<rect class="swbody" x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="9"/><g stroke="#6a6a74" stroke-width="2" fill="none"><path d="M-13 -7h26m-6-5 6 5-6 5"/><path d="M13 7h-26m6-5-6 5 6 5"/></g><text class="nlabel" y="${Object.values(d.big.ports).some(q=>Math.abs(q[1]-y0)<2)?h/2+18:-h/2-10}" style="font-size:13px">${nm} · Switch</text>`;
+    for(const p in d.big.ports){const [px,py]=d.big.ports[p],rx=px-x,ry=py-y;let tx=rx,ty=ry+4,anc='middle';if(Math.abs(px-x0)<2){tx=rx+13;anc='start'}else if(Math.abs(px-x0-w)<2){tx=rx-13;anc='end'}else ty=py<y?ry+21:ry-12;s+=`<text class="plabel" x="${tx}" y="${ty}" text-anchor="${anc}">${esc(p)}</text>`}
+    return g('',s)}
+  return g('',`<rect class="sw ${d.type==='hub'?'hub':''}" x="-34" y="-13" width="68" height="26" rx="5"/><g stroke="#6a6a74" stroke-width="1.6" fill="none"><path d="M-22-3h14m-4-3 4 3-4 3"/><path d="M22 3H8m4-3-4 3 4 3"/></g><text class="nlabel" y="32" style="font-size:12px;fill:#9a9aa3">${nm}</text>`)}
+function drawStatic(){
+  let z='';for(const Z of N.zones){const [x,y,w,h]=Z.at;z+=`<rect class="zone ${Z.core?'core':''}${Z.bad?' bad':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="16"/><text class="zlabel ${Z.core?'core':''}${Z.bad?' bad':''}" x="${x+12}" y="${y+20}">${esc(Z.name)}${Z.sub?` <tspan class="n">${esc(Z.sub)}</tspan>`:''}</text>`}
+  for(const T of N.labels)z+=`<text class="netlbl" x="${T.at[0]}" y="${T.at[1]}">${esc(T.t)}</text>`;
+  if(N.legend){const [lx,ly]=N.legendAt;z+='<g class="lgd">'+N.legend.map(([k,t],i)=>(k==='atk'?`<g class="fbox" transform="translate(${lx+6},${ly+i*22-4})"><rect x="-8" y="-6" width="16" height="12" rx="2"/></g>`:`<circle cx="${lx+6}" cy="${ly+i*22-4}" r="5" fill="${FCOL[k]}"/>`)+`<text x="${lx+18}" y="${ly+i*22}">${esc(t)}</text>`).join('')+'</g>'}
+  $('gZones').innerHTML=z;
+  $('gLinks').innerHTML=N.L.map(L=>{const [a,b]=linkEnds(L);return `<line class="link ${L.wan?'wan':''}" data-l="${lkey(L.a,L.b)}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`}).join('');
+  $('gStatic').innerHTML=Object.keys(N.dev).map(devSVG).join('')}
+function clearDyn(){['gFlow','gFlowX','gInfect','gInfTag','gPath','gRoutes','gPorts','gTags','gPanels','gStatus','gProc','gBadges','gTok','gFrames','gAnim','gLegend'].forEach(g=>$(g).innerHTML='');setPassed([]);hideCo()}
+function setPassed(p){document.querySelectorAll('#gLinks .link').forEach(l=>{l.classList.remove('sig');l.classList.toggle('passed',p.includes(l.dataset.l))})}
+function renderPorts(states,pick){let h='';for(const id in N.dev){const d=N.dev[id];if(!d.big)continue;for(const p in d.big.ports){const [x,y]=d.big.ports[p],st=(states&&states[id+'.'+p])||'',pk=pick===id;
+  h+=`<rect class="port ${st} ${pk?'pick':''}" ${pk?`data-port="${esc(p)}"`:''} x="${x-7}" y="${y-7}" width="14" height="14" rx="2"/>`;if(st==='learn')h+=`<rect class="ring" x="${x-7}" y="${y-7}" width="14" height="14" rx="2"/>`}}$('gPorts').innerHTML=h}
+function tagPos(dev,port){const d=N.dev[dev];if(d.big.tags&&d.big.tags[port])return d.big.tags[port];const pp=d.big.ports[port],x=N.adj[dev].find(a=>a.port===port),far=x?N.dev[x.nb].at:[pp[0],pp[1]-80],dx=far[0]-pp[0],dy=far[1]-pp[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,k=Math.min(45,L*.35),m=[pp[0]+ux*k,pp[1]+uy*k];
+  let px=-uy,py=ux;const c=d.at;if(Math.hypot(m[0]+px*30-c[0],m[1]+py*30-c[1])>Math.hypot(m[0]-px*30-c[0],m[1]-py*30-c[1])){px=-px;py=-py}return [m[0]+px*22,m[1]+py*22]}
+const BADGE={steps:['✓ Acepta','✗ Ignora'],auto:['✓ Recibido','✗ Descartado'],build:['✓','✗']};
+function renderBadges(b,kind){let h='';const L=BADGE[kind||'steps'];for(const id in b){const d=N.dev[id];if(!d)continue;const v=b[id],o=typeof v==='object'?v:{k:v==='ok'?'ok':'x',t:v==='ok'?L[0]:L[1]},ok=o.k==='ok',t=o.t,w=Math.max(30,t.length*7.6+16),c=isHost(id)?[d.at[0],d.at[1]-50]:[d.at[0],d.at[1]-(d.big?d.big.h/2+18:72)];
+  h+=`<g class="badge ${o.k==='warn'?'warn':ok?'ok':'x'}"><rect x="${c[0]-w/2}" y="${c[1]-12}" width="${w}" height="24" rx="12"/><text x="${c[0]}" y="${c[1]+4.5}">${t}</text></g>`}$('gBadges').innerHTML=h}
+function frameSVG(f,pt,cls){const [x,y]=pt,k=f.k||'trama',lbl=f.lbl||(k==='paquete'?'Paquete':'Trama'),w=Math.max(60,Math.round(lbl.length*7.2+14));
+  let h=`<g class="frame ${k} ${cls||''} ${f.mark==='x'?'x':''}" data-frame="${f.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">`;
+  if(f.pulse)h+=`<rect class="pl" x="${-w/2-6}" y="-17" width="${w+12}" height="34" rx="7"/>`;
+  h+=`<rect class="fb" x="${-w/2}" y="-12" width="${w}" height="24" rx="4"/><text y="4.5">${esc(lbl)}</text>`;
+  if(f.mark)h+=`<circle cx="${w/2}" cy="-12" r="10" fill="${f.mark==='ok'?'#2ea043':'#c62828'}"/><text x="${w/2}" y="-7.5" style="font-size:13px">${f.mark==='ok'?'✓':'✗'}</text>`;
+  return h+'</g>'}
+function tokPos(id){const d=N.dev[id],[x,y]=d.at;if(d.big)return d.at;if(!isHost(id))return [x,y-(d.type==='router'?42:30)];
+  const L=N.adj[id][0]&&N.adj[id][0].L;if(!L)return [x,y-46];const [e1,e2]=linkEnds(L),f=L.a===id?e2:e1;return [x+(f[0]>=x?62:-62),y+(f[1]>y?-16:12)]}
+const TOKL={datos:'Datos',segmento:'Segmento',paquete:'Paquete',trama:'Trama',bits:'0110…'};
+function tokSVG([x,y],k){const w=k==='segmento'?70:62;return `<g class="tok ${k}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="4"/><text y="4">${TOKL[k]}</text></g>`}
+/* Señal eléctrica (bits) que recorre un camino; marca los enlaces por los que pasa */
+function signalAnim(path,passed){return new Promise((res,rej)=>{const {pts,pair}=routeH(path),L=polyLen(pts),dur=Math.max(900,L/0.28),tok=animTok;let el=0,last=performance.now();
+  const links=[...document.querySelectorAll('#gLinks .link')];
+  function f(now){if(tok!==animTok){rej(ABORT);return}const dt=now-last;last=now;if(!paused)el+=dt*spdMul;const t=Math.min(1,el/dur),q=ptAt(pts,t),hop=pair[q.seg]||0;
+    links.forEach(l=>{const i=path.findIndex((p,j)=>j<path.length-1&&lkey(p,path[j+1])===l.dataset.l);l.classList.toggle('sig',i===hop);if(i>=0&&i<hop){l.classList.add('passed');if(passed&&!passed.includes(l.dataset.l))passed.push(l.dataset.l)}});
+    $('gTok').innerHTML=tokSVG([q.pt[0],q.pt[1]-14],'bits');
+    if(t<1)requestAnimationFrame(f);else{for(let j=0;j<path.length-1;j++){const k=lkey(path[j],path[j+1]);if(passed&&!passed.includes(k))passed.push(k)}links.forEach(l=>{if(l.classList.contains('sig')){l.classList.remove('sig');l.classList.add('passed')}});res()}}
+  requestAnimationFrame(f)})}
+
+/* ═══ §BANCO ═══ Escena del banco: {dev,title,ph,phk,u:{eth,ip,tcp,data,fcs,bits},dim,draft,stack:{cur,dir,router,known},msg,app,appName,dataText} */
+const LAY=[[7,'Aplicación','Datos','l7'],[6,'Presentación','',''],[5,'Sesión','',''],[4,'Transporte','Segmento','l4'],[3,'Red','Paquete','l3'],[2,'Enlace','Trama','l2'],[1,'Física','Bits','l1']];
+const kindOf=u=>u.bits?'bits':u.eth?'trama':u.ip?'paquete':u.tcp?'segmento':u.data?'datos':null;
+const full=f=>({eth:{dst:f.dmac,src:f.smac},ip:{src:f.src,dst:f.dst,ttl:64},tcp:{sport:f.sport,dport:f.dport},data:true,fcs:true});
+const strip=(u,keys)=>{const c={...u};keys.forEach(k=>{c[k]=null;if(k==='eth')c.fcs=false});c.bits=false;return c};
+function fv(l,v,ph){const e=v===''||v==null;return `<div class="f"><span>${l}</span><b class="${e?'ph0':''}">${e?(ph||'—'):esc(v)}</b></div>`}
+function hdrHTML(k,v,draft){const d=draft?' draft':'';
+  if(k==='eth')return `<div class="h h-eth own${d}"><small>Cabecera Ethernet</small>${fv('MAC destino',v.dst,'?')}${fv('MAC origen',v.src,'?')}<div class="au">Tipo 0x0800 (IPv4)</div></div>`;
+  if(k==='ip')return `<div class="h h-ip own${d}"><small>Cabecera IPv4</small>${fv('IP origen',v.src,'?')}${fv('IP destino',v.dst,'?')}<div class="au">TTL ${v.ttl??64} · Protocolo 6 (TCP)</div></div>`;
+  return `<div class="h h-tcp own${d}"><small>Cabecera TCP</small>${fv('Puerto origen',v.sport,'?')}${fv('Puerto destino',v.dport,'?')}</div>`}
+function bitsOf(u){const s=[u.eth&&u.eth.dst,u.eth&&u.eth.src,u.ip&&u.ip.src,u.ip&&u.ip.dst,u.tcp&&u.tcp.sport,u.tcp&&u.tcp.dport,'data'].join('|');let o='';for(let i=0;i<s.length&&o.length<230;i++)o+=s.charCodeAt(i).toString(2).padStart(8,'0')+' ';return o+'…'}
+function pduHTML(b){const u=b.u||{};
+  if(u.bits)return `<div class="bits"><small>BITS · CAPA 1 · SEÑAL ELÉCTRICA</small>${bitsOf(u)}</div>`;
+  if(!u.data)return `<div class="empty">Aquí verás cómo se construye la unidad de datos (PDU) capa a capa.</div>`;
+  const dr=b.draft,dv=b.draftVal||{};let inner=`<div class="h h-data"><small>Datos (${esc(b.appName||'aplicación')})</small><pre>${esc(b.dataText||'')}</pre></div>`;
+  const wrap=(k,cls,lbl,content,draft)=>`<div class="u u-${cls}${draft?' draftu':''}${b.dim===k?' dim':''}${b.enter&&b.enter.includes(k)?' enter':''}" data-k="${k}"><span class="ut">${lbl}</span>${content}</div>`;
+  if(u.tcp||dr==='tcp')inner=wrap('tcp','segmento','Segmento',hdrHTML('tcp',dr==='tcp'?dv:u.tcp,dr==='tcp')+inner,dr==='tcp');
+  if(u.ip||dr==='ip')inner=wrap('ip','paquete','Paquete',hdrHTML('ip',dr==='ip'?dv:u.ip,dr==='ip')+inner,dr==='ip');
+  if(u.eth||dr==='eth')inner=wrap('eth','trama','Trama',hdrHTML('eth',dr==='eth'?dv:u.eth,dr==='eth')+inner+`<div class="h h-fcs own${dr==='eth'?' draft':''}"><small>FCS</small></div>`,dr==='eth');
+  return inner}
+function stackHTML(st){st=st||{};let h='';
+  for(const [n,name,pn,cl] of LAY){const off=n===5||n===6,off2=st.router&&n>=4&&!off,shown=pn&&(!st.known||st.known.includes(n))?pn:(pn?'?':'—');
+    h+=`<div class="lay ${off?'off':''} ${off2?'off2':''} ${st.cur===n?'cur '+cl:''}"><span class="num">${n}</span><span>${name}</span><span class="pn">${shown}</span>${st.cur===n&&st.dir?`<span class="arr">${st.dir==='down'?'↓':'↑'}</span>`:''}</div>`}
+  return h+`<div class="stnote">${st.router?'Un router solo trabaja hasta la capa 3.':'En TCP/IP, las capas 5 y 6 forman parte de la aplicación.'}</div>`}
+let curBench=null;
+async function renderBench(b,animate){b=b||{};const prev=curBench,tok=animTok;
+  if(animate&&prev&&prev.u&&b.u&&!prev.u.bits&&!b.u.bits){const gone=['eth','ip','tcp'].filter(k=>prev.u[k]&&!b.u[k]);
+    if(gone.length){gone.forEach(k=>{const el=document.querySelector(`#bPdu [data-k="${k}"]`);if(el)el.classList.add('peel')});await sleep(700/spdMul);if(tok!==animTok)return}
+    b={...b,enter:['eth','ip','tcp'].filter(k=>!prev.u[k]&&b.u[k])}}
+  $('bTitle').textContent=b.title||'';$('bPh').textContent=b.ph||'';$('bPh').className='ph '+(b.phk||'');$('bPh').style.display=b.ph?'':'none';
+  $('bStack').innerHTML=stackHTML(b.stack);$('bPdu').innerHTML=pduHTML(b);$('bMsg').innerHTML=(b.msg||'')+(b.app?`<div class="app">${b.app}</div>`:'');
+  curBench={...b,enter:null}}
+/* Genera los pasos de un recorrido de encapsulado completo de src a dst (emisor 7→1, cada router 2→3→2, receptor 2→7).
+ Úsalo en un bloque con bench:true así: steps:()=>encapTour('PC1','SRV',{app:'FTP',data:'RETR apuntes.pdf',sport:50122,dport:21}) */
+function encapTour(src,dst,o){
+  const ev=simulate(src,dst,o.extra),S=N.dev[src],D=N.dev[dst],pcE=ev.find(e=>e.t==='pc'),app=o.app||'aplicación',D0={appName:app,dataText:o.data||''};
+  const f={sport:o.sport||51000,dport:o.dport||80,src:S.ip,dst:D.ip,smac:pcE.frame.src,dmac:pcE.frame.dst},u0=full(f),steps=[],svc=(D.ports||[]).find(p=>p[0]===f.dport);
+  const BS=(dev,title,ph,u,stack,msg,x)=>Object.assign({dev,title,ph,u,stack,msg},D0,x||{}),st=(text,seq)=>steps.push({ph:P1,text,seq});
+  const em=(ph,u,cur,msg,x)=>BS(src,'Pila de '+S.name+' (emisor)',ph,u,{cur,dir:'down'},msg,x),G=pcE.gw?N.dev[pcE.gw]:null;
+  steps.push({ph:P1,start:true,text:`Vas a ver el <b>encapsulamiento</b> con un ejemplo: <b>${S.name}</b> envía datos de <b>${esc(app)}</b> a <b>${D.name}</b>${G?', que está en otra red':''}.<br><br>Abajo tienes el <b>banco de encapsulado</b>: a la izquierda la pila de capas y a la derecha la unidad de datos (PDU) que se va construyendo.<br><br>Haz clic en los equipos para ver su IP, su MAC y, en los servidores, sus puertos abiertos.`,seq:[{bench:em('Preparado',{},null,'Pulsa <b>Iniciar</b> para empezar.')}]});
+  st(`<b>Capa 7 · Aplicación.</b> La aplicación de ${S.name} crea los <b>datos</b>.<br><br>Las capas 6 y 5 no añaden nada en TCP/IP: forman parte de la aplicación.`,[{tok:{at:src,kind:'datos'}},{bench:em('Capa 7 · Aplicación',{data:true},7,'La aplicación crea los <b>datos</b>.')}]);
+  st(`<b>Capa 4 · Transporte.</b> TCP añade su cabecera con los <b>puertos</b>: así se forma un <b>segmento</b>.<br>• <b>Puerto destino ${f.dport}</b>: el de la aplicación en el servidor${svc?' ('+svc[1]+')':''}.<br>• <b>Puerto origen ${f.sport}</b>: uno efímero (49152–65535) que elige ${S.name} para reconocer la respuesta.`,[{tok:{at:src,kind:'segmento'}},{bench:em('Capa 4 · Transporte',{tcp:u0.tcp,data:true},4,'Datos + cabecera TCP = <b>segmento</b>.')}]);
+  st(`<b>Capa 3 · Red.</b> IP añade su cabecera con las <b>direcciones IP</b>: así se forma un <b>paquete</b>.<br>• <b>IP origen</b>: la de ${S.name} (${S.ip}).<br>• <b>IP destino</b>: la de ${D.name} (${D.ip}). No cambiará en todo el viaje.<br>El TTL empieza en 64.`,[{tok:{at:src,kind:'paquete'}},{bench:em('Capa 3 · Red',{ip:u0.ip,tcp:u0.tcp,data:true},3,'Segmento + cabecera IP = <b>paquete</b>.')}]);
+  st(`<b>Capa 2 · Enlace.</b> Ethernet añade su cabecera con las <b>direcciones MAC</b> y una cola (FCS) para detectar errores: así se forma una <b>trama</b>.<br>• <b>MAC origen</b>: la de ${S.name}.<br>• <b>MAC destino</b>: ${G?`¡no es la de ${D.name}! Está en otra red, así que la trama va a la <b>puerta de enlace</b> (${G.name}, ${S.gw}). La MAC solo sirve para el salto actual.`:`la de ${D.name}, que está en la misma red.`}`,[{tok:{at:src,kind:'trama'}},{bench:em('Capa 2 · Enlace',{...u0},2,'Paquete + cabecera Ethernet + FCS = <b>trama</b>.')}]);
+  st(`<b>Capa 1 · Física.</b> La tarjeta de red convierte la trama en <b>bits</b> y los bits en <b>señal eléctrica</b>, que viaja por el cable.`,[{tok:{at:src,kind:'bits'}},{bench:em('Capa 1 · Física',{...u0,bits:true},1,'La trama se convierte en <b>bits</b> → señal eléctrica.')}]);
+  let u=u0,ttl=64,path=[src];
+  for(const e of ev){
+    if(e.t==='move'){path=e.path;continue}
+    if(e.t==='router'&&!e.fail&&!e.cloud){const R=N.dev[e.dev],m=e.m,nb=N.dev[e.nb],rt=(ph,uu,stk,msg,x)=>BS(e.dev,'Dentro de '+R.name+' (router)',ph,uu,Object.assign({router:true},stk),msg,Object.assign({dim:'tcp'},x||{}));
+      steps.push({ph:P1,text:`La señal llega a <b>${R.name}</b>${path.length>2?' (el switch solo mira la MAC y la reenvía)':''}, que la convierte otra vez en una trama. Mira la <b>MAC de destino</b>: es la de su interfaz ${e.inIf}, así que <b>acepta</b> la trama.<br><br>Fíjate en que el router no abre el segmento: no le hace falta.`,
+        seq:[{signal:{path}},{tok:{at:e.dev,kind:'trama'}},{bench:rt('Recibe la trama',{...u},{cur:2,dir:'up'},`MAC destino = la de mi interfaz ${e.inIf} → <b>acepto</b> la trama.`)}]});
+      ttl--;const via=m.type==='C'?`esa red (${m.net}/${m.pfx}) está <b>conectada directamente</b> a su interfaz ${m.ifc}: se la puede entregar a ${nb.name}`:`la busca en su tabla de rutas y decide enviarla a <b>${nb.name}</b> (siguiente salto ${m.nh})`;
+      st(`<b>Desencapsula</b> hasta la capa 3: quita la cabecera Ethernet y se queda con el <b>paquete</b>. Lee la <b>IP de destino</b> (${D.ip}): ${via}. Resta 1 al TTL: ${ttl}.`,[{tok:{at:e.dev,kind:'paquete'}},{bench:rt('Desencapsula · capa 3',strip({...u,ip:{...u.ip,ttl}},['eth']),{cur:3,dir:'up'},`IP destino ${D.ip} → ${m.type==='C'?'red conectada a '+m.ifc:'siguiente salto '+m.nh} → <b>${nb.name}</b>.`)}]);
+      u={...u,eth:{dst:e.nw.dst,src:e.nw.src},ip:{...u.ip,ttl},fcs:true};
+      st(`<b>Encapsula</b> otra vez: mete el paquete en una <b>trama nueva</b> con MAC origen = su interfaz ${m.ifc} y MAC destino = la de ${nb.name}. Las IP no cambian; las MAC, sí.`,[{tok:{at:e.dev,kind:'trama'}},{bench:rt('Encapsula · trama nueva',{...u},{cur:2,dir:'down'},'Trama nueva hacia '+nb.name+'.',{phk:'l2'})}]);continue}
+    if(e.t==='deliver'){const rv=(ph,uu,cur,msg,x)=>BS(dst,'Pila de '+D.name+' (receptor)',ph,uu,{cur,dir:'up'},msg,x);
+      steps.push({ph:P1,text:`La señal llega a <b>${D.name}</b>${path.length>2?', pasando por el switch, que solo mira la MAC':''}. Empieza el <b>desencapsulado</b>, de abajo arriba. Capa 2: la MAC de destino es la suya.`,seq:[{signal:{path}},{tok:{at:dst,kind:'trama'}},{bench:rv('Capa 2 · acepta la trama',{...u},2,'MAC destino = la mía → quito la cabecera Ethernet.')}]});
+      st(`<b>Capa 3.</b> La IP de destino (${D.ip}) es la suya: el paquete ha llegado. Quita la cabecera IP y se queda con el <b>segmento</b>.`,[{tok:{at:dst,kind:'paquete'}},{bench:rv('Capa 3 · IP correcta',strip(u,['eth']),3,'IP destino = la mía → quito la cabecera IP.')}]);
+      st(`<b>Capa 4.</b> El <b>puerto de destino ${f.dport}</b> le dice a qué aplicación va${svc?': al servicio <b>'+svc[1]+'</b>, que escucha en ese puerto':''}. Quita la cabecera TCP.`,[{tok:{at:dst,kind:'segmento'}},{bench:rv('Capa 4 · puerto '+f.dport,strip(u,['eth','ip']),4,`Puerto destino ${f.dport} → aplicación <b>${svc?svc[1]:esc(app)}</b> → quito la cabecera TCP.`)}]);
+      st(`<b>Capa 7.</b> Los datos llegan a la aplicación.<br><br><b>Resumen:</b> al bajar por la pila, cada capa <b>añade</b> su cabecera (encapsula); al subir, cada capa <b>quita</b> la suya (desencapsula). Los routers solo llegan a la capa 3; el destino, hasta la 7.`,[{tok:{at:dst,kind:'datos'}},{badge:{[dst]:'ok'}},{bench:rv('Capa 7 · ¡entregado!',{data:true},7,'La aplicación recibe los datos.',{phk:'good',app:'✓ '+(svc?'Servicio '+svc[1]+' (puerto '+f.dport+')':esc(app))})}]);}
+  }
+  return steps}
+
+/* ═══ §BOCADILLO ═══ */
+let animTok=0,playing=false,paused=false,autoPaused=false,spdMul=1,speed=1;
+const ABORT={abort:true};
+async function W(ms){const tok=animTok;let left=ms;while(left>0){if(tok!==animTok)throw ABORT;await sleep(30);if(!paused)left-=30*speed*spdMul}if(tok!==animTok)throw ABORT}
+let coDev=null;
+const kv=(k,v,cls)=>`<div class="kv"><span>${k}</span><span class="v ${cls||''}">${v}</span></div>`;
+const l2HTML=f=>`<small>CABECERA ETHERNET (MAC)</small>${kv('Destino',f.dst)}${kv('Origen',f.src)}`;
+const l3HTML=p=>`<small>PAQUETE IPv4</small>${kv('Origen',p.src)}${kv('Destino',p.dst)}${kv('TTL',p.ttl,'ttl')}`;
+function showCo(dev,title,frame,pk,l2gone){const co=$('co');coDev=dev;co.style.setProperty('--spd',speed*spdMul);
+  co.innerHTML=`<div class="co-t"><b>${esc(title)}</b><span class="co-ph" id="coPh"></span></div><div class="cpdu"><div class="pl2 ${l2gone?'gone':''}" id="coL2">${frame?l2HTML(frame):''}</div><div class="pl3" id="coL3">${l3HTML(pk)}</div></div><div class="co-msg" id="coMsg"></div>`;
+  co.classList.add('show');placeCo()}
+function phase(txt,msg,k){$('coPh').textContent=txt;$('coPh').className='co-ph '+(k||'');$('coMsg').innerHTML=msg;placeCo()}
+function hideCo(){$('co').classList.remove('show');coDev=null}
+function placeCo(){if(!coDev)return;const svg=$('topo'),co=$('co'),stage=$('stage'),pt=svg.createSVGPoint();[pt.x,pt.y]=N.dev[coDev].at;
+  const p=pt.matrixTransform(svg.getScreenCTM()),sr=stage.getBoundingClientRect(),vr=svg.getBoundingClientRect(),x=p.x-sr.left,y=p.y-sr.top,w=co.offsetWidth,h=co.offsetHeight;
+  let left=x<(vr.left+vr.right)/2-sr.left?x+40:x-40-w,top=y-h/2;left=Math.max(vr.left-sr.left+4,Math.min(vr.right-sr.left-w-4,left));top=Math.max(vr.top-sr.top+4,Math.min(vr.bottom-sr.top-h-4,top));
+  co.style.left=left+'px';co.style.top=top+'px'}
+window.addEventListener('resize',placeCo);
+/* Escena de la reproducción: caminos recorridos, sobre, equipo que procesa e insignias */
+let ASC={path:{},env:null,badges:{},proc:null};
+const blankASC=()=>({path:{},env:null,badges:{},proc:null});
+function renderAuto(){const B=curB();let h='';
+  for(const k in ASC.path){const [a,b]=k.split('|'),L=linkBetween(a,b);if(!L)continue;const [p,q]=linkEnds(L);h+=`<line class="plink ${ASC.path[k]}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`}
+  $('gPath').innerHTML=h;
+  $('gRoutes').innerHTML=B.type==='config'?routeArrows(B):'';
+  $('gProc').innerHTML=ASC.proc?`<circle class="proc" cx="${N.dev[ASC.proc].at[0]}" cy="${N.dev[ASC.proc].at[1]}" r="26"/>`:'';
+  renderBadges(ASC.badges,'auto');
+  const e=ASC.env;$('gTok').innerHTML=e?frameSVG({id:'env',k:e.kind,mark:e.mark},e.pt||rest(e.at),'env'):'';
+  const [vw,vh]=N.view;let lg='<g class="legend">';
+  if(B.type==='config')B.targets.forEach((t,i)=>{const x=vw/2-B.targets.length*110+i*220+20,c=t.color||'#c678dd';lg+=`<line x1="${x}" y1="${vh-14}" x2="${x+34}" y2="${vh-14}" stroke="${c}" stroke-width="3"/><polygon points="${x+44},${vh-14} ${x+34},${vh-19} ${x+34},${vh-9}" fill="${c}"/><text x="${x+52}" y="${vh-9}">Ruta hacia ${esc(N.dev[t.dst].name)}</text>`});
+  else lg+=`<rect x="${vw/2-200}" y="${vh-23}" width="40" height="18" rx="4" fill="#E95420"/><text x="${vw/2-152}" y="${vh-9}">Trama (capa 2)</text><rect x="${vw/2+20}" y="${vh-23}" width="40" height="18" rx="4" fill="#4a90f0"/><text x="${vw/2+68}" y="${vh-9}">Paquete (capa 3)</text>`;
+  $('gLegend').innerHTML=lg+'</g>'}
+function moveEnv(path){return new Promise((res,rej)=>{const {pts,pair}=routeH(path),L=polyLen(pts),dur=Math.max(550,L/0.40),tok=animTok;let el=0,last=performance.now();
+  function f(now){if(tok!==animTok){rej(ABORT);return}const dt=now-last;last=now;if(!paused)el+=dt*speed*spdMul;const t=Math.min(1,el/dur),q=ptAt(pts,t),hop=pair[q.seg]||0;
+    for(let i=0;i<hop;i++)ASC.path[lkey(path[i],path[i+1])]='ok';ASC.env={pt:q.pt,kind:'trama'};
+    if(t>=1){for(let i=0;i<path.length-1;i++)ASC.path[lkey(path[i],path[i+1])]='ok';ASC.env={at:path[path.length-1],kind:'trama'};renderAuto();res();return}
+    renderAuto();requestAnimationFrame(f)}
+  requestAnimationFrame(f)})}
+let chain=[],ttlC=64,framesC=0;
+const nm=id=>N.dev[id].name;
+function addChain(t,c){chain.push({t,c});updLive()}
+function markChainLast(c){const l=chain[chain.length-1];if(l)l.c=c||'';updLive()}
+function updLive(){const el=$('chain');if(el)el.innerHTML=chain.map(c=>`<span class="${c.c}">${esc(c.t)}</span>`).join('<i>→</i>');const a=$('lttl');if(a)a.textContent=ttlC;const b=$('lfr');if(b)b.textContent=framesC}
+function setLive(t){const el=$('live');if(el)el.innerHTML=t}
+const liveHTML=()=>`<div class="g-lbl">RECORRIDO</div><div class="chain" id="chain"></div><div class="stats"><span>TTL: <b id="lttl">${ttlC}</b></span><span>Tramas distintas: <b id="lfr">${framesC}</b></span></div><div class="hint" id="live"></div>`;
+const controlsHTML=()=>`<div class="g-act"><button class="gbtn" id="gSpd">Velocidad ×${spdMul}</button><button class="gbtn main" id="gPause">${paused?'Continuar ▶':'Pausa ❚❚'}</button></div>`;
+async function pcPhase(e){addChain(nm(e.dev),'cur');ASC.env={at:e.dev,kind:'paquete'};renderAuto();
+  showCo(e.dev,nm(e.dev)+' prepara el envío',null,e.pkt,true);
+  phase('Crea el paquete',`Crea un <b>paquete IP</b>: origen <b>${e.pkt.src}</b> (su IP), destino <b>${e.pkt.dst}</b>. El TTL empieza en ${e.pkt.ttl}.`);await W(1656);
+  $('coL2').innerHTML=l2HTML(e.frame);$('coL2').classList.remove('gone');ASC.env={at:e.dev,kind:'trama'};renderAuto();framesC++;updLive();
+  phase('Encapsula',e.direct?`El destino está en <b>su misma red</b>: mete el paquete en una <b>trama</b> dirigida directamente a la MAC de <b>${nm(e.nb)}</b>.`:`El destino está en <b>otra red</b>, así que mete el paquete en una <b>trama</b> dirigida a su puerta de enlace: la MAC de <b>${nm(e.gw)}</b>. (Las tablas ARP ya están completas.)`,'l2');await W(2088);
+  hideCo();setLive('La trama viaja por la red local. Si hay un switch, la reenvía sin abrirla: solo mira la MAC.')}
+async function routerPhase(e){const R=N.dev[e.dev];markChainLast();addChain(R.name,'cur');ASC.proc=e.dev;ASC.env={at:e.dev,kind:'trama'};renderAuto();
+  showCo(e.dev,'Dentro de '+R.name,e.old,{...e.pkt,ttl:e.ttlIn||e.pkt.ttl});
+  phase('Llega una trama',`La trama entra por <b>${e.inIf}</b> y va dirigida a la MAC de esa interfaz: ${R.name} la acepta.`,'l2');setLive(`${R.name} recibe la trama por ${e.inIf}.`);await W(1440);
+  $('coL2').classList.add('strike');await W(504);$('coL2').classList.add('gone');ASC.env={at:e.dev,kind:'paquete'};renderAuto();
+  phase('Desencapsula','Quita la <b>cabecera de enlace</b>: esa trama ya ha cumplido su función. Se queda con el <b>paquete IP</b>.');await W(1656);
+  const bad=(t,msg)=>{phase(t,msg,'bad');ASC.badges[e.dev]='x';ASC.env={at:e.dev,kind:'paquete',mark:'x'};ASC.proc=null;renderAuto();markChainLast('bad')};
+  if(e.fail==='noroute'){bad('Sin ruta',`Busca <b>${e.pkt.dst}</b> en su tabla de rutas y <b>no encuentra ninguna ruta</b>: descarta el paquete.`);await W(1872);hideCo();return}
+  if(e.fail==='nohost'){bad('Nadie responde',`La ruta indica <b>${e.m.type==='C'?'su red '+e.m.net+'/'+e.m.pfx:'el siguiente salto '+e.m.nh}</b>, pero ningún equipo tiene esa IP (nadie responde a su ARP): descarta el paquete.`);await W(1872);hideCo();return}
+  if(e.fail==='ttl'){bad('TTL agotado','El TTL ha llegado a 0: descarta el paquete.');await W(1872);hideCo();return}
+  const m=e.m,via=m.type==='C'?`está <b>conectada directamente</b> por <b>${m.ifc}</b>: se la entrega a ${nm(e.nb)}`:m.pfx===0?`no hay ruta concreta: usa la <b>ruta por defecto</b> hacia ${nm(e.nb)} por <b>${m.ifc}</b>`:`siguiente salto <b>${m.nh}</b> (${nm(e.nb)}) por <b>${m.ifc}</b>`;
+  phase('Tabla de rutas',`Busca la IP de destino <b>${e.pkt.dst}</b>: coincide con <b>${m.net}/${m.pfx}</b> → ${via}. Resta 1 al TTL.`);await W(648);
+  const t=$('coL3').querySelector('.ttl');t.textContent=e.pkt.ttl;t.classList.add('flash');ttlC=e.pkt.ttl;updLive();await W(1728);
+  if(e.cloud){phase('Hacia Internet','El paquete sale hacia Internet por la ruta por defecto.','l2');await W(1500);hideCo();ASC.proc=null;renderAuto();return}
+  $('coL2').innerHTML=l2HTML(e.nw);$('coL2').classList.remove('strike','gone');ASC.env={at:e.dev,kind:'trama'};renderAuto();framesC++;updLive();
+  phase('Encapsula',`Mete el paquete en una <b>trama nueva</b>: MAC origen = su interfaz <b>${m.ifc}</b>; MAC destino = la de <b>${nm(e.nb)}</b>. Las IP no cambian.`,'l2');await W(1944);
+  hideCo();ASC.proc=null;renderAuto();setLive(`${R.name} envía la trama nueva por ${m.ifc} hacia ${nm(e.nb)}.`)}
+async function deliverPhase(e){markChainLast();addChain(nm(e.dev),'ok');showCo(e.dev,nm(e.dev)+' recibe',e.frame,e.pkt);
+  phase('Acepta la trama','La MAC de destino es la suya: acepta la trama.','l2');await W(1368);
+  $('coL2').classList.add('gone');ASC.env={at:e.dev,kind:'paquete'};renderAuto();
+  phase('Desencapsula',`Saca el paquete: la IP de destino <b>${e.pkt.dst}</b> es la suya. ¡Ha llegado! (TTL final: ${e.pkt.ttl})`,'good');
+  ASC.badges[e.dev]='ok';ASC.env={at:e.dev,kind:'paquete',mark:'ok'};renderAuto();await W(1872);hideCo()}
+async function failPhase(e,title,msg){markChainLast();addChain(nm(e.dev),'bad');ASC.proc=e.dev;renderAuto();
+  showCo(e.dev,'En '+nm(e.dev),null,{src:'—',dst:'—',ttl:'—'},true);phase(title,msg,'bad');ASC.badges[e.dev]='x';ASC.env={at:e.dev,kind:'paquete',mark:'x'};renderAuto();await W(2160);hideCo();ASC.proc=null;renderAuto()}
+async function play(ev){for(const e of ev){
+  if(e.t==='pc')await pcPhase(e);else if(e.t==='move')await moveEnv(e.path);else if(e.t==='router')await routerPhase(e);else if(e.t==='deliver')await deliverPhase(e);
+  else if(e.t==='loop')await failPhase(e,'Bucle',`El paquete <b>vuelve a ${nm(e.dev)}</b>, por donde ya había pasado: hay un <b>bucle</b>. Daría vueltas hasta que el TTL llegara a 0.`);
+  else if(e.t==='lost')await failPhase(e,'Se pierde','El paquete ha salido hacia Internet por la ruta por defecto: se aleja de su destino y no llegará.');
+  else if(e.t==='nogw')await failPhase(e,'Sin puerta de enlace','El destino está en otra red y este equipo no tiene una puerta de enlace válida.')}}
+function finalScene(ev){const s=blankASC();for(const e of ev){if(e.t==='move')for(let i=0;i<e.path.length-1;i++)s.path[lkey(e.path[i],e.path[i+1])]='ok';if(e.t==='deliver'){s.badges[e.dev]='ok';s.env={at:e.dev,kind:'paquete',mark:'ok'}}}return s}
+function failText(ev,target){const l=ev[ev.length-1];if(l.t==='deliver')return null;const R=nm(l.dev);
+  if(l.t==='loop')return `El paquete ha vuelto a <b>${R}</b>: hay un <b>bucle</b>. Revisa los siguientes saltos de los routers marcados en el camino.`;
+  if(l.t==='lost')return `El paquete ha salido hacia Internet por la <b>ruta por defecto</b>: algún router del camino no tiene ruta hacia la red de ${target}.`;
+  if(l.fail==='noroute')return `<b>${R}</b> no tiene ninguna ruta hacia la red de ${target} y descarta el paquete. Abre ${R} y escribe su siguiente salto.`;
+  return `<b>${R}</b> no ha podido entregar el paquete.`}
+
+/* ═══ §PASOS ═══ Bloques type:'steps'. Opciones de cualquier bloque: id, name, ex (ejercicio del enunciado) o doneMsg, net, view:[x,y,w,h].
+ De los de pasos: bench:true (banco abajo), panels:false (oculta las tablas MAC), init:{mac:{SW1:[['Fa0/1','{PCA.mac}']]}}, open:2|3|4|7 (hasta qué capa se abre el inspector), detail:'std' (más campos).
+ Cada paso: {ph:P1|PR, text, start?, seq:[acciones], q?:pregunta}.
+ Acciones: show{id,pdu,at,k?} · move:[{id,to,from?,path?}] (+remove:[ids]) · remove:[ids] · clear · learn{dev,port,mac} · lookup{dev,result:'miss'|puerto}
+   flood{dev,except} · in:'SW1.Fa0/1' · out:['SW1.Fa0/2'] · accept{id,dev} · ignore{id,dev} · status{k,t,dev?,at?} · badge{EQUIPO:'ok'|'x'}
+   tok{at,kind}|null (ficha del banco) · bench{…} (escena del banco) · signal{path} (señal por el cable) · set:s=>{…} (último recurso). wait:ms en cualquier acción.
+ Preguntas: device · choice (multi:true) · value (kind:'mac'|'ip'|'mask'|'port'|'int'|'text') · port{dev} · layer. Todas: ask, answer, wrong{valor:'msg',_:'msg'}, hint. */
+const ACT={
+  clear:s=>{s.frames=[];s.badges={}},
+  show:(s,a)=>{s.frames=s.frames.filter(f=>f.id!==a.id);s.frames.push({id:a.id,pdu:mkPdu(a.pdu),at:a.at,k:a.k||'trama',lbl:a.lbl,pulse:true})},
+  move:(s,a)=>{for(const it of a){let f=s.frames.find(x=>x.id===it.id);if(!f){const src=s.frames.find(x=>x.id===it.from);f={id:it.id,pdu:src.pdu,at:src.at,k:src.k,lbl:src.lbl};s.frames.push(f)}f.at=it.to;f.mark=null;if(it.k)f.k=it.k;if(it.lbl)f.lbl=it.lbl}},
+  flow:(s,a)=>{s.flows=s.flows.filter(f=>f.id!==a.id);s.flows.push(Object.assign({},a,{from:[].concat(a.from)}))},
+  stop:(s,ids)=>{s.flows=s.flows.filter(f=>!ids.includes(f.id))},
+  burst:()=>{},
+  infect:(s,a)=>{[].concat(a.dev).forEach(d=>{if(a.st)s.inf[d]=a.st;else delete s.inf[d]})},
+  load:(s,a)=>{s.load[a.dev]={v:a.v,rps:a.rps,rows:(a.rows||[]).map(r=>r.slice())}},
+  mark:(s,a)=>{const f=s.frames.find(x=>x.id===a.id);if(f)f.mark=a.m},
+  unbadge:(s,ids)=>{[].concat(ids).forEach(i=>delete s.badges[i])},
+  remove:(s,ids)=>{s.frames=s.frames.filter(f=>!ids.includes(f.id))},
+  learn:(s,a)=>{const t=tbl(s,a.dev),mac=val(a.mac),r=t.find(x=>x.mac===mac);if(r)r.port=a.port;else t.push({port:a.port,mac});s.ports[a.dev+'.'+a.port]='learn';s.fresh=a.dev+'.'+a.port},
+  lookup:(s,a)=>{if(a.result==='miss')s.tableFx=a.dev;else s.found=a.dev+'.'+a.result},
+  flood:(s,a)=>{const d=N.dev[a.dev];Object.keys(d.big?d.big.ports:{}).filter(p=>p!==a.except).forEach(p=>s.ports[a.dev+'.'+p]='out')},
+  in:(s,k)=>{s.ports[k]='in'},
+  out:(s,a)=>{[].concat(a).forEach(k=>s.ports[k]='out')},
+  accept:(s,a)=>{const f=s.frames.find(x=>x.id===a.id);if(f)f.mark='ok';s.badges[a.dev||(f&&f.at)]='ok'},
+  ignore:(s,a)=>{const f=s.frames.find(x=>x.id===a.id);if(f)f.mark='x';s.badges[a.dev||(f&&f.at)]='x'},
+  status:(s,a)=>{s.status={dev:a.dev,k:a.k||'info',t:val(a.t),at:a.at}},
+  badge:(s,a)=>{Object.assign(s.badges,a)},
+  tok:(s,a)=>{s.tok=a},
+  bench:(s,b)=>{s.bench=b},
+  signal:(s,a)=>{for(let i=1;i<a.path.length;i++){const k=lkey(a.path[i-1],a.path[i]);if(!s.passed.includes(k))s.passed.push(k)}},
+  set:(s,fn)=>fn(s),
+};
+const actName=a=>Object.keys(a).find(k=>k!=='wait'&&k!=='remove')||'remove';
+function applyAct(s,a){const k=actName(a);ACT[k](s,a[k]);if(k==='move'&&a.remove)ACT.remove(s,a.remove)}
+const tbl=(s,dev)=>(s.tables[dev]=s.tables[dev]||{mac:[]}).mac;
+function initScene(B){const s={frames:[],ports:{},tables:{},badges:{},status:null,fresh:null,found:null,tableFx:null,passed:[],tok:null,bench:null,flows:[],inf:{},load:{}},I=B.init||{};
+  for(const dev in (I.mac||{})){I.mac[dev].forEach(([port,mac])=>{tbl(s,dev).push({port,mac:val(mac)});s.ports[dev+'.'+port]='known'})}
+  return s}
+function resetTransient(s){s.fresh=s.found=s.tableFx=s.status=null;
+  for(const k in s.ports){const i=k.indexOf('.'),d=k.slice(0,i),p=k.slice(i+1);if(((s.tables[d]||{}).mac||[]).some(r=>r.port===p))s.ports[k]='known';else delete s.ports[k]}
+  s.frames.forEach(f=>f.pulse=false)}
+function applyStep(s,st){resetTransient(s);(st.seq||[]).forEach(a=>applyAct(s,a))}
+function sceneAt(B,n){const s=initScene(B);for(let i=0;i<=n;i++)applyStep(s,B.steps[i]);return s}
+let curScene=null,qSel=new Set();
+function renderSteps(s,hidden){hidden=hidden||new Set();const B=curB(),q=B.steps[bs().step].q;
+  renderPorts(s.ports,q&&q.type==='port'&&!playing?q.dev:null);
+  const panelOf=dev=>B.panels!==false&&N.panels.some(P=>P.type==='mac'&&P.dev===dev);
+  let h='';for(const dev in s.tables){const d=N.dev[dev];if(!d||!d.big||(panelOf(dev)&&!d.big.tags))continue;for(const r of s.tables[dev].mac){const c=tagPos(dev,r.port),pp=d.big.ports[r.port],w=134;
+    h+=`<g class="tag ${s.fresh===dev+'.'+r.port?'fresh':''}"><line x1="${c[0]}" y1="${c[1]}" x2="${pp[0]}" y2="${pp[1]}"/><rect x="${c[0]-w/2}" y="${c[1]-11}" width="${w}" height="22" rx="11"/><text x="${c[0]}" y="${c[1]+4.5}">${r.mac}</text></g>`}}
+  $('gTags').innerHTML=h;
+  h='';for(const P of (B.panels===false?[]:N.panels)){if(P.type==='load'){h+=loadPanel(P,s);continue}if(P.type==='cc'){h+=ccPanel(P,s);continue}if(P.type!=='mac')continue;const rows=(s.tables[P.dev]||{mac:[]}).mac,[tx,ty]=P.at,tw=240;
+    h+=`<g class="tbl ${s.tableFx===P.dev?'miss':''}"><rect class="box" x="${tx}" y="${ty}" width="${tw}" height="${54+Math.max(1,rows.length)*24}" rx="8"/><text class="tt" x="${tx+12}" y="${ty+19}">Tabla MAC · ${esc(N.dev[P.dev].name)}</text><text class="th" x="${tx+12}" y="${ty+42}">INTERFAZ</text><text class="th" x="${tx+86}" y="${ty+42}">DIRECCIÓN MAC</text>`;
+    if(!rows.length)h+=`<text class="empty" x="${tx+12}" y="${ty+67}">(vacía)</text>`;
+    rows.forEach((r,i)=>{const y=ty+50+i*24,k=P.dev+'.'+r.port;if(s.fresh===k)h+=`<rect class="rowfresh" x="${tx+4}" y="${y}" width="${tw-8}" height="23" rx="4"/>`;if(s.found===k)h+=`<rect class="rowfound" x="${tx+4}" y="${y}" width="${tw-8}" height="23" rx="4"/>`;h+=`<text class="td" x="${tx+12}" y="${y+16}">${esc(r.port)}</text><text class="td" x="${tx+86}" y="${y+16}">${r.mac}</text>`});h+='</g>'}
+  $('gPanels').innerHTML=h;renderInf(s);
+  h='';if(s.status){const S=s.status,d=S.dev&&N.dev[S.dev],c=S.at||(d?[d.at[0],d.at[1]+(d.big?d.big.h/2+26:62)]:N.statusAt||[N.view[0]/2,N.view[1]-40]),w=Math.min(440,S.t.length*6.9+30);
+    h=`<g class="status ${S.k}"><rect x="${c[0]-w/2}" y="${c[1]-13}" width="${w}" height="26" rx="13"/><text x="${c[0]}" y="${c[1]+4.5}">${esc(S.t)}</text></g>`}
+  $('gStatus').innerHTML=h;
+  renderBadges(s.badges,'steps');
+  $('gFrames').innerHTML=s.frames.filter(f=>!hidden.has(f.id)).map(f=>frameSVG(f,rest(f.at))).join('');
+  $('gTok').innerHTML=s.tok?tokSVG(tokPos(s.tok.at),s.tok.kind):'';
+  setPassed(s.passed);curScene=s}
+function animMove(s,a,tok){return new Promise(res=>{
+  const movers=a.move.map(it=>{const src=s.frames.find(x=>x.id===(it.from||it.id));return {f:{id:it.id,k:it.k||src.k,lbl:it.lbl||src.lbl},pts:route(it.path||l2path(src.at,it.to)||gpath(src.at,it.to)||[src.at,it.to])}});
+  renderSteps(s,new Set([...a.move.map(i=>i.id),...(a.remove||[])]));
+  const g=$('gAnim'),dur=Math.max(750,Math.max(...movers.map(m=>polyLen(m.pts)))/0.26),t0=performance.now();
+  (function tick(now){if(tok!==animTok){g.innerHTML='';return res(false)}const t=Math.min(1,(now-t0)/dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    g.innerHTML=movers.map(m=>frameSVG(m.f,ptAt(m.pts,e).pt,'moving')).join('');
+    if(t<1)requestAnimationFrame(tick);else{g.innerHTML='';applyAct(s,a);renderSteps(s);res(true)}})(t0)})}
+async function playStep(s,st,tok){resetTransient(s);renderSteps(s);const seq=st.seq||[];
+  for(let i=0;i<seq.length;i++){const a=seq[i],k=actName(a);if(tok!==animTok)return false;
+    if(k==='burst'){if(!await burstAnim(a.burst,tok))return false;applyAct(s,a);renderSteps(s);if(i<seq.length-1)await sleep(a.wait??300);continue}
+    if(k==='load'){if(!await tweenLoad(s,a.load,tok))return false;applyAct(s,a);renderSteps(s);if(i<seq.length-1)await sleep(a.wait??300);continue}
+    if(k==='move'){if(!await animMove(s,a,tok))return false;continue}
+    if(k==='signal'){$('gTok').innerHTML='';try{await signalAnim(a.signal.path,s.passed)}catch(e){return false}applyAct(s,a);renderSteps(s);continue}
+    if(k==='bench'){s.bench=a.bench;await renderBench(s.bench,true);continue}
+    applyAct(s,a);renderSteps(s);if(i<seq.length-1&&k!=='tok')await sleep(a.wait??900)}
+  return tok===animTok}
+function showSteps(){const B=curB(),s=sceneAt(B,bs().step);renderSteps(s);if(B.bench)renderBench(s.bench,false)}
+async function goNext(force){if(playing)return;const B=curB(),st=bs(),step=B.steps[st.step];if(st.step>=B.steps.length-1||(step.q&&!force))return;
+  closeOv();hideErr();const s=sceneAt(B,st.step);st.step++;st.max=Math.max(st.max,st.step);save();
+  playing=true;const tok=++animTok;refreshUI();
+  const ok=await playStep(s,B.steps[st.step],tok);
+  if(ok&&tok===animTok){playing=false;showSteps();refreshUI()}}
+function goPrev(){const st=bs();if(st.step<=0)return;stopPlay();closeOv();hideErr();qSel=new Set();st.step--;save();showSteps();refreshUI()}
+function qHTML(q){let h=`<div class="g-lbl">RESPONDE</div><div class="g-text" style="margin-top:6px"><b>${val(q.ask)}</b></div>`;
+  if(q.type==='device')h+=`<div class="opts">${q.options.map(o=>`<button class="opt" data-ans="${o}">${esc(nm(o))}</button>`).join('')}</div>`;
+  else if(q.type==='choice')h+=`<div class="opts col">${q.options.map(o=>`<button class="opt ${qSel.has(o.id)?'on':''}" ${q.multi?'data-m':'data-ans'}="${o.id}">${val(o.label)}</button>`).join('')}</div>${q.multi?'<div class="g-act"><button class="gbtn blue" id="gCheck">Comprobar</button></div>':''}`;
+  else if(q.type==='layer')h+=`<div class="opts">${LAY.filter(l=>l[3]).map(l=>`<button class="opt" data-ans="${l[0]}">${l[0]} · ${l[1]}</button>`).join('')}</div>`;
+  else if(q.type==='port'){const d=N.dev[q.dev];h+=`<div class="opts">${Object.keys(d.big?d.big.ports:d.ifs||{}).map(p=>`<button class="opt" data-ans="${esc(p)}">${esc(p)}</button>`).join('')}</div>`}
+  else if(q.type==='value')h+=`<input class="fi" id="qVal" placeholder="${esc(q.ph||'')}" autocomplete="off" spellcheck="false"><div class="g-act"><button class="gbtn blue" id="gCheck">Comprobar</button></div>`;
+  return h+`<div class="hint">${q.hint?val(q.hint):'Puedes hacer clic en los equipos y en la trama antes de responder.'}</div>`}
+function answerSteps(v){if(playing)return;const B=curB(),q=B.steps[bs().step].q;if(!q)return;let ok,key=v;
+  if(q.type==='value'){const raw=v!=null?v:($('qVal')||{}).value,k=q.kind||'text',n=NORM[k](raw);if(n==null){showErr('✗ Formato no válido',FMT[k]);const qv=$('qVal');if(qv)qv.select();return}
+    ok=[].concat(q.answer,q.alts||[]).map(a=>NORM[k](String(a))).includes(n);key=String(n)}
+  else if(q.multi){const sel=v||[...qSel];if(!sel.length){showErr('✗ Marca al menos una opción','Elige todas las respuestas que creas correctas y pulsa <b>Comprobar</b>.');return}
+    const lines=[];q.options.forEach(o=>{const good=q.answer.includes(o.id),on=sel.includes(o.id);if(on&&!good)lines.push((q.wrong&&q.wrong[o.id])||'<b>'+val(o.label)+'</b> no es correcta.');if(!on&&good)lines.push((q.miss&&q.miss[o.id])||'Te falta alguna respuesta correcta.')});
+    if(lines.length){showErr('✗ Respuesta incorrecta','<ul>'+lines.map(l=>'<li>'+val(l)+'</li>').join('')+'</ul>');return}ok=true}
+  else if(q.type==='port')ok=NORM.ifc(v)===NORM.ifc(q.answer);
+  else ok=String(v)===String(q.answer);
+  if(ok){qSel=new Set();hideErr();goNext(true);return}
+  showErr('✗ Respuesta incorrecta',val((q.wrong&&(q.wrong[key]||q.wrong._))||'Revisa la información de la red.'));const qv=$('qVal');if(qv)qv.select()}
+function guideSteps(B){const st=bs(),s=B.steps[st.step],last=B.steps.length-1,isLast=st.step===last,done=st.max>=last,q=s.q;
+  let h=head(B,s.ph===PR?'pr':'p1',`Paso ${st.step+1} de ${B.steps.length}`,Math.round(100*st.step/last))+`<div class="g-text">${val(s.text)}</div>`;
+  if(q&&!playing)h+=qHTML(q);if(isLast&&done)h+=doneBox(B);
+  h+='<div class="g-act">'+(st.step>0?`<button class="gbtn" id="gPrev" ${playing?'disabled':''}>◀ Anterior</button>`:'')+(!isLast&&!q?`<button class="gbtn main" id="gNext" ${playing?'disabled':''}>${s.start?'Iniciar ▶':'Siguiente ▶'}</button>`:'')+'</div>';
+  return {h,cls:(q&&!playing?' ask':'')+(isLast&&done?' done':'')}}
+
+/* ═══ §ATAQUE ═══ Ampliación para ataques de denegación de servicio (DoS, botnet, DDoS).
+ Escena: flows (tráfico continuo que se ve mientras dura el paso), inf (estado de infección de cada equipo), load (carga de los servidores).
+ Acciones de paso: flow{id,from,to,kind,rate,spd?,drop?,x?} añade o sustituye un flujo (kind: legit|atk|malware|beat|cmd; rate = puntos cada 100 px;
+   drop:'R1' o {ORIGEN:'R1'} = se descarta en ese equipo; x:true = el destino lo descarta) · stop:[ids] quita flujos
+   burst{from,to,kind,lbl?} animación única (uno o varios orígenes y destinos) · infect{dev,st:'inf'|'wait'|'attack'|null}
+   load{dev,v,rps,rows:[[ip,peticiones,nota?]]} (se anima) · mark{id,m:'ok'|'x'} marca un sobre · unbadge:[ids] quita insignias.
+ badge acepta también {EQUIPO:{k:'ok'|'x'|'warn',t:'texto'}}. show/move aceptan lbl (texto del sobre) y k:'atk'|'resp'.
+ Paneles: {type:'load',dev,at,w,cap} · {type:'cc',dev,at,w}. Equipos: attacker (equipo del atacante o del botmaster) e
+ iot (icon:'cam'|'tv'|'pc'|'rtr'|'nas', safe:true si está protegido). facts:[[etiqueta,valor,1 = malo | 2 = bueno]] en attacker, iot y server. */
+const FCOL={legit:'#4ec931',atk:'#ef4444',malware:'#ff5ca8',beat:'#c678dd',cmd:'#e5c07b'};
+const BLBL={malware:'malware',cmd:'Orden',beat:'Listo',atk:'Petición',legit:'Petición'};
+const INFTXT={inf:'⚠ Infectado: tiene instalado un programa malicioso',wait:'⚠ Zombie: conectado al C&amp;C y a la espera de órdenes. Su dueño lo usa con normalidad y no nota nada',attack:'⚠ Zombie atacando: envía peticiones al objetivo que le ha ordenado el C&amp;C'};
+/* Camino entre dos equipos por cualquier tipo de enlace (los equipos finales no hacen de paso) */
+function gpath(a,b){if(!N.dev[a]||!N.dev[b])return null;const prev={[a]:null},q=[a];
+  while(q.length){const u=q.shift();if(u===b)break;if(u!==a&&isHost(u))continue;for(const x of N.adj[u])if(!(x.nb in prev)){prev[x.nb]=u;q.push(x.nb)}}
+  if(!(b in prev))return null;const p=[];for(let v=b;v!=null;v=prev[v])p.unshift(v);return p}
+/* Puntos de un camino: sale del cable de un equipo final y entra en el centro de routers, switches y nubes */
+function ptsFor(path){const pts=routeH(path).pts.map(p=>p.slice()),l=path[path.length-1];
+  if(!isHost(path[0]))pts[0]=N.dev[path[0]].at.slice();if(!isHost(l))pts[pts.length-1]=N.dev[l].at.slice();return pts}
+const FLOWC=new Map();
+function flowPts(a,b,drop){const k=a+'|'+b+'|'+(drop||'');if(FLOWC.has(k))return FLOWC.get(k);let p=gpath(a,b);
+  if(p&&drop){const i=p.indexOf(drop);if(i>0)p=p.slice(0,i+1)}const r=p&&p.length>1?ptsFor(p):null;FLOWC.set(k,r);return r}
+const ptsAttr=p=>p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+/* Bucle continuo: dibuja los flujos de la escena actual */
+function flowFrame(now){requestAnimationFrame(flowFrame);const g=$('gFlow'),gx=$('gFlowX'),F=curScene&&curScene.flows&&curScene.flows.length?curScene.flows:null;
+  if(!F){if(g.firstChild)g.innerHTML='';if(gx.firstChild)gx.innerHTML='';return}
+  let ln='',dt='',bx='',xs='';const op=(0.55+0.45*Math.sin(now/170)).toFixed(2);
+  for(const f of F){const col=FCOL[f.kind]||'#fff';
+    for(const src of f.from){const dd=typeof f.drop==='string'?f.drop:(f.drop&&f.drop[src])||null,p=flowPts(src,f.to,dd);if(!p)continue;const L=polyLen(p);if(!L)continue;
+      ln+=`<polyline class="fl ${f.kind}" stroke="${col}" points="${ptsAttr(p)}"/>`;
+      const n=Math.max(1,Math.round((f.rate||1)*L/100)),v=0.11*(f.spd||1),off=(hash(src+f.id)%1000)/1000;
+      for(let i=0;i<n;i++){const q=ptAt(p,((now*v/L)+i/n+off)%1).pt;
+        if(f.kind==='atk')bx+=`<g class="fbox" transform="translate(${q[0].toFixed(1)},${q[1].toFixed(1)})"><rect x="-29" y="-10" width="58" height="20" rx="4"/><text y="4">Petición</text></g>`;
+        else dt+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3" fill="${col}"/>`}
+      if(dd||f.x){const q=ptAt(p,Math.max(0,(L-(dd?32:8))/L)).pt;xs+=`<text class="fx" x="${q[0].toFixed(1)}" y="${(q[1]+5).toFixed(1)}" opacity="${op}">✕</text>`}}}
+  g.innerHTML=ln+dt+bx;gx.innerHTML=xs}
+/* Animación única (malware, órdenes, avisos): un sobre por cada pareja origen-destino */
+function burstAnim(a,tok){return new Promise(res=>{const pairs=[];
+  [].concat(a.from).forEach(f=>[].concat(a.to).forEach(t=>{const p=gpath(f,t);if(p)pairs.push(ptsFor(p))}));
+  if(!pairs.length)return res(true);
+  const col=FCOL[a.kind]||'#fff',lb=a.lbl||BLBL[a.kind]||'',w=Math.max(42,lb.length*7.2+16),g=$('gAnim'),dur=Math.max(1300,Math.max(...pairs.map(polyLen))/0.30),t0=performance.now();
+  const lines=pairs.map(p=>`<polyline class="fl" stroke="${col}" points="${ptsAttr(p)}"/>`).join('');
+  (function tick(now){if(tok!==animTok){g.innerHTML='';return res(false)}const t=Math.min(1,(now-t0)/dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    g.innerHTML=lines+pairs.map(p=>{const q=ptAt(p,e).pt;return `<g class="btok" transform="translate(${q[0].toFixed(1)},${q[1].toFixed(1)})"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="10" fill="#141418" stroke="${col}"/><text y="4" fill="${col}">${esc(lb)}</text></g>`}).join('');
+    if(t<1)requestAnimationFrame(tick);else{g.innerHTML='';res(true)}})(t0)})}
+/* La carga sube o baja poco a poco */
+function tweenLoad(s,a,tok){return new Promise(res=>{const from=JSON.parse(JSON.stringify(s.load[a.dev]||{v:0,rps:0,rows:[]})),t0=performance.now(),dur=1400;
+  (function tick(now){if(tok!==animTok)return res(false);const t=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-t,3);
+    const rows=(a.rows||[]).map(r=>{const o=(from.rows||[]).find(q=>q[0]===r[0]),b=o?o[1]:0;return [r[0],Math.round(b+(r[1]-b)*e),t>.5?r[2]:(o&&o[2])]});
+    s.load[a.dev]={v:from.v+(a.v-from.v)*e,rps:Math.round(from.rps+(a.rps-from.rps)*e),rows};renderSteps(s);
+    if(t<1)requestAnimationFrame(tick);else res(true)})(t0)})}
+/* Estado de infección: halo rojo y etiqueta encima del equipo */
+function renderInf(s){let g='',t='';
+  for(const id in (s.inf||{})){const d=N.dev[id];if(!d)continue;const st=s.inf[id],[x,y]=d.at,lb=st==='inf'?'INFECTADO':st==='attack'?'ZOMBIE · ataca':'ZOMBIE · espera',w=lb.length*6.9+16;
+    g+=`<circle class="inf-glow ${st}" cx="${x}" cy="${y-2}" r="38"/>`;
+    t+=`<g class="itag ${st}"><rect x="${(x-w/2).toFixed(1)}" y="${y-56}" width="${w.toFixed(1)}" height="19" rx="9.5"/><text x="${x}" y="${y-42.5}">${lb}</text></g>`}
+  $('gInfect').innerHTML=g;$('gInfTag').innerHTML=t}
+/* Panel de carga de un servidor */
+function loadPanel(P,s){const L=s.load[P.dev],d=N.dev[P.dev],[x,y]=P.at,w=P.w||300,cap=P.cap||1000,v=L?L.v:0,rows=L?L.rows||[]:[],rps=L?L.rps:0;
+  const col=v<60?'#4ec931':v<95?'#e5a03b':'#ef4444',stt=v<60?'Normal':v<95?'Carga alta':'Saturado',H=82+Math.max(1,rows.length)*18+8,cx=x+w-104;
+  let h=`<g class="tbl ld"><rect class="box" x="${x}" y="${y}" width="${w}" height="${H}" rx="8"/><text class="tt" x="${x+12}" y="${y+19}">Carga de ${esc(d.name)}</text><text class="st" x="${x+w-12}" y="${y+19}" style="fill:${col}">${Math.round(v)} %</text>`;
+  h+=`<rect class="bg" x="${x+12}" y="${y+27}" width="${w-24}" height="17" rx="4"/><rect x="${x+12}" y="${y+27}" width="${((w-24)*Math.min(100,Math.max(0,v))/100).toFixed(1)}" height="17" rx="4" fill="${col}"/><text class="bst" x="${x+20}" y="${y+40}">${stt.toUpperCase()}</text>`;
+  h+=`<text class="lt" x="${x+12}" y="${y+60}">Capacidad: ${cap}/s</text><text class="lt" x="${x+w-12}" y="${y+60}" text-anchor="end" style="fill:${rps>cap?'#ff8a80':'#c9c9cf'}">Llegan: ${rps}/s</text>`;
+  h+=`<text class="th" x="${x+12}" y="${y+77}">IP DE ORIGEN</text><text class="th" x="${cx}" y="${y+77}" text-anchor="end">PET./S</text>`;
+  if(!rows.length)h+=`<text class="empty" x="${x+12}" y="${y+99}">(sin tráfico)</text>`;
+  rows.forEach((r,i)=>{const yy=y+82+i*18;h+=`<text class="td" x="${x+12}" y="${yy+14}">${esc(val(r[0]))}</text><text class="td" x="${cx}" y="${yy+14}" text-anchor="end">${r[1]}</text>`+(r[2]?`<text class="blk" x="${cx+10}" y="${yy+14}">${esc(r[2])}</text>`:'')});
+  return h+'</g>'}
+/* Panel del servidor C&C: bots conectados */
+function ccPanel(P,s){const [x,y]=P.at,w=P.w||260,ids=Object.keys(N.dev).filter(id=>{const t=s.inf[id];return t==='wait'||t==='attack'}),H=54+Math.max(1,ids.length)*20;
+  let h=`<g class="tbl"><rect class="box" x="${x}" y="${y}" width="${w}" height="${H}" rx="8"/><text class="tt" x="${x+10}" y="${y+19}">Panel del C&amp;C · bots conectados</text><text class="th" x="${x+10}" y="${y+42}">BOT</text><text class="th" x="${x+98}" y="${y+42}">IP</text><text class="th" x="${x+w-60}" y="${y+42}">ESTADO</text>`;
+  if(!ids.length)h+=`<text class="empty" x="${x+10}" y="${y+67}">(ningún bot conectado)</text>`;
+  ids.forEach((id,i)=>{const yy=y+48+i*20,t=s.inf[id];h+=`<text class="td" x="${x+10}" y="${yy+15}" style="font-size:12.5px">${esc(N.dev[id].name)}</text><text class="td" x="${x+98}" y="${yy+15}" style="font-size:12.5px">${N.dev[id].ip}</text><text class="cst" x="${x+w-60}" y="${yy+15}" style="fill:${t==='attack'?'#ff8a80':'#ffcf8a'}">${t==='attack'?'ataca':'espera'}</text>`});
+  return h+'</g>'}
+/* Filas extra en las ventanas de los equipos: datos de seguridad, carga y estado de infección */
+function extraRows(id){const d=N.dev[id],s=curScene;let h=(d.facts||[]).map(f=>`<dt>${esc(f[0])}</dt><dd class="tx ${f[2]===1?'bad':f[2]===2?'good':''}">${f[1]}</dd>`).join('');
+  const L=s&&s.load&&s.load[id];if(L){const v=Math.round(L.v);h+=`<dt>Carga actual</dt><dd class="tx ${v>=95?'bad':'good'}">${v} % · llegan ${L.rps} peticiones/s${v>=95?' · no puede atender a nadie más':''}</dd>`}
+  const st=s&&s.inf&&s.inf[id];if(st)h+=`<dt>Estado</dt><dd class="tx bad">${INFTXT[st]}</dd>`;else if(d.type==='iot')h+=`<dt>Estado</dt><dd class="tx good">✓ Sin infectar</dd>`;
+  if(d.type==='server'&&N.panels.some(P=>P.type==='cc'&&P.dev===id)&&s){const n=Object.values(s.inf||{}).filter(t=>t==='wait'||t==='attack').length;h+=`<dt>Bots conectados</dt><dd class="tx">${n}</dd>`}
+  return h}
+function openDevInfo(id){const d=N.dev[id];
+  openOv(`<div class="info" role="dialog" aria-label="${esc(d.name)}"><button class="x" data-close>×</button><b>${esc(d.name)}</b>${d.sub?` <span class="dc">· ${esc(d.sub)}</span>`:''}<dl style="margin-top:12px"><dt>Dirección IPv4</dt><dd class="hl">${d.ip}</dd>${extraRows(id)}</dl></div>`)}
+
+/* ═══ §AUTO ═══ Bloques type:'auto': {src, dst, intro?, hide?:['red/p']}. Reproduce el envío con pausa y velocidad; total = 1. */
+const extraFor=B=>({hide:(B.hide||[]).concat(B.type==='config'?B.targets.map(t=>cidrDev(t.dst)):[]),routes:B.type==='config'?bs().routes:{}});
+function guideAuto(B){const st=bs(),done=st.done,S=N.dev[B.src],D=N.dev[B.dst];let h=head(B,'p1',playing?'Reproduciendo…':done?'Completado':'Listo para empezar',done?100:0);
+  if(playing)h+=`<div class="g-text">${S.name} (${S.ip}) envía un paquete a ${D.name} (${D.ip}). Fíjate en el bocadillo de cada equipo.</div>`+liveHTML()+controlsHTML();
+  else if(done){const ev=simulate(B.src,B.dst,extraFor(B)),hops=ev.filter(e=>e.t==='router').length;
+    h+=`<div class="g-text">El paquete ha cruzado <b>${hops} router${hops===1?'':'s'}</b>. Fíjate en lo que ha pasado:<ol><li>Las <b>IP de origen y destino no han cambiado</b> en todo el viaje.</li><li>Cada router ha <b>desencapsulado</b> la trama, ha mirado la IP de destino en su tabla de rutas y ha <b>encapsulado</b> el paquete en una trama nueva: se han usado <b>${hops+1} tramas distintas</b>, con MAC distintas en cada salto.</li><li>El TTL ha bajado de 64 a <b>${64-hops}</b>: uno por router.</li></ol></div><div class="hint">Haz clic en los routers del camino para ver su tabla de rutas.</div>${doneBox(B)}<div class="g-act"><button class="gbtn" id="gStart">↻ Repetir la animación</button></div>`}
+  else h+=`<div class="g-text">${B.intro?val(B.intro):`<b>${S.name}</b> va a enviar un paquete a <b>${D.name}</b>. En cada router verás cómo:<ol><li><b>desencapsula</b> la trama para sacar el paquete IP,</li><li>busca la IP de destino en su <b>tabla de rutas</b>,</li><li>vuelve a <b>encapsular</b> el paquete en una trama nueva para el siguiente salto.</li></ol>`}</div><div class="hint">Puedes hacer clic en los equipos para ver sus interfaces, IP, MAC y tablas de rutas. Al abrir una ventana, la animación se pausa.</div><div class="g-act"><button class="gbtn main" id="gStart">Iniciar ▶</button></div>`;
+  return {h,cls:done&&!playing?' done':''}}
+async function startAuto(){if(playing)return;const B=curB();stopPlay();hideErr();ASC=blankASC();chain=[];ttlC=64;framesC=0;speed=1;playing=true;const tok=animTok;refreshUI();renderAuto();
+  try{await play(simulate(B.src,B.dst,extraFor(B)))}catch(e){if(e===ABORT)return;throw e}
+  if(tok!==animTok)return;playing=false;bs().done=true;save();refreshUI()}
+
+/* ═══ §CONFIG ═══ Bloques type:'config': {src, targets:[{dst,color}], intro?, hide?}. Las rutas hacia las redes de los destinos no existen:
+ el alumno escribe el siguiente salto en el panel de cada router y prueba con «Enviar». Un objetivo cumplido no se pierde. */
+let lastResult=null;
+function checkNH(r,raw){const v=String(raw||'').trim(),R=N.dev[r];if(!v)return {ok:true,clear:true};
+  const ip=NORM.ip(v);if(!ip)return {ok:false,msg:FMT.ip};
+  if(Object.values(R.ifs).some(i=>i.ip===ip))return {ok:false,msg:`<b>${ip}</b> es una IP de este mismo router (${R.name}). El siguiente salto es la IP de la interfaz del <b>router vecino</b>.`};
+  const ifc=ifcFor(r,ip);if(!ifc)return {ok:false,msg:`<b>${ip}</b> no está en ninguna de las redes conectadas a ${R.name}. El siguiente salto tiene que ser un <b>vecino directo</b>: mira la columna «Conectada a» y abre ese router para ver su IP.`};
+  const o=ipOwner(ip),i=R.ifs[ifc];
+  if(!o)return {ok:false,msg:`Ninguna interfaz tiene la IP <b>${ip}</b> en la red ${cidrOf(i.ip,i.pfx)}.${i.pfx===30?' En una red /30 solo hay dos IP útiles, una para cada router.':''}`};
+  const T=N.dev[o.dev];if(T.type!=='router'&&T.type!=='cloud')return {ok:false,msg:`<b>${ip}</b> es la IP de ${T.name}. Un ${T.type==='server'?'servidor':'ordenador'} no reenvía paquetes: el siguiente salto tiene que ser un router.`};
+  return {ok:true,ip,ifc,nb:o.dev}}
+function routeArrows(B){let h='';const st=bs();B.targets.forEach((t,i)=>{const c=cidrDev(t.dst),col=t.color||'#c678dd';
+  for(const r in st.routes){const v=st.routes[r][c];if(!v)continue;const k=checkNH(r,v);if(!k.ok||k.clear)continue;
+    const a=N.dev[r].at,b=N.dev[k.nb].at,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,sd=i%2?-1:1,px=-uy*sd*8,py=ux*sd*8,s=[a[0]+ux*30+px,a[1]+uy*30+py],e=[a[0]+ux*58+px,a[1]+uy*58+py],hd=[[e[0]+ux*9,e[1]+uy*9],[e[0]-uy*5,e[1]+ux*5],[e[0]+uy*5,e[1]-ux*5]];
+    h+=`<g class="rarrow"><line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${col}"/><polygon points="${hd.map(p=>p.join(',')).join(' ')}" fill="${col}"/></g>`}});return h}
+function guideConfig(B){const st=bs(),p=progress(B),done=p.n>=p.total,S=N.dev[B.src];let h=head(B,'pr','Objetivos '+p.n+' de '+p.total,Math.round(100*p.n/p.total));
+  h+=`<div class="g-text">${B.intro?val(B.intro):`Faltan rutas para que <b>${S.name}</b> llegue a ${B.targets.map(t=>'<b>'+esc(nm(t.dst))+'</b> ('+cidrDev(t.dst)+')').join(' y ')}. Configúralas:<ol><li>Haz clic en un router para abrir su panel.</li><li>En su tabla de rutas, escribe el <b>siguiente salto</b>: la IP de la interfaz del <b>router vecino</b> al que le pasa el paquete.</li><li>Pulsa <b>Enviar</b> para comprobar si el paquete llega.</li></ol>`}</div><div class="hint">Solo hace falta configurar los routers por los que pase tu ruta. Empieza por la puerta de enlace de ${S.name}.</div>`;
+  h+=`<div class="g-lbl">OBJETIVOS</div><ul class="objs">${B.targets.map(t=>{const ok=st.done[t.dst];return `<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i>El paquete llega de ${esc(S.name)} a ${esc(nm(t.dst))}</li>`}).join('')}</ul>`;
+  if(playing)h+=liveHTML()+controlsHTML();
+  else{if(lastResult)h+=`<div class="result ${lastResult.ok?'ok':'bad'}">${lastResult.msg}</div>`;h+=`<div class="g-act">${B.targets.map((t,i)=>`<button class="gbtn blue" data-send="${i}">Enviar a ${esc(nm(t.dst))} ▶</button>`).join('')}</div>`;if(done)h+=doneBox(B)}
+  return {h,cls:(!done?' ask':'')+(done&&!playing?' done':'')}}
+async function sendConfig(i){if(playing)return;const B=curB(),T=B.targets[i];if(!T)return;stopPlay();hideErr();closeOv();lastResult=null;
+  const ev=simulate(B.src,T.dst,extraFor(B));ASC=blankASC();chain=[];ttlC=64;framesC=0;speed=2.2;playing=true;const tok=animTok;refreshUI();renderAuto();
+  try{await play(ev)}catch(e){if(e===ABORT)return;throw e}
+  if(tok!==animTok)return;playing=false;const why=failText(ev,nm(T.dst));
+  if(!why){bs().done[T.dst]=true;save();lastResult={ok:true,msg:`✓ El paquete ha llegado a ${esc(nm(T.dst))} pasando por ${ev.filter(e=>e.t==='router').length} routers.`}}
+  else{lastResult={ok:false,msg:'✗ '+why};showErr('✗ El paquete no ha llegado a '+esc(nm(T.dst)),why)}
+  refreshUI();renderAuto()}
+function saveNH(inp){const r=inp.dataset.r,c=inp.dataset.c,k=checkNH(r,inp.value),cell=$('if_'+inp.dataset.i);
+  if(!k.ok){inp.classList.remove('good');inp.classList.add('bad');showErr('✗ Siguiente salto no válido',k.msg);inp.select();return false}
+  inp.classList.remove('bad');hideErr();const rt=bs().routes[r]=bs().routes[r]||{};
+  if(k.clear){delete rt[c];inp.classList.remove('good');if(cell)cell.innerHTML='<span class="dc">—</span>'}
+  else{rt[c]=k.ip;inp.value=k.ip;inp.classList.add('good');if(cell)cell.innerHTML=`${k.ifc} <span class="dc">→ ${esc(nm(k.nb))}</span>`}
+  if(!Object.keys(rt).length)delete bs().routes[r];save();lastResult=null;if(!playing){ASC=blankASC();renderGuide()}renderAuto();return true}
+
+/* ═══ §CONSTRUIR ═══ Bloques type:'build': {src, dst, app:{name, data, port}}. El alumno elige el orden de las capas y rellena las cabeceras;
+ al encapsular se comprueban el formato y sus propios datos; los de destino se descubren al enviar. */
+const ORDER=['tcp','ip','eth','bits'],UNAME={tcp:'Segmento',ip:'Paquete',eth:'Trama',bits:'Bits'},LAYOF={tcp:4,ip:3,eth:2,bits:1};
+let choosing=null;
+function wrongChoice(stage,k){const idx=ORDER.indexOf(k);
+  if(idx<stage)return `El <b>${UNAME[k].toLowerCase()}</b> ya está creado. Sigue bajando por la pila: ahora le toca a la capa siguiente.`;
+  if(k==='bits')return 'Los <b>bits</b> son lo último: solo se convierte en señal la trama completa, cuando ya tiene todas las cabeceras.';
+  if(stage===0)return k==='ip'?'Todavía no. Un <b>paquete</b> lleva dentro un segmento: primero la capa de transporte tiene que añadir su cabecera (con los puertos) a los datos.':'Todavía no. La <b>trama</b> envuelve a un paquete, que a su vez envuelve a un segmento. Empieza por la capa que está justo debajo de la aplicación.';
+  if(stage===1)return 'Te has saltado una capa: entre el segmento y la trama está la capa de red, la de las direcciones IP.';
+  return 'Revisa el orden de las capas.'}
+function b2u(stage,f){const u={data:true};if(stage>=1)u.tcp={sport:f.sport,dport:f.dport};if(stage>=2)u.ip={src:f.src,dst:f.dst,ttl:64};if(stage>=3){u.eth={dst:f.dmac,src:f.smac};u.fcs=true}if(stage>=4)u.bits=true;return u}
+function draftVals(){const g=id=>{const e=$(id);return e?e.value.trim():''};if(choosing==='tcp')return {sport:g('fA'),dport:g('fB')};if(choosing==='ip')return {src:g('fA'),dst:g('fB'),ttl:64};if(choosing==='eth')return {src:g('fA'),dst:g('fB')};return {}}
+function builderScene(){const B=curB(),st=bs(),S=N.dev[B.src],k=ORDER[st.stage],known=[7];if(st.stage>=1)known.push(4);if(st.stage>=2)known.push(3);if(st.stage>=3)known.push(2);if(st.stage>=4)known.push(1);
+  const u=b2u(st.stage,st.f),b={dev:B.src,title:'Pila de '+S.name+' (tu equipo)',ph:st.stage>=4?'Listo para enviar':'Encapsulando',u,appName:B.app.name,dataText:B.app.data,stack:{cur:st.stage>=4?1:LAYOF[k],dir:'down',known},
+    msg:st.stage>=4?'La trama ya está convertida en <b>bits</b>. Pulsa <b>Enviar</b> en la guía.':choosing?`Rellena la cabecera del <b>${UNAME[choosing].toLowerCase()}</b> en la guía.`:'¿Qué unidad crea la siguiente capa? Elígela en la guía.'};
+  if(choosing&&choosing!=='bits'){b.draft=choosing;b.draftVal=draftVals()}
+  return {b,t:{at:B.src,kind:kindOf(u)}}}
+function renderBuildTopo(t){t=t||{};setPassed(t.passed||[]);renderBadges(t.badges||{},'build');$('gTok').innerHTML=t.at&&t.kind?tokSVG(tokPos(t.at),t.kind):''}
+function applyBuild(animate){const sc=builderScene();renderBuildTopo(sc.t);renderBench(sc.b,animate)}
+function simulateBuild(B,f){
+  const it=[],S=N.dev[B.src],G=N.dev[B.dst],badges={},D0={appName:B.app.name,dataText:B.app.data},ex={hide:B.hide||[]};
+  const BS=(dev,title,ph,u,stack,msg,x)=>Object.assign({dev,title,ph,u,stack,msg},D0,x||{});
+  const push=(b,t,wait)=>it.push({b,t:Object.assign({},t,{badges:{...badges}}),wait});
+  const fail=(code,dev,msg,b,t)=>{badges[dev]='x';push(Object.assign({},b,{ph:'✗ '+b.ph,phk:'bad',msg}),t,2600);it.push({end:{ok:false,code,dev,msg}});return it};
+  let u=full(f),cur=B.src,outIfc=null,ttl=64;
+  push(BS(B.src,'Pila de '+S.name,'Capa 1 · Física',{...u,bits:true},{cur:1,dir:'down'},'La tarjeta de red convierte la trama en señal eléctrica y la envía por el cable.'),{at:B.src,kind:'bits'},1200);
+  for(let hop=0;hop<8;hop++){
+    const seg=segment(cur,outIfc),dmac=u.eth.dst,gw=seg.find(x=>N.dev[x.dev].type==='router'&&x.dev!==cur);
+    const rT=(r,ph,uu,stk,msg,x)=>BS(r,'Dentro de '+nm(r)+' (router)',ph,uu,Object.assign({router:true},stk),msg,Object.assign({dim:'tcp'},x||{}));
+    if(dmac===BCAST&&gw){it.push({anim:l2path(cur,gw.dev)});return fail('bcast',gw.dev,`La MAC de destino es la de <b>difusión</b> (FF:FF:FF:FF:FF:FF). ${nm(gw.dev)} recibe la trama, pero un router no reenvía a otras redes lo que llega en difusión: la descarta.`,rT(gw.dev,'Capa 2',{...u},{cur:2,dir:'up'},''),{at:gw.dev,kind:'trama'})}
+    const own=seg.find(x=>x.dev!==cur&&macOf(x.dev,x.port)===dmac);
+    if(!own){const o=macOwner(dmac),at=gw?gw.dev:cur;let why='';
+      if(o){const od=N.dev[o.dev];why=o.dev===B.src?' Esa MAC es la de tu propio equipo.':od.type==='router'?(gw&&o.dev===gw.dev?` Esa MAC es de otra interfaz de ${od.name} (${o.ifc}), no de la que está conectada a tu red.`:` Esa MAC es de <b>${od.name}</b>, que no está conectado a tu red.`):` Esa MAC es la de <b>${od.name}</b>, que está en otra red: en la cabecera Ethernet va la MAC del <b>siguiente equipo del camino</b>.`}
+      if(gw)it.push({anim:l2path(cur,gw.dev)});
+      return fail('mac',at,`La trama ha llegado por el cable, pero la MAC de destino (${dmac}) no es la de ningún equipo de este tramo${gw?`: ${nm(gw.dev)} <b>la descarta sin abrirla</b>`:''}.${why}`,gw?rT(at,'Capa 2 · MAC incorrecta',{...u},{cur:2,dir:'up'},''):BS(at,'Pila de '+nm(at),'Capa 2 · MAC incorrecta',{...u},{cur:2,dir:'up'},''),{at,kind:'trama'})}
+    const nd=N.dev[own.dev];it.push({anim:l2path(cur,own.dev)});
+    if(nd.type==='router'){const r=own.dev,R=nd,inIfc=own.port,p3=()=>strip(u,['eth']);
+      push(rT(r,'Recibe la señal',{...u,bits:true},{cur:1,dir:'up'},'La señal llega por '+inIfc+' y se convierte en bits.'),{at:r,kind:'bits'},1300);
+      push(rT(r,'Capa 2 · acepta la trama',{...u},{cur:2,dir:'up'},`MAC destino = la de mi interfaz ${inIfc} → <b>acepto</b> la trama.`),{at:r,kind:'trama'},1700);
+      if(Object.values(R.ifs).some(i=>i.ip===u.ip.dst))return fail('self',r,`La IP de destino (${u.ip.dst}) es la del propio <b>${R.name}</b>. El paquete va dirigido al router, que no es el servidor: no llegará nunca a ${G.name}.`,rT(r,'Capa 3',p3(),{cur:3,dir:'up'},''),{at:r,kind:'paquete'});
+      const m=lookup(r,u.ip.dst,ex);
+      if(!m)return fail('noroute',r,`${R.name} no tiene ninguna ruta hacia ${u.ip.dst} y descarta el paquete.`,rT(r,'Capa 3 · sin ruta',p3(),{cur:3,dir:'up'},''),{at:r,kind:'paquete'});
+      if(m.type==='C'&&m.ifc===inIfc)return fail('backlan',r,`La IP de destino (${u.ip.dst}) está en <b>tu propia red</b> (${m.net}/${m.pfx}). ${R.name} no la enviará hacia el servidor: el paquete nunca sale de tu red.`,rT(r,'Capa 3',p3(),{cur:3,dir:'up'},''),{at:r,kind:'paquete'});
+      let to=null,toIfc=null;if(m.type==='C'){const x=segment(r,m.ifc).find(y=>addrOf(y).ip===u.ip.dst);if(!x)return fail('noarp',r,`${R.name} busca en su red ${m.net}/${m.pfx} un equipo con la IP <b>${u.ip.dst}</b>, pero <b>ninguno la tiene</b> (nadie responde a su ARP): descarta el paquete.`,rT(r,'Capa 3 · nadie tiene esa IP',p3(),{cur:3,dir:'up'},''),{at:r,kind:'paquete'});to=x.dev;toIfc=x.port}
+      else{const o=ipOwner(m.nh);if(o){to=o.dev;toIfc=o.ifc}}
+      ttl--;const T=to&&N.dev[to],via=m.type==='C'?`red conectada a ${m.ifc}`:(m.pfx===0?`ninguna ruta concreta → <b>ruta por defecto</b> (${m.nh})`:`siguiente salto ${m.nh}`);
+      push(rT(r,'Desencapsula · capa 3',{...p3(),ip:{...u.ip,ttl}},{cur:3,dir:'up'},`IP destino ${u.ip.dst} → ${via} → <b>${T?T.name:'?'}</b> por ${m.ifc}. TTL ${ttl}.`),{at:r,kind:'paquete'},2300);
+      if(!T||T.type==='cloud'){if(T)it.push({anim:[r,to]});return fail('internet',T?to:r,`${R.name} no conoce la red de <b>${u.ip.dst}</b> y envía el paquete por su <b>ruta por defecto</b>, hacia Internet. Se aleja del servidor y nunca llegará a ${G.name}.`,rT(r,'El paquete se pierde',{...p3(),ip:{...u.ip,ttl}},{cur:3,dir:'down'},''),{at:T?to:r,kind:'trama'})}
+      u={...u,eth:{dst:macOf(to,toIfc),src:R.ifs[m.ifc].mac},ip:{...u.ip,ttl},fcs:true};
+      push(rT(r,'Encapsula · trama nueva',{...u},{cur:2,dir:'down'},`Trama nueva: MAC origen = mi ${m.ifc}, MAC destino = <b>${T.name}</b>.`,{phk:'l2'}),{at:r,kind:'trama'},1900);
+      push(rT(r,'Capa 1 · Física',{...u,bits:true},{cur:1,dir:'down'},'Convierte la trama en señal y la envía.'),{at:r,kind:'bits'},900);
+      cur=r;outIfc=m.ifc;continue}
+    const hT=(ph,uu,stk,msg,x)=>BS(own.dev,'Pila de '+nd.name+(nd.type==='server'?' (servidor)':''),ph,uu,stk,msg,x),s3=strip(u,['eth']);
+    push(hT('Capa 2 · acepta la trama',{...u},{cur:2,dir:'up'},'MAC destino = la mía → quito la cabecera Ethernet.'),{at:own.dev,kind:'trama'},1800);
+    if(u.ip.dst!==nd.ip)return fail('ip',own.dev,`La trama llega a <b>${nd.name}</b>, que la acepta porque la MAC es la suya, pero la IP de destino (${u.ip.dst}) no es la suya: descarta el paquete.`,hT('Capa 3 · no es para mí',s3,{cur:3,dir:'up'},''),{at:own.dev,kind:'paquete'});
+    push(hT('Capa 3 · IP',s3,{cur:3,dir:'up'},`IP destino ${u.ip.dst} = la mía → quito la cabecera IP.`),{at:own.dev,kind:'paquete'},1800);
+    if(own.dev!==B.dst)return fail('wrongserver',own.dev,`El paquete ha llegado a <b>${nd.name}</b>, no a ${G.name}: la IP de destino (${u.ip.dst}) es la de ${nd.name}.`,hT('Capa 3 · equipo equivocado',s3,{cur:3,dir:'up'},''),{at:own.dev,kind:'paquete'});
+    const s4=strip(u,['eth','ip']),port=+u.tcp.dport,svc=((nd.ports||[]).find(p=>p[0]===port)||[])[1];
+    if(port!==B.app.port){if(svc)return fail('wrongservice',own.dev,`El paquete ha llegado a ${nd.name}, pero el <b>puerto de destino ${port}</b> es el del servicio <b>${svc}</b>. Esa aplicación no entiende la petición y la rechaza: no llega a la aplicación que la espera.`,hT('Capa 4 · puerto '+port,s4,{cur:4,dir:'up'},''),{at:own.dev,kind:'segmento'});
+      return fail('closed',own.dev,`El paquete ha llegado a ${nd.name}, pero el <b>puerto ${port} está cerrado</b>: ninguna aplicación lo escucha y el servidor rechaza la conexión.`,hT('Capa 4 · puerto '+port+' cerrado',s4,{cur:4,dir:'up'},''),{at:own.dev,kind:'segmento'})}
+    push(hT('Capa 4 · puerto '+port,s4,{cur:4,dir:'up'},`Puerto destino ${port} → aplicación <b>${svc||B.app.name}</b> → quito la cabecera TCP.`),{at:own.dev,kind:'segmento'},1900);
+    badges[own.dev]='ok';push(hT('Capa 7 · ¡entregado!',{data:true},{cur:7,dir:'up'},'La aplicación recibe la petición y responderá.',{phk:'good',app:`✓ Servicio ${svc||B.app.name} (puerto ${port})`}),{at:own.dev,kind:'datos'},1500);
+    it.push({end:{ok:true}});return it}
+  it.push({end:{ok:false,code:'loop',dev:cur,msg:'El paquete no ha llegado.'}});return it}
+function guideBuild(B){const st=bs(),S=N.dev[B.src],G=N.dev[B.dst];let h=head(B,'pr',st.done?'Completado':playing?'Enviando…':['Datos creados','Segmento creado','Paquete creado','Trama creada','Listo para enviar'][st.stage],Math.round(100*progress(B).n/5));
+  h+=`<div class="g-text">${B.intro?val(B.intro):`La aplicación de <b>${S.name}</b> ya ha creado los <b>datos</b> para <b>${G.name}</b>${G.domain?' ('+esc(G.domain)+')':''} (abajo). Encapsúlalos capa a capa y envíalos. Haz clic en los equipos para ver sus IP, sus MAC y los puertos abiertos de los servidores.`}</div>`;
+  if(playing)h+=`<div class="g-lbl">RECORRIDO</div><div class="chain" id="chain"></div>${controlsHTML()}`;
+  else if(lastResult){h+=`<div class="result ${lastResult.ok?'ok':'bad'}">${lastResult.ok?'✓ ':'✗ '}${lastResult.msg}</div>`;
+    h+=lastResult.ok?doneBox(B)+'<div class="g-act"><button class="gbtn" id="gRedo">↺ Encapsular otra vez</button></div>':'<div class="hint">Desencapsula y corrige la cabecera que ha fallado. Los valores que escribiste se conservan.</div><div class="g-act"><button class="gbtn main" id="gRedo">↺ Desencapsular y corregir</button></div>'}
+  else if(st.stage>=4)h+=`<div class="g-lbl">LISTO</div><div class="g-text" style="margin-top:6px">La trama ya está convertida en bits. ¡Envíala!</div><div class="g-act"><button class="gbtn" id="gUndo">◀ Quitar la última capa</button><button class="gbtn main" id="gSendB">Enviar ▶</button></div>`;
+  else if(choosing){const f=st.f,F=(id,l,sub,v,ph)=>`<div class="fld"><label for="${id}">${l} ${sub?`<small>${sub}</small>`:''}</label><input class="fi" id="${id}" value="${esc(v)}" placeholder="${ph}" spellcheck="false" autocomplete="off"></div>`;
+    if(choosing==='tcp')h+=`<div class="g-lbl">CABECERA TCP DEL SEGMENTO</div>${F('fA','Puerto origen','(efímero: 49152–65535)',f.sport,'p. ej. 51000')}${F('fB','Puerto destino','',f.dport,'número de puerto')}`;
+    if(choosing==='ip')h+=`<div class="g-lbl">CABECERA IPv4 DEL PAQUETE</div>${F('fA','IP origen','',f.src,'0.0.0.0')}${F('fB','IP destino','',f.dst,'0.0.0.0')}<div class="hint">El TTL (64) y el protocolo (6 = TCP) se rellenan solos.</div>`;
+    if(choosing==='eth')h+=`<div class="g-lbl">CABECERA ETHERNET DE LA TRAMA</div>${F('fA','MAC origen','',f.smac,'00:00:00:00:00:00')}${F('fB','MAC destino','',f.dmac,'00:00:00:00:00:00')}<div class="hint">La cola FCS (comprobación de errores) la calcula la tarjeta de red.</div>`;
+    h+=`<div class="g-act"><button class="gbtn" id="gCancel">◀ Atrás</button><button class="gbtn main" id="gEncap">Encapsular ▼</button></div>`}
+  else h+=`<div class="g-lbl">¿QUÉ UNIDAD CREA LA SIGUIENTE CAPA?</div><div class="opts">${ORDER.map(k=>`<button class="opt" data-u="${k}">${k==='bits'?'Bits (señal)':UNAME[k]}</button>`).join('')}</div>${st.stage>0?'<div class="g-act"><button class="gbtn" id="gUndo">◀ Quitar la última capa</button></div>':''}`;
+  return {h,cls:st.done&&!playing?' done':' ask'}}
+function choose(k){const st=bs();if(playing||lastResult||st.stage>=4)return;if(k!==ORDER[st.stage]){showErr('✗ Esa no es la unidad que toca',wrongChoice(st.stage,k));return}hideErr();
+  if(k==='bits'){st.stage=4;st.max=Math.max(st.max,4);save();refreshUI();applyBuild(true);return}choosing=k;refreshUI();applyBuild(true)}
+function encap(){const B=curB(),st=bs(),S=N.dev[B.src],a=$('fA'),b=$('fB');if(!choosing||!a)return;
+  const bad=(el,msg)=>{el.classList.add('bad');el.select();showErr('✗ Revisa la cabecera',msg);return false};[a,b].forEach(e=>e.classList.remove('bad'));
+  if(choosing==='tcp'){const sp=NORM.port(a.value),dp=NORM.port(b.value);if(sp===null)return bad(a,FMT.port);if(sp<49152)return bad(a,'El <b>puerto de origen</b> lo elige tu equipo entre los puertos <b>efímeros</b> (49152–65535), para reconocer la respuesta. Escribe uno de ese rango.');if(dp===null)return bad(b,FMT.port);st.f.sport=String(sp);st.f.dport=String(dp)}
+  if(choosing==='ip'){const s=NORM.ip(a.value),d=NORM.ip(b.value);if(!s)return bad(a,FMT.ip);if(s!==S.ip)return bad(a,`La <b>IP de origen</b> es la de quien envía: la de tu equipo, <b>${S.name}</b>. Haz clic en él para verla.`);if(!d)return bad(b,FMT.ip);st.f.src=s;st.f.dst=d}
+  if(choosing==='eth'){const s=NORM.mac(a.value),d=NORM.mac(b.value);if(!s)return bad(a,FMT.mac+' Por ejemplo, 00:1A:2B:3C:4D:5E.');if(s!==S.mac)return bad(a,`La <b>MAC de origen</b> es la de la tarjeta de red de tu equipo, <b>${S.name}</b>. Haz clic en él para verla.`);if(!d)return bad(b,FMT.mac);st.f.smac=s;st.f.dmac=d}
+  hideErr();st.stage++;st.max=Math.max(st.max,st.stage);choosing=null;save();refreshUI();
+  const sc=builderScene();renderBuildTopo(sc.t);curBench={...curBench,u:{...curBench.u,[ORDER[st.stage-1]]:null}};renderBench(sc.b,true);return true}
+function undo(){const st=bs();if(playing||st.stage<=0)return;choosing=null;st.stage--;save();refreshUI();applyBuild(true)}
+function redo(){lastResult=null;bs().stage=0;choosing=null;save();curBench=null;clearDyn();applyBuild(false);refreshUI()}
+async function sendBuild(){const B=curB(),st=bs();if(playing||st.stage<4)return;hideErr();closeOv();
+  const items=simulateBuild(B,{...st.f,sport:+st.f.sport,dport:+st.f.dport});chain=[{t:nm(B.src),c:'cur'}];playing=true;speed=1;const tok=++animTok;refreshUI();let end=null;const passed=[];
+  try{for(const x of items){if(x.anim){await signalAnim(x.anim,passed);const to=x.anim[x.anim.length-1];chain[chain.length-1].c='';chain.push({t:nm(to),c:'cur'});updLive()}
+      else if(x.b){renderBuildTopo({...x.t,passed});await renderBench(x.b,true);if(x.wait)await W(x.wait)}else if(x.end)end=x.end}}
+  catch(e){if(e===ABORT)return;throw e}
+  if(tok!==animTok)return;playing=false;chain[chain.length-1].c=end.ok?'ok':'bad';
+  if(end.ok){st.done=true;save();lastResult={ok:true,msg:`¡La petición ha llegado a la aplicación de <b>${esc(nm(B.dst))}</b>!`}}
+  else{lastResult={ok:false,code:end.code,msg:end.msg};showErr('✗ La petición no ha llegado a su aplicación',end.msg)}
+  refreshUI()}
+
+/* ═══ §VENTANAS ═══ */
+function openOv(html){if(playing&&!paused&&curB().type!=='steps'){paused=true;autoPaused=true;renderGuide()}$('ov').innerHTML=html;$('ov').classList.add('show')}
+function closeOv(){$('ov').classList.remove('show');$('ov').innerHTML='';if(autoPaused){autoPaused=false;paused=false;renderGuide()}}
+const clock=()=>{const n=new Date();return n.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+'  '+n.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})};
+function openHost(id){if(N.dev[id].type==='iot'||N.dev[id].type==='attacker')return openDevInfo(id);const d=N.dev[id],srv=d.type==='server',g=ipOwner(d.gw);
+  openOv(`<div class="monitor" role="dialog" aria-label="${esc(d.name)}"><div class="bezel"><div class="screen ${srv?'srv':''}"><div class="topbar"><span>${srv?esc(d.name)+' · consola':'Actividades'}</span><span>${esc(clock())}</span><span>⏻</span></div>
+    <div class="appwin"><div class="appbar">${srv?'Información del servidor':'Configuración de red'} — ${esc(d.name)}<button class="x" data-close>×</button></div><div class="appbody"><div class="ifh"><i></i>Cableada (${d.ifc||(srv?'ens160':'enp0s3')}) · Conectado · 1000 Mb/s</div>
+      <dl><dt>Equipo</dt><dd>${esc(d.name)}</dd>${d.domain?`<dt>Nombre</dt><dd>${esc(d.domain)}</dd>`:''}<dt>Dirección IPv4</dt><dd class="hl">${d.ip}</dd><dt>Máscara de red</dt><dd>${maskStr(d.pfx)} (/${d.pfx})</dd>
+        <dt>Puerta de enlace</dt><dd>${d.gw||'—'}${g?' ('+esc(nm(g.dev))+')':''}</dd>${d.dns?`<dt>DNS</dt><dd>${d.dns}</dd>`:''}<dt>Dirección MAC</dt><dd class="hl">${d.mac}</dd>${extraRows(id)}</dl>
+      ${srv&&d.ports?`<div class="ports"><h5>PUERTOS ABIERTOS (ESCUCHANDO)</h5><table class="t"><tr><th>Puerto</th><th>Protocolo</th><th>Servicio</th></tr>${d.ports.map(p=>`<tr><td>${p[0]}</td><td>${p[2]||'TCP'}</td><td>${esc(p[1])}</td></tr>`).join('')}</table></div>`:''}
+    </div></div></div></div><div class="neck"></div><div class="foot"></div></div>`)}
+function peerName(r,k){const L=N.adj[r].find(a=>a.port===k);if(!L)return '—';const nb=N.dev[L.nb];if(isSw(L.nb)){const i=N.dev[r].ifs[k];return `Red ${cidrOf(i.ip,i.pfx)} (${nb.name})`}return nb.name}
+function openRouter(r){const R=N.dev[r],B=curB(),cfg=B.type==='config',ex=extraFor(B),st=bs();
+  let h=`<div class="rp" role="dialog" aria-label="Router ${esc(R.name)}"><div class="rp-top">Router ${esc(R.name)} · Panel de administración<button class="x" data-close>×</button></div><div class="rp-body"><h4>INTERFACES</h4><table class="t"><tr><th>Interfaz</th><th>IPv4</th><th>MAC</th><th>Conectada a</th></tr>`;
+  for(const k in R.ifs){const i=R.ifs[k];h+=`<tr><td>${k}</td><td>${i.ip}/${i.pfx}</td><td>${i.mac}</td><td class="tx">${esc(peerName(r,k))}</td></tr>`}
+  h+=`</table><h4>TABLA DE RUTAS</h4>${cfg?'<p>Escribe el siguiente salto en las filas marcadas en azul y pulsa Enter (o sal del campo) para guardarlo.</p>':''}<table class="t"><tr><th></th><th>Red de destino</th><th>Siguiente salto</th><th>Interfaz de salida</th></tr>`;
+  const rows=routesOf(r,{hide:ex.hide});
+  rows.filter(x=>x.type==='C').forEach(x=>{h+=`<tr class="${x.pfx===30?'conn':''}"><td><span class="tp c">C</span></td><td>${x.net}/${x.pfx}</td><td class="dc">conectada directamente</td><td>${x.ifc}</td></tr>`});
+  if(cfg)B.targets.forEach((t,i)=>{const c=cidrDev(t.dst);if(rows.some(x=>x.type==='C'&&x.net+'/'+x.pfx===c))return;const v=(st.routes[r]||{})[c]||'',k=v?checkNH(r,v):null;
+    h+=`<tr class="edit"><td><span class="tp s">S</span></td><td><span class="dest" style="background:${t.color||'#c678dd'}"></span>${c} <span class="dc">(${esc(nm(t.dst))})</span></td><td><input class="nh ${v?'good':''}" data-r="${r}" data-c="${c}" data-i="${i}" value="${esc(v)}" placeholder="—" spellcheck="false" autocomplete="off" aria-label="Siguiente salto hacia ${c}"></td><td id="if_${i}">${k&&k.ok&&!k.clear?`${k.ifc} <span class="dc">→ ${esc(nm(k.nb))}</span>`:'<span class="dc">—</span>'}</td></tr>`});
+  rows.filter(x=>x.type==='S').forEach(x=>{const o=ipOwner(x.nh);h+=`<tr><td><span class="tp s">S</span></td><td>${x.pfx===0?'0.0.0.0/0 <span class="dc">(por defecto)</span>':x.net+'/'+x.pfx}</td><td>${x.nh}</td><td>${x.ifc||'—'}${o?` <span class="dc">→ ${esc(nm(o.dev))}</span>`:''}</td></tr>`});
+  h+=`</table><p class="note"><span class="tp c">C</span> red conectada directamente (el router tiene una interfaz en ella) · <span class="tp s">S</span> ruta estática (la escribe el administrador).${Object.values(R.ifs).some(i=>i.pfx===30)?'<br>Las redes /30 unen dos routers: cada extremo tiene una IP. El siguiente salto es la IP del <b>otro extremo</b>.':''}</p></div></div>`;openOv(h)}
+function openSwitch(id){const d=N.dev[id],t=curScene&&curB().type!=='auto'&&curScene.tables&&curScene.tables[id];
+  openOv(`<div class="info"><button class="x" data-close>×</button><b>${esc(d.name)} · ${d.type==='hub'?'Hub':'Switch'}</b><br>${d.type==='hub'?'Un hub no tiene tabla: repite todo lo que recibe por todos los puertos menos por el de entrada.':'Reenvía las tramas mirando solo la <b>MAC de destino</b>. No tiene IP ni abre los paquetes.'}${t&&t.mac.length?`<table class="t" style="margin-top:10px"><tr><th>Interfaz</th><th>Dirección MAC</th></tr>${t.mac.map(r=>`<tr><td>${esc(r.port)}</td><td>${r.mac}</td></tr>`).join('')}</table>`:''}</div>`)}
+const LN={l2:['Trama Ethernet','L2',2],l3:['Paquete IPv4','L3',3],l4:['Segmento','L4',4],l7:['Datos','L7',7]};
+function pduFields(k,v,det){const std=det!=='min';
+  if(k==='l2')return [['MAC destino',v.dst],['MAC origen',v.src]].concat(std?[['Tipo',v.type||'0x0800']]:[]);
+  if(k==='l3')return [['IP origen',v.src],['IP destino',v.dst]].concat(std?[['TTL',v.ttl],['Protocolo',v.proto]]:[]);
+  if(k==='l4')return [['Puerto origen',v.sport],['Puerto destino',v.dport]].concat(std&&v.flags?[['Flags',v.flags]]:[]);
+  return [[v.app||'Datos',v.text]]}
+function openPdu(fid,lvl){const f=curScene&&curScene.frames.find(x=>x.id===fid);if(!f)return;const B=curB(),P=f.pdu||{},ks=['l2','l3','l4','l7'].filter(k=>P[k]),open=P.open||B.open||2,det=B.detail||'min';lvl=Math.min(lvl||0,ks.length-1);
+  const k=ks[lvl],nx=ks[lvl+1],lock='🔒 Se podrá abrir en próximos ejercicios';
+  let pay='';if(nx)pay=LN[nx][2]<=open?`<button class="seg pay ${LN[nx][1]}" data-lv="${lvl+1}"><small>${k==='l2'?'Datos':'Contenido'}</small><b>${LN[nx][0]}</b><em>Haz clic para abrirlo</em></button>`:`<button class="seg pay ${LN[nx][1]}" disabled><small>Contenido</small><b>${LN[nx][0]}</b><em>${lock}</em></button>`;
+  else if(k==='l2')pay=`<button class="seg pay L3" disabled><small>Datos</small><b>Paquete IPv4</b><em>${lock}</em></button>`;
+  openOv(`<div class="insp" role="dialog" aria-label="${LN[k][0]}"><button class="x" data-close>×</button><h3>${LN[k][0]}</h3><div class="crumb">${ks.slice(0,lvl+1).map((x,i)=>`<button class="${i===lvl?'on':''}" data-lv="${i}">${LN[x][0]}</button>`).join('<span>›</span>')}</div>
+    <div class="frm">${pduFields(k,P[k],det).map(([l,v])=>`<div class="seg ${LN[k][1]}"><small>${esc(l)}</small><code>${esc(v)}</code></div>`).join('')}${pay}</div>
+    <p class="note">Cada equipo lee solo lo que necesita: el <b>switch</b>, la capa 2 (las MAC); el <b>router</b>, la 2 y la 3 (también las IP); el <b>destino</b>, todas.</p></div>`);
+  $('ov').dataset.fid=fid}
+
+/* ═══ §GUIA ═══ */
+function head(B,chip,meta,pct){return `<div class="g-top"><span class="g-blk">${esc(B.id+' - '+B.name)}</span><button class="g-min" id="gMin" title="Minimizar guía">–</button></div><div class="g-meta"><span class="chip ${chip}">${chip==='pr'?PR:P1}</span><span>${meta}</span></div><div class="bar"><i style="width:${pct}%"></i></div>`}
+function doneBox(B){const nx=BLOCKS[BLOCKS.indexOf(B)+1];return `<div class="g-done"><h4>¡Bloque completado!</h4>${B.doneMsg?val(B.doneMsg):B.ex?'Con estos ejemplos ya puedes resolver el <b>Ejercicio '+esc(B.ex)+'</b> del enunciado.':''}${nx?`<br><button class="gbtn" data-go="${nx.id}">Ir al bloque siguiente ▸</button>`:'<br><br><b>Has completado todos los bloques.</b>'}</div>`}
+function renderTabs(){$('tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),done=p.n>=p.total,on=B.id===state.cur;return `<button class="tab ${on?'on':''} ${done?'done':''}" data-b="${B.id}" title="${esc(B.id+' - '+B.name)}"><span class="n">${done?'✓':B.id}</span><span class="lbl">${esc(B.id+' - '+B.name)}</span><span class="p">${p.n}/${p.total}</span></button>`}).join('')}
+function renderGuide(){const B=curB(),t=B.type||'steps',r=t==='auto'?guideAuto(B):t==='config'?guideConfig(B):t==='build'?guideBuild(B):guideSteps(B),g=$('guide');
+  g.className='guide'+r.cls;g.innerHTML=r.h;if(playing)updLive();
+  const fa=$('fA');if(fa&&!fa.dataset.f){fa.dataset.f=1;setTimeout(()=>fa.focus(),30)}const qv=$('qVal');if(qv)setTimeout(()=>qv.focus(),30)}
+function refreshUI(){renderTabs();renderGuide()}
+let errTimer=null;
+function showErr(t,m){const e=$('err');$('errT').textContent=t;$('errM').innerHTML=m;e.classList.remove('show');void e.offsetWidth;e.classList.add('show');clearTimeout(errTimer);errTimer=setTimeout(hideErr,8000)}
+function hideErr(){$('err').classList.remove('show');clearTimeout(errTimer)}
+
+/* ═══ §ESTADO ═══ El progreso se guarda en el navegador (localStorage, clave STORE).
+ ACTIVIDAD REALIZADA: cuando todos los bloques están completos se llama una vez a actividadRealizada(), que pone <html data-sim-done="1">
+ y lanza el evento 'sim:complete' (también al cargar, si ya estaba completa). Es lo único que usa el paquete SCORM: no la quites ni la renombres. */
+let state={cur:BLOCKS[0].id,b:{}};
+const curB=()=>BLOCKS.find(B=>B.id===state.cur);
+const bs=()=>state.b[state.cur];
+function blankB(B){const t=B.type||'steps';return t==='auto'?{done:false}:t==='config'?{routes:{},done:{}}:t==='build'?{stage:0,max:0,f:{sport:'',dport:'',src:'',dst:'',smac:'',dmac:''},done:false}:{step:0,max:0}}
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return resumen().blocks;}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function loadState(){let s=null;try{s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)))}catch(e){}const out={cur:BLOCKS[0].id,b:{}};
+  BLOCKS.forEach(B=>{const d=blankB(B),x=s&&s.b&&s.b[B.id],t=B.type||'steps';
+    if(x&&typeof x==='object'){if(t==='steps'){const L=B.steps.length-1;d.step=Math.max(0,Math.min(L,x.step|0));d.max=Math.max(0,Math.min(L,x.max|0))}
+      else if(t==='auto')d.done=!!x.done;
+      else if(t==='config'){if(x.routes&&typeof x.routes==='object')d.routes=x.routes;if(x.done&&typeof x.done==='object')d.done=x.done}
+      else{d.stage=Math.max(0,Math.min(4,x.stage|0));d.max=Math.max(0,Math.min(4,x.max|0));d.done=!!x.done;if(x.f)for(const k in d.f)if(x.f[k]!=null)d.f[k]=String(x.f[k])}}
+    out.b[B.id]=d});
+  if(s&&BLOCKS.some(B=>B.id===s.cur))out.cur=s.cur;return out}
+function progress(B){const s=state.b[B.id]||blankB(B),t=B.type||'steps';
+  if(t==='auto')return {n:s.done?1:0,total:1};
+  if(t==='config')return {n:B.targets.filter(x=>s.done[x.dst]).length,total:B.targets.length};
+  if(t==='build')return {n:s.done?5:Math.min(4,s.max),total:5};
+  const L=B.steps.length-1;return {n:Math.min(s.max,L),total:L}}
+function save(){simStore(JSON.stringify(state));simReport()}
+function resumen(){const blocks=BLOCKS.map(B=>{const p=progress(B);return {id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total}});return {done:blocks.every(b=>b.done),blocks}}
+function comprobarFin(){reportProgress()}
+function actividadRealizada(){actividadRealizada.hecha=true;document.documentElement.dataset.simDone='1';window.dispatchEvent(new CustomEvent('sim:complete'))}
+
+/* ═══ §UI ═══ */
+function stopPlay(){animTok++;playing=false;paused=false;autoPaused=false;hideCo();$('gAnim').innerHTML=''}
+function enterBlock(id){stopPlay();closeOv();hideErr();lastResult=null;choosing=null;qSel=new Set();curScene=null;
+  state.cur=id;save();const B=curB(),t=B.type||'steps';N=getNet(B.net);FLOWC.clear();
+  $('wtitle').textContent=N.label;const v=B.view||[0,0,N.view[0],N.view[1]];$('topo').setAttribute('viewBox',v.join(' '));$('topo').style.setProperty('--ar',v[2]+'/'+v[3]);
+  const wb=!!(B.bench||t==='build');$('stage').classList.toggle('wb',wb);$('bench').hidden=!wb;
+  drawStatic();clearDyn();curBench=null;
+  if(t==='steps')showSteps();
+  else if(t==='build'){renderPorts();applyBuild(false)}
+  else{renderPorts();ASC=t==='auto'&&bs().done?finalScene(simulate(B.src,B.dst,extraFor(B))):blankASC();renderAuto()}
+  refreshUI()}
+$('topo').addEventListener('click',e=>{
+  const p=e.target.closest('[data-port]');if(p){const q=curB().steps&&curB().steps[bs().step]&&curB().steps[bs().step].q;if(q&&q.type==='port'){answerSteps(p.dataset.port);return}}
+  const fr=e.target.closest('[data-frame]');if(fr&&!fr.classList.contains('moving')&&!fr.classList.contains('env')){openPdu(fr.dataset.frame,0);return}
+  const n=e.target.closest('[data-node]');if(!n)return;const id=n.dataset.node,d=N.dev[id];
+  if(d.type==='router')openRouter(id);else if(d.type==='switch'||d.type==='hub')openSwitch(id);else if(d.type==='cloud')openOv(`<div class="info"><button class="x" data-close>×</button><b>${esc(d.name)}</b><br>Representa el resto de Internet: lo que un router envía por su ruta por defecto sale hacia aquí.</div>`);else openHost(id)});
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]')){closeOv();return}const lv=e.target.closest('[data-lv]');if(lv)openPdu($('ov').dataset.fid,+lv.dataset.lv)});
+$('ov').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('nh')){e.preventDefault();saveNH(e.target)}});
+$('ov').addEventListener('change',e=>{if(e.target.classList.contains('nh'))saveNH(e.target)});
+$('tabs').addEventListener('click',e=>{const t=e.target.closest('[data-b]');if(t)enterBlock(+t.dataset.b)});
+$('guide').addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);
+  if(c('#gNext'))goNext();else if(c('#gPrev'))goPrev();
+  else if(c('[data-ans]'))answerSteps(c('[data-ans]').dataset.ans);
+  else if(c('[data-m]')){const id=c('[data-m]').dataset.m;qSel.has(id)?qSel.delete(id):qSel.add(id);c('[data-m]').classList.toggle('on')}
+  else if(c('#gCheck'))answerSteps(null);
+  else if(c('#gStart'))startAuto();else if(c('[data-send]'))sendConfig(+c('[data-send]').dataset.send);
+  else if(c('[data-u]'))choose(c('[data-u]').dataset.u);else if(c('#gEncap'))encap();else if(c('#gCancel')){choosing=null;refreshUI();applyBuild(false)}
+  else if(c('#gUndo'))undo();else if(c('#gSendB'))sendBuild();else if(c('#gRedo'))redo();
+  else if(c('#gPause')){paused=!paused;autoPaused=false;c('#gPause').textContent=paused?'Continuar ▶':'Pausa ❚❚'}
+  else if(c('#gSpd')){spdMul=spdMul===1?2:spdMul===2?3:1;c('#gSpd').textContent='Velocidad ×'+spdMul;document.documentElement.style.setProperty('--spd',spdMul);$('co').style.setProperty('--spd',speed*spdMul)}
+  else if(c('#gMin')){$('stage').classList.add('gmin');setTimeout(placeCo,250)}
+  else if(c('[data-go]'))enterBlock(+c('[data-go]').dataset.go)});
+$('guide').addEventListener('input',e=>{if(e.target.classList.contains('fi')){e.target.classList.remove('bad');if(choosing)$('bPdu').innerHTML=pduHTML(builderScene().b)}});
+$('guide').addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='qVal'){e.preventDefault();answerSteps(null)}else if(e.target.classList.contains('fi')){e.preventDefault();if(e.target.id==='fA')$('fB').focus();else encap()}});
+$('gOpen').addEventListener('click',()=>{$('stage').classList.remove('gmin');setTimeout(placeCo,250)});
+$('errX').addEventListener('click',hideErr);
+let resetArm=null;
+$('btnReset').addEventListener('click',()=>{const b=$('btnReset');
+  if(!resetArm){b.textContent='¿Seguro? Pulsa otra vez';b.classList.add('warn');resetArm=setTimeout(()=>{resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn')},3000);return}
+  clearTimeout(resetArm);resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');state.b[state.cur]=blankB(curB());enterBlock(state.cur)});
+document.addEventListener('keydown',e=>{
+  if($('ov').classList.contains('show')){if(e.key==='Escape')closeOv();return}
+  if(e.key==='Escape'){hideErr();return}
+  if((curB().type||'steps')!=='steps'||(e.target.closest&&e.target.closest('input,button')))return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();goNext()}else if(e.key==='ArrowLeft'){e.preventDefault();goPrev()}});
+window.__SIM={  // para pruebas automáticas
+  state:()=>{const B=curB(),st=bs(),p=progress(B),t=B.type||'steps',o={block:B.id,type:t,n:p.n,total:p.total,done:p.n>=p.total,playing};
+    if(t==='steps'){const s=B.steps[st.step];Object.assign(o,{step:st.step,max:st.max,q:s.q?{type:s.q.type,multi:!!s.q.multi,answer:s.q.answer,kind:s.q.kind,options:s.q.options}:null})}
+    if(t==='config')Object.assign(o,{routes:JSON.parse(JSON.stringify(st.routes)),ok:{...st.done}});
+    if(t==='build')Object.assign(o,{stage:st.stage,choosing,result:lastResult});return o},
+  enter:n=>enterBlock(n),next:()=>goNext(),prev:()=>goPrev(),answer:v=>answerSteps(v),start:()=>startAuto(),
+  send:i=>curB().type==='build'?sendBuild():sendConfig(i||0),
+  setRoute:(r,c,ip)=>{const k=checkNH(r,ip);if(!k.ok)return k.msg;const rt=bs().routes[r]=bs().routes[r]||{};if(k.clear)delete rt[c];else rt[c]=k.ip;save();renderAuto();return 'ok'},
+  choose:k=>choose(k),fill:(a,b)=>{$('fA').value=a;$('fB').value=b;return encap()},undo:()=>undo(),redo:()=>redo(),
+  solution:()=>{const B=curB(),S=N.dev[B.src],g=ipOwner(S.gw),D=N.dev[B.dst],same=netOf(S.ip,S.pfx)===netOf(D.ip,S.pfx);return {tcp:['51000',String(B.app.port)],ip:[S.ip,D.ip],eth:[S.mac,same?D.mac:macOf(g.dev,g.ifc)]}},
+  speed:k=>{spdMul=k},progress:()=>resumen()};
+/* Arranque: los pasos que dependen de la red (steps:()=>…) se calculan aquí */
+BLOCKS.forEach(B=>{if(typeof B.steps==='function'){N=getNet(B.net);B.steps=B.steps()}});
+$('title').textContent=TITLE;$('subtitle').textContent=SUBTITLE;document.title=TITLE;
+requestAnimationFrame(flowFrame);
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();comprobarFin();enterBlock(state.cur);
+})();
+</script>
+</body>
+</html>

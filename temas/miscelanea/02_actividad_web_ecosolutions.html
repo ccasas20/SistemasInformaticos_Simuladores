@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<title>Auditoría web · EcoSolutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: simulador de formación, sobrio; la web simulada es una tienda eco creíble.
+IDEA: un navegador de verdad sobre un escritorio, con la libreta del auditor al lado.
+PICTURE: la web de EcoSolutions dentro de la ventana del navegador, a pantalla completa.
+COLOUR and TYPE: web en verde bosque y arena con acento mostaza; LSSI azul, LOPD magenta, pistas naranja. Outfit + Inter.
+LAYOUT: escena a la izquierda, panel fijo de 360 px a la derecha, sin cabecera.
+*/
+:root{color-scheme:light;--ink:#1b2420;--mut:#5d6a64;--line:#dfe3e0;--pan:#fbfbf9;--lssi:#2160c4;--lopd:#b8326a;--ok:#2f7d4f;--ring:#ff7a1a;--forest:#1d4d34;--leaf:#3f8f5a;--sand:#f4f0e6;--sun:#e8a33d;--focus:#0e7c86}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#cfd5d2;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 360px;position:relative;overflow:hidden}
+/* ---------- escena / navegador ---------- */
+#stage{position:relative;padding:14px;background:linear-gradient(160deg,#d6dcd8,#c3cbc6);min-height:0;display:flex}
+.bw{flex:1;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 18px 40px -18px rgba(20,40,30,.45),0 0 0 1px rgba(0,0,0,.08);overflow:hidden;min-height:0}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;background:#e3e7e5}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:9px 9px 0 0;font-size:13px;color:#46514c;cursor:pointer;max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{background:#fff;color:var(--ink);font-weight:500}
+.tab svg{flex:none}
+.tb{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line)}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:#4b5651}
+.ib:hover{background:#eef1ef}.ib:disabled{opacity:.35;cursor:default;background:none}
+.addr{flex:1;display:flex;align-items:center;gap:8px;background:#f0f3f1;border-radius:18px;padding:6px 14px;font-size:14px;color:#33403a}
+.addr .u{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lock{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%}
+.shield{position:relative;display:grid;place-items:center;width:34px;height:32px;border-radius:8px;cursor:pointer;color:#6b4f9c}
+.shield:hover{background:#f1eef7}
+.shield b{position:absolute;right:0;top:1px;background:#c2362f;color:#fff;font-size:10px;line-height:15px;min-width:15px;border-radius:8px;text-align:center}
+.shield.pulse{animation:pulse 1s 3}
+.vpwrap{position:relative;flex:1;min-height:0}
+.vp{position:absolute;inset:0;overflow:auto;scroll-behavior:smooth}
+/* examinables */
+[data-x]{cursor:zoom-in}
+[data-x]:hover{outline:2px dashed var(--focus);outline-offset:3px}
+[data-x].xd{outline:2px solid rgba(14,124,134,.28);outline-offset:3px}
+[data-x].xd:hover{outline:2px dashed var(--focus)}
+.ring{animation:ring 1.2s ease-in-out infinite;outline:3px solid var(--ring)!important;outline-offset:4px!important;border-radius:6px}
+@keyframes ring{50%{outline-color:rgba(255,122,26,.25);outline-offset:9px}}
+@keyframes pulse{50%{transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.ring,.shield.pulse{animation:none}}
+/* subtítulos y avisos */
+#sub{position:absolute;left:50%;bottom:124px;transform:translateX(-50%);max-width:min(760px,86%);background:rgba(16,24,20,.88);color:#fff;padding:10px 18px;border-radius:10px;font-size:16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40}
+#sub.on{opacity:1}
+#sub .who{color:#ffcf8a;font-weight:600}
+#toast{position:absolute;right:30px;top:118px;background:#fff;border-left:4px solid var(--sun);box-shadow:0 10px 30px -12px rgba(0,0,0,.4);padding:10px 14px;border-radius:8px;font-size:14px;opacity:0;transform:translateY(-8px);transition:.3s;pointer-events:none;z-index:41;max-width:340px}
+#toast.on{opacity:1;transform:none}
+/* ---------- web simulada ---------- */
+.site{font-size:16px;color:#22302a;background:#fff;min-height:100%;display:flex;flex-direction:column}
+.site h1,.site h2,.site h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0 0 .5em;color:var(--forest)}
+.site h1{font-size:38px}.site h2{font-size:28px}.site h3{font-size:20px}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:14px 40px;border-bottom:1px solid #e7ebe8;position:sticky;top:0;background:#fff;z-index:3}
+.logo{display:flex;align-items:center;gap:8px;font:700 22px Outfit,sans-serif;color:var(--forest)}
+.sh nav{display:flex;gap:4px;align-items:center}
+.sh nav a{padding:8px 13px;border-radius:20px;color:#34443c;cursor:pointer;font-weight:500;font-size:15px;display:flex;gap:6px;align-items:center}
+.sh nav a:hover{background:var(--sand)}
+.sh nav a.on{background:var(--forest);color:#fff}
+.band{padding:40px}
+.hero{display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:24px;background:var(--forest);color:#eef3e9;padding:40px 40px 0}
+.hero h1{color:#fff;font-size:44px;text-wrap:balance}
+.hero p{font-size:18px;color:#cfe0d2;max-width:30em}
+.hero svg{display:block;width:100%;height:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--forest);color:#fff;padding:11px 20px;border-radius:24px;font-weight:600;cursor:pointer;font-size:15px}
+.btn.sun{background:var(--sun);color:#2b2208;margin-bottom:36px}
+.btn.ghost{background:#fff;color:var(--forest);box-shadow:inset 0 0 0 2px var(--forest)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{display:flex;flex-direction:column;gap:4px;background:var(--sand);border-radius:14px;padding:16px;cursor:pointer;color:inherit}
+.card:hover{background:#ece6d6}
+.cimg{background:#fff;border-radius:10px;height:150px;display:grid;place-items:center;margin-bottom:8px}
+.pr{font:600 20px Outfit,sans-serif;color:var(--forest)}
+.ad{margin-top:28px;display:flex;flex-direction:column;gap:4px;padding:16px 20px;border-radius:12px;background:#fdf3dd;border:1px solid #f0dcaa}
+.ad small{color:#8a6a1a;font-weight:600}
+.op{background:var(--sand)}
+.opc{margin:0;background:#fff;border-radius:14px;padding:18px}
+.opc blockquote{margin:0 0 12px;font-size:16px}
+.opc figcaption{display:flex;flex-direction:column;font-size:14px;color:#55625b}
+.opc figcaption b{color:#22302a}
+.sf{margin-top:auto;background:#12301f;color:#c7dccd;padding:22px 40px;display:flex;justify-content:space-between;gap:20px;font-size:14px;flex-wrap:wrap}
+.sf a{color:#fff;margin-left:18px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.crumb{color:#7a857f;font-size:13px}
+.pp{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:40px;align-items:start}
+.ppimg{background:var(--sand);border-radius:18px;display:grid;place-items:center;padding:30px}
+.price{font:700 34px Outfit,sans-serif;color:var(--forest);margin:6px 0 12px}
+.fine{font-size:13px;color:#6b756f;background:#f6f6f3;padding:8px 10px;border-radius:8px}
+.pp ul{padding-left:20px;color:#45524b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.art{max-width:760px;margin:0 auto;padding:40px}
+.art p{font-size:17px;line-height:1.65}
+.meta{color:#6b756f;font-size:14px;margin-bottom:22px}
+.more{background:#f8f7f2;border-radius:12px;padding:18px 22px;margin:10px 0 18px}
+.more ol{padding-left:22px}.more li{margin:6px 0}
+.tiny{font-size:11px;color:#a3aaa6;margin:16px 0 0}
+.buy{color:var(--leaf);font-weight:600}
+.comments{max-width:760px;margin:0 auto;padding:0 40px 40px}
+.cm{border-top:1px solid #eceeec;padding:12px 0;font-size:15px}
+.cm b{display:block;font-size:14px}
+.cm.new{animation:fadein .6s}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+.formwrap{max-width:620px;margin:0 auto;padding:36px 40px}
+.f{margin:10px 0}
+.f label,.xs label{display:block;font-size:13px;color:#5b6761;font-weight:600;margin-bottom:4px}
+.in{border:1px solid #cdd4d0;border-radius:8px;padding:10px 12px;color:#2c3833;background:#fff;min-height:42px}
+.in.ph{color:#9aa39e}
+.in.ta{min-height:96px}
+.xs{border:1px solid #e2c9a8;background:#fffaf2;border-radius:12px;padding:12px 16px 16px;margin:14px 0}
+.xs legend{font-weight:600;font-size:14px;padding:0 6px;color:#7a5520}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:15px}
+.box{flex:none;width:20px;height:20px;border:2px solid #7b8781;border-radius:4px;display:grid;place-items:center;font-size:13px;color:#fff;margin-top:2px}
+.box.on{background:var(--forest);border-color:var(--forest)}
+.infobox{font-size:13px;background:#f1f6f2;border-radius:10px;padding:10px 14px;color:#33463b;margin:14px 0}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:30px;padding:36px 40px;align-items:start}
+.cform{background:#fff}
+.ccard{background:var(--sand);border-radius:14px;padding:20px}
+.cartp{display:grid;grid-template-columns:1.4fr 1fr;gap:30px;padding:36px 40px;align-items:start}
+.sum table{width:100%;border-collapse:collapse;margin:8px 0}
+.sum td{padding:10px 4px;border-bottom:1px solid #eceeec}
+.sum td:last-child{text-align:right;white-space:nowrap}
+.sum{background:#fff;border:1px solid #e3e7e4;border-radius:14px;padding:18px}
+.lnk{color:var(--leaf);font-weight:600;text-decoration:underline}
+.payb{background:var(--sand);border-radius:14px;padding:18px}
+.conf{max-width:600px;margin:40px auto 16px;text-align:center;background:#f2f7f3;border-radius:16px;padding:30px}
+.conf .okc{width:56px;height:56px;border-radius:50%;background:var(--leaf);color:#fff;display:grid;place-items:center;font-size:28px;margin:0 auto 12px}
+.legal{max-width:760px;margin:0 auto;padding:40px}
+.legal p{font-size:16px}
+.lbox{padding:4px 0}
+.psec{padding:8px 12px;border-radius:10px;margin:6px -12px}
+.upd{color:#8b948f;font-size:13px}
+/* webmail */
+.mail{display:grid;grid-template-columns:190px 340px minmax(0,1fr);height:100%;background:#fff;font-size:14px}
+.mf{background:#f3f4f8;padding:16px 10px;display:flex;flex-direction:column;gap:2px}
+.mlogo{font:700 20px Outfit,sans-serif;color:#4a3fb0;padding:0 10px 14px}
+.mf div{padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between}
+.mf .on{background:#e2e0f6;font-weight:600}
+.ml{border-right:1px solid #e6e7ec;overflow:auto}
+.mi{padding:12px 14px;border-bottom:1px solid #eeeff3;cursor:pointer}
+.mi:hover{background:#f7f7fb}.mi.sel{background:#eceaf9}
+.mi .fr{display:flex;justify-content:space-between;font-weight:600}
+.mi.rd .fr{font-weight:400;color:#555}
+.mi .s{color:#3a3f4c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi.new{animation:fadein .6s}
+.mv{overflow:auto;padding:24px 30px}
+.mh{border-bottom:1px solid #eee;padding-bottom:12px;margin-bottom:16px}
+.mh h2{font:600 22px Outfit,sans-serif;margin:0 0 6px}
+.mbody{max-width:560px;border:1px solid #eee;border-radius:10px;overflow:hidden}
+.mbody .mtop{background:var(--forest);color:#fff;padding:22px;font:700 26px Outfit,sans-serif}
+.mbody .mc{padding:18px 22px}
+.mbody .mfoot{background:#f5f5f2;color:#7d847f;font-size:12px;padding:12px 22px}
+.empty{color:#999;margin-top:60px;text-align:center}
+/* banner de cookies */
+.ck{position:absolute;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -10px 30px -12px rgba(0,0,0,.35);padding:16px 40px;display:flex;gap:24px;align-items:center;z-index:5;font-size:14px}
+.ck p{margin:0}
+.ck .bt{display:flex;gap:10px;flex:none}
+.cklist{margin-top:8px;font-size:13px;color:#4a5550}
+.cklist span{display:inline-flex;gap:5px;align-items:center;margin-right:14px}
+/* chat */
+#chatBtn{position:absolute;right:22px;bottom:22px;z-index:6;background:var(--sun);color:#2b2208;border:0;border-radius:26px;padding:12px 18px;font-weight:600;box-shadow:0 8px 20px -8px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M3 4h22v14H12l-6 6v-6H3z' fill='%23fff' stroke='%23222' stroke-width='2'/%3E%3C/svg%3E") 4 4,pointer}
+#chatBtn:hover{outline:3px solid #f2a516;outline-offset:3px}
+#chat{position:absolute;right:22px;bottom:22px;width:360px;height:min(470px,calc(100% - 130px));background:#fff;border-radius:14px;box-shadow:0 20px 50px -16px rgba(0,0,0,.5);z-index:7;display:none;flex-direction:column;overflow:hidden;font-size:14px}
+#chat.on{display:flex}
+.chh{background:var(--forest);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.chh .pt{display:flex;gap:4px;flex:1}
+.chh .pt button{border:0;border-radius:16px;padding:6px 12px;background:rgba(255,255,255,.14);color:#fff;font-size:13px}
+.chh .pt button.on{background:#fff;color:var(--forest);font-weight:600}
+.chm{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f6f7f5}
+.bub{max-width:85%;padding:8px 12px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.bub.me{align-self:flex-end;background:#dcefe2}
+.bub small{display:block;color:#7a857f;font-size:11px}
+.cho{padding:8px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #eee}
+.cho button{text-align:left;border:1px solid #cfd8d3;background:#fff;border-radius:10px;padding:8px 10px;font-size:13px}
+.cho button:hover{border-color:var(--forest)}
+.cho button.done{color:#8b948f}
+/* lámina / modales */
+.ov{position:absolute;inset:0;background:rgba(16,26,21,.55);display:none;align-items:center;justify-content:center;z-index:30;padding:24px}
+.ov.on{display:flex}
+.card2{background:#fff;border-radius:16px;width:min(780px,100%);max-height:100%;overflow:auto;box-shadow:0 30px 60px -20px rgba(0,0,0,.55)}
+.lsnap{background:repeating-linear-gradient(45deg,#f4f6f5 0 12px,#eef1ef 12px 24px);padding:22px;display:flex;justify-content:center;max-height:300px;overflow:hidden;position:relative;border-radius:16px 16px 0 0}
+.lsnap>div{background:#fff;border-radius:10px;box-shadow:0 6px 18px -8px rgba(0,0,0,.3);padding:10px;max-width:100%;pointer-events:none}
+.lsnap *{position:static!important;outline:none!important;animation:none!important}
+.lbody{padding:20px 26px 24px}
+.lbody h3{margin:0 0 6px;font:600 22px Outfit,sans-serif}
+.refl{font-size:17px;font-style:italic;color:#33403a;margin:0 0 6px}
+.added{color:var(--ok);font-weight:600;font-size:14px;margin-bottom:14px}
+.q{font-weight:600;margin:6px 0 8px}
+.choices{display:flex;gap:10px;flex-wrap:wrap}
+.choices button{flex:1;min-width:170px;border:2px solid;border-radius:12px;padding:12px;font-weight:600;background:#fff;min-height:48px}
+.c-lssi{border-color:var(--lssi)!important;color:var(--lssi)}
+.c-lopd{border-color:var(--lopd)!important;color:var(--lopd)}
+.c-ok{border-color:var(--ok)!important;color:var(--ok)}
+.choices button:hover:not(:disabled){filter:brightness(.92);background:#f7f9f8}
+.choices button.sel.c-lssi{background:var(--lssi);color:#fff}
+.choices button.sel.c-lopd{background:var(--lopd);color:#fff}
+.choices button.sel.c-ok{background:var(--ok);color:#fff}
+.choices button:disabled{cursor:default;opacity:.45}
+.choices button.sel:disabled{opacity:1}
+.choices button.hintc{box-shadow:0 0 0 4px rgba(255,122,26,.45)}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px;display:none;font-size:15px}
+.fb.on{display:block}
+.fb.bad{background:#fff3e8;color:#6a3a10}
+.fb.good{background:#eef6f0;color:#1e4a2f}
+.fb .art2{display:block;font-weight:700;margin-bottom:4px}
+.lact{display:flex;justify-content:flex-end;margin-top:16px}
+.btn2{border:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600;min-height:44px}
+.btn2.sec{background:#eef1ef;color:var(--ink)}
+.wel{padding:28px 32px}
+.wel h2{font:700 30px Outfit,sans-serif;margin:0 0 10px;line-height:1.1}
+.letter{background:var(--sand);border-radius:12px;padding:14px 18px;font-size:14px;color:#3d463f;margin:14px 0}
+.goal{display:flex;gap:12px;margin:14px 0}
+.goal div{flex:1;border-radius:12px;padding:12px 14px;font-size:14px}
+.goal .gl{background:#eaf0fb;color:#173f80}.goal .gd{background:#fbeaf1;color:#6e1c3f}
+.goal b{display:block;font-size:22px;font-family:Outfit,sans-serif}
+.ctl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:12px 0}
+.ctl span:nth-child(odd){font-weight:600}
+.wbtn{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+#tut{position:absolute;top:182px;left:50%;transform:translateX(-50%);background:#1f2b25;color:#fff;border-radius:12px;padding:12px 16px;display:none;align-items:center;gap:14px;z-index:20;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);max-width:620px;font-size:15px}
+#tut.on{display:flex}
+#tut .n{background:var(--ring);color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-weight:700;flex:none}
+#tut button{border:0;border-radius:8px;padding:6px 12px;background:rgba(255,255,255,.15);color:#fff;flex:none}
+#tut button.p{background:var(--ring)}
+/* ---------- panel ---------- */
+#panel{background:var(--pan);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.ptop{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.ptop h1{font:700 20px Outfit,sans-serif;margin:0}
+.where{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:2px}
+.where b{color:var(--ink);font-weight:600}
+.psec2{padding:12px 18px;border-bottom:1px solid var(--line)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}
+.tg{position:relative;width:42px;height:24px;border-radius:12px;background:#c9d0cc;border:0;flex:none}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.tg.on{background:var(--ok)}.tg.on::after{left:21px}
+.hintl{font-size:12px;color:var(--mut);margin-top:4px;display:flex;justify-content:space-between}
+.hintl button{border:0;background:none;color:var(--focus);font-size:12px;font-weight:600;padding:0}
+.meters{display:grid;gap:8px}
+.mt{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:8px;font-size:13px}
+.mt .lb{font-weight:700}
+.dots{display:flex;gap:5px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;opacity:.35}
+.dots i.full{background:currentColor;opacity:1}
+.mt.l{color:var(--lssi)}.mt.d{color:var(--lopd)}
+.mt .ex{font-size:12px;color:var(--mut)}
+.stat{font-size:13px;color:var(--mut);margin-top:8px}
+.stat b{color:var(--ink)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tags span{font-size:12px;padding:3px 9px;border-radius:12px;background:#e9eeeb;cursor:pointer}
+.tags span.cur{background:var(--ink);color:#fff}
+.tags span.no{opacity:.4;cursor:default}
+details.chu{font-size:13px}
+details.chu summary{cursor:pointer;font-weight:600;font-size:14px}
+details.chu p{margin:6px 0}
+.nb{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px 18px 0}
+.nbh{display:flex;justify-content:space-between;align-items:center}
+.nbh h2{font:600 16px Outfit,sans-serif;margin:0}
+#notes{flex:1;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px;padding:2px}
+.nt{font-size:13px;line-height:1.4;background:#fff;border:1px solid #e6e9e7;border-radius:8px;padding:7px 9px}
+.nt .tm{color:var(--mut);font-variant-numeric:tabular-nums}
+.nt.own{background:#fffbe9;border-color:#f0e2a8}
+.nt.flash{animation:flash 1.6s}
+@keyframes flash{0%,40%{background:#ffe3c9}}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;color:#fff;vertical-align:1px}
+.tag.lssi{background:var(--lssi)}.tag.lopd{background:var(--lopd)}.tag.ok{background:var(--ok)}
+.nt .ed{display:flex;gap:8px;margin-top:4px}
+.nt .ed button{border:0;background:none;color:var(--focus);font-size:12px;padding:0;font-weight:600}
+.nt input{width:100%;font:inherit;font-size:13px;padding:4px 6px}
+.nadd{display:flex;gap:6px}
+.nadd input{flex:1;border:1px solid #cdd4d0;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+.nadd button,.pbtn{border:0;border-radius:8px;padding:8px 12px;background:#e9eeeb;font-weight:600;font-size:13px}
+.pbtns{display:flex;gap:6px;padding:8px 0 10px;flex-wrap:wrap}
+.pfoot{padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px}
+.pfoot .end{flex:1;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600}
+.pfoot .hlp{border:0;border-radius:10px;padding:11px 12px;background:#e9eeeb;font-weight:600}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* aviso de pantalla */
+#small{position:fixed;inset:0;background:#1b2420;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;z-index:100;padding:30px}
+#small.on{display:flex}
+#small h2{font:700 26px Outfit,sans-serif;margin:0 0 10px}
+#small button{margin-top:16px;border:0;background:var(--sun);color:#2b2208;border-radius:10px;padding:12px 18px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="stage">
+    <div class="bw">
+      <div class="tabs" id="tabs"></div>
+      <div class="tb">
+        <button class="ib" id="bBack" title="Atrás (←)" aria-label="Atrás"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="ib" id="bFwd" title="Adelante (→)" aria-label="Adelante"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="ib" id="bRel" title="Recargar" aria-label="Recargar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+        <div class="addr"><span class="lock" id="lock" data-x="B1" title="Información del sitio"><svg width="15" height="15" viewBox="0 0 24 24" fill="#3d4a44"><path d="M7 10V8a5 5 0 0 1 10 0v2h1.5A1.5 1.5 0 0 1 20 11.5v9A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2 0h6V8a3 3 0 0 0-6 0z"/></svg></span><span class="u" id="url"></span></div>
+        <div class="shield" id="shield" title="Extensión de privacidad"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><b id="shN">3</b></div>
+      </div>
+      <div class="vpwrap" id="vpwrap">
+        <div class="vp" id="vp"><div id="view"></div></div>
+        <div id="ckHost"></div>
+        <button id="chatBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v12H10l-5 4v-4H3z"/></svg>¿Hablamos?</button>
+        <div id="chat"></div>
+      </div>
+    </div>
+    <div id="tut"><span class="n" id="tutN">1</span><span id="tutT"></span><button class="p" id="tutNext" hidden>Siguiente</button><button id="tutSkip">Saltar</button></div>
+    <div id="sub"></div>
+    <div id="toast"></div>
+    <div class="ov" id="ov"><div class="card2" id="ovc"></div></div>
+  </section>
+
+  <aside id="panel">
+    <div class="ptop">
+      <h1>Visita a ecosolutions.es</h1>
+      <div class="where"><span>Apartado: <b id="pPage">Inicio</b></span><span>Hora: <b id="pClock">09:00</b></span></div>
+    </div>
+    <div class="psec2">
+      <div class="sw"><span>Modo ayuda</span><button class="tg" id="tgHelp" role="switch" aria-label="Modo ayuda"></button></div>
+      <div class="hintl"><span id="helpTxt">Pistas si pasa un rato sin encontrar nada</span><button id="askHint">Pedir pista</button></div>
+    </div>
+    <div class="psec2">
+      <div class="meters">
+        <div class="mt l"><span class="lb">LSSI</span><span class="dots" id="dL"></span><span class="ex" id="xL"></span></div>
+        <div class="mt d"><span class="lb">LOPD</span><span class="dots" id="dD"></span><span class="ex" id="xD"></span></div>
+      </div>
+      <div class="stat">Elementos examinados: <b id="pEx">0</b></div>
+      <div class="tags" id="pTags"></div>
+    </div>
+    <div class="psec2">
+      <details class="chu"><summary>Chuleta: ¿LSSI o LOPD?</summary>
+        <p><b style="color:var(--lssi)">LSSI</b> (Ley 34/2002): obligaciones de la web como servicio. Datos de la empresa visibles, publicidad identificable, correos comerciales y su baja, cookies, precios y contratación online.</p>
+        <p><b style="color:var(--lopd)">LOPD</b> (LOPDGDD 3/2018 y RGPD): datos personales. Informar al recogerlos, consentimiento claro, pedir solo lo necesario, plazo de conservación, derechos gratuitos y no publicar datos de las personas.</p>
+      </details>
+    </div>
+    <div class="nb">
+      <div class="nbh"><h2>Libreta de observaciones</h2></div>
+      <div id="notes"></div>
+      <form class="nadd" id="nform"><input id="nin" placeholder="Escribe una nota propia…" aria-label="Nota propia"><button>Añadir</button></form>
+      <div class="pbtns"><button class="pbtn" id="bExp">Exportar</button><button class="pbtn" id="bDl">Descargar .txt</button></div>
+    </div>
+    <div class="pfoot"><button class="end" id="bEnd">Terminar visita</button><button class="hlp" id="bHelp">Ver la ayuda</button></div>
+  </aside>
+</div>
+<div id="small"><div><h2>Pantalla demasiado pequeña</h2><p>Este simulador necesita una ventana de al menos 1280 × 680 px.<br>Amplía la ventana o usa un ordenador.</p><button id="bSmall">Verlo de todos modos (reducido)</button></div></div>
+
+<!-- SIM:HOST_SLOT -->
+<script>
+{
+const SIMHOST = window.SIM_HOST || null;
+const KEY = 'simSeg_EcoSolutionsWeb_v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= DATOS ================= */
+const VIEWS = {
+  inicio:{t:'Inicio', u:'https://www.ecosolutions.es/'},
+  tienda:{t:'Tienda', u:'https://www.ecosolutions.es/tienda/botella-termica-750'},
+  blog:{t:'Blog', u:'https://www.ecosolutions.es/blog/probamos-purificadores-de-aire'},
+  registro:{t:'Mi cuenta', u:'https://www.ecosolutions.es/registro'},
+  contacto:{t:'Contacto', u:'https://www.ecosolutions.es/contacto'},
+  carrito:{t:'Carrito', u:'https://www.ecosolutions.es/carrito'},
+  avisolegal:{t:'Aviso legal', u:'https://www.ecosolutions.es/aviso-legal'},
+  privacidad:{t:'Privacidad', u:'https://www.ecosolutions.es/politica-de-privacidad'},
+  correo:{t:'Correo', u:'https://correo.tumail.es/bandeja-de-entrada'}
+};
+const ORDER = ['inicio','tienda','blog','registro','contacto','carrito','avisolegal','privacidad','correo'];
+const NAVSEL = {inicio:'#nav-inicio',tienda:'#nav-tienda',blog:'#nav-blog',contacto:'#nav-contacto',registro:'#nav-registro',carrito:'#nav-carrito',avisolegal:'#ft-aviso',privacidad:'#ft-priv',correo:'#tab-correo'};
+
+const EL = {
+  /* ---- LSSI ---- */
+  L1:{v:'avisolegal',law:'lssi',name:'Aviso legal sin datos de la empresa',
+    refl:'No encuentro la razón social, ni el NIF, ni el domicilio, ni los datos del Registro Mercantil.',
+    art:'Art. 10 LSSI', expl:'La web debe ofrecer de forma permanente, fácil, directa y gratuita la denominación social, el NIF, el domicilio, un correo electrónico de contacto y los datos de inscripción en el Registro Mercantil.',
+    hint:'Fíjate bien en qué datos de la empresa aparecen en el Aviso legal.'},
+  L2:{v:'*',law:'lssi',name:'Aviso de cookies: «Si sigues navegando, aceptas»',
+    refl:'Las cookies de publicidad ya funcionan, y solo puedo aceptar.',
+    art:'Art. 22.2 LSSI', expl:'Las cookies que no son técnicas necesitan consentimiento informado y previo. Seguir navegando no es consentir, no pueden instalarse antes de que el usuario acepte y rechazar debe ser tan fácil como aceptar (guía de cookies de la AEPD).',
+    hint:'Mira con calma el aviso de cookies.', trig:'#ft-cookies'},
+  L3:{v:'correo',law:'lssi',name:'Correo de ofertas sin forma de darse de baja',
+    refl:'Me llegan ofertas que no he pedido y no veo ninguna forma de darme de baja.',
+    art:'Arts. 21 y 22.1 LSSI', expl:'No se pueden enviar comunicaciones comerciales por correo sin petición o autorización expresa previa (salvo a clientes, de productos similares y ofreciendo la baja). Cada envío debe incluir un procedimiento sencillo y gratuito para darse de baja.',
+    hint:'Abre los correos que te ha enviado EcoSolutions.', trig:'#mail-ofertas'},
+  L4:{v:'blog',law:'lssi',name:'Artículo patrocinado presentado como opinión',
+    refl:'Parece un artículo de la redacción, pero lo ha escrito la marca que sale ganando.',
+    art:'Art. 20 LSSI', expl:'Las comunicaciones comerciales deben ser claramente identificables como tales e indicar en nombre de quién se hacen. Un contenido pagado por una marca no puede presentarse como un artículo independiente.',
+    hint:'Lee el artículo del blog hasta el final.', trig:'#act-blog'},
+  L5:{v:'tienda',law:'lssi',name:'Precio sin IVA y gastos de envío después del pago',
+    refl:'No sé cuánto voy a pagar hasta después de haber pagado.',
+    art:'Art. 10.1.f LSSI', expl:'Los precios deben indicarse de forma clara y exacta, señalando si incluyen los impuestos y, en su caso, los gastos de envío, antes de contratar.',
+    hint:'En la ficha del producto, fíjate en el precio.', trig:'#act-envio'},
+  L6:{v:'carrito',law:'lssi',name:'Pedido sin confirmación',
+    refl:'Después de pagar no recibiré ninguna confirmación, y esta pantalla no se puede guardar.',
+    art:'Art. 28 LSSI', expl:'Tras la compra, la tienda debe confirmar la recepción del pedido: por correo electrónico en las 24 horas siguientes o por un medio equivalente en el momento, siempre que el cliente pueda guardarlo.',
+    hint:'Prueba a terminar una compra en el carrito.', trig:'#act-pay'},
+  /* ---- LOPD ---- */
+  D1:{v:'contacto',law:'lopd',name:'Formulario de contacto sin información sobre los datos',
+    refl:'Me piden nombre, correo y teléfono, y no dicen quién los trata ni para qué.',
+    art:'Art. 13 RGPD y art. 11 LOPDGDD', expl:'Al recoger datos hay que informar, al menos en una primera capa, de quién es el responsable, para qué se usan los datos y cómo ejercer los derechos, con un enlace al resto de la información.',
+    hint:'Fíjate en el formulario de contacto.'},
+  D2:{v:'registro',law:'lopd',name:'Casilla de cesión de datos ya marcada',
+    refl:'La casilla para ceder mis datos a otras empresas ya viene marcada.',
+    art:'Arts. 4.11 y 7 RGPD, art. 6 LOPDGDD', expl:'El consentimiento debe ser libre, específico, informado e inequívoco, con una acción afirmativa clara. Una casilla premarcada no es consentimiento válido.',
+    hint:'Revisa las casillas del formulario de registro.'},
+  D3:{v:'registro',law:'lopd',name:'Datos excesivos para crear una cuenta',
+    refl:'Para comprar botellas me piden el DNI, el estado civil, los hijos y los ingresos.',
+    art:'Art. 5.1.c RGPD (minimización)', expl:'Solo pueden pedirse los datos adecuados, pertinentes y limitados a lo necesario para la finalidad. Para una cuenta de compra no hacen falta el estado civil, los hijos ni los ingresos.',
+    hint:'Mira qué datos te piden para crear una cuenta.'},
+  D4:{v:'privacidad',law:'lopd',name:'Conservación indefinida de los datos',
+    refl:'Dicen que guardarán mis datos para siempre, aunque deje de ser cliente.',
+    art:'Arts. 5.1.e y 13.2.a RGPD', expl:'Los datos no pueden guardarse más tiempo del necesario para la finalidad, y hay que informar del plazo de conservación o de los criterios para fijarlo.',
+    hint:'Lee con calma el apartado 3 de la política de privacidad.'},
+  D5:{v:'privacidad',law:'lopd',name:'Derechos con carta certificada y 15 € de gestión',
+    refl:'Para ver o borrar mis datos tengo que mandar una carta certificada y pagar 15 €.',
+    art:'Art. 12 RGPD y art. 12 LOPDGDD', expl:'Ejercer los derechos de acceso, rectificación, supresión y demás es gratuito, los medios deben ser sencillos y accesibles, y la respuesta debe llegar en un mes (ampliable en casos complejos).',
+    hint:'Lee con calma el apartado 4 de la política de privacidad.'},
+  D6:{v:'inicio',law:'lopd',name:'Opiniones con el correo y el teléfono de los clientes',
+    refl:'Publican el correo y el móvil de los clientes junto a su opinión.',
+    art:'Arts. 5.1.c y 6 RGPD', expl:'Publicar los datos de contacto de los clientes no tiene base legal ni es necesario para mostrar una opinión. Haría falta su consentimiento, y aun así bastaría con el nombre de pila o unas iniciales.',
+    hint:'Lee las opiniones de clientes de la portada.'},
+  /* ---- Bien hechos ---- */
+  B1:{v:'*',law:'ok',name:'Candado: conexión segura (https)',
+    refl:'La conexión va cifrada. Esto está bien.',
+    art:'Art. 32 RGPD', expl:'Cifrar la conexión es una medida de seguridad adecuada para proteger los datos que el usuario envía.'},
+  B2:{v:'contacto',law:'ok',name:'Teléfono y correo de atención al cliente',
+    refl:'Hay un teléfono y un correo para contactar directamente.',
+    art:'Art. 10 LSSI', expl:'La web facilita un correo electrónico y un teléfono de contacto directo, que es parte de la información obligatoria.'},
+  B3:{v:'inicio',law:'ok',name:'Anuncio marcado como «Publicidad»',
+    refl:'Este anuncio dice claramente que es publicidad y quién lo paga.',
+    art:'Art. 20 LSSI', expl:'La comunicación comercial es identificable como tal e indica el anunciante. Así sí.'},
+  B4:{v:'registro',law:'ok',name:'Casilla de ofertas sin marcar',
+    refl:'La casilla para recibir ofertas viene sin marcar y es opcional.',
+    art:'Art. 21 LSSI y art. 7 RGPD', expl:'El usuario decide activamente si quiere recibir comunicaciones comerciales. Es la forma correcta de pedir el consentimiento.'},
+  B5:{v:'carrito',law:'ok',name:'Resumen del pedido con opción de modificarlo',
+    refl:'Antes de pagar puedo revisar el pedido y corregirlo.',
+    art:'Art. 27 LSSI', expl:'Antes de contratar, la tienda debe ofrecer medios para identificar y corregir errores en los datos introducidos.'},
+  B6:{v:'privacidad',law:'ok',name:'Contacto del delegado de protección de datos',
+    refl:'Dan un correo directo del delegado de protección de datos.',
+    art:'Arts. 13.1.b y 37 RGPD', expl:'Informar de los datos de contacto del delegado de protección de datos es correcto y facilita las consultas.'},
+  B7:{v:'registro',law:'ok',name:'Información básica de protección de datos en el registro',
+    refl:'Aquí sí explican quién trata mis datos, para qué y cómo ejercer mis derechos.',
+    art:'Art. 13 RGPD y art. 11 LOPDGDD', expl:'Es la primera capa de información que exige la ley: responsable, finalidad, derechos y enlace a la información completa.'}
+};
+const ERR_IDS = Object.keys(EL).filter(k => EL[k].law !== 'ok');
+
+const PEOPLE = {
+  sonia:{n:'Sonia', r:'Atención al cliente', tab:'clientes', hi:'¡Hola! Soy Sonia, de atención al cliente. ¿En qué te ayudo?', q:[
+    ['¿Quién está detrás de esta tienda?','EcoSolutions, una empresa de Barcelona. ¿El NIF y esas cosas? No lo ponemos en la web, que luego llama todo el mundo.'],
+    ['¿Cómo me doy de baja de vuestros correos?','Ahora mismo no hay manera, lo siento. Si te molestan, márcalos como spam.'],
+    ['¿Cuánto tiempo guardáis mis datos?','Para siempre. Nunca se sabe cuándo vuelve un cliente.'],
+    ['¿Me mandaréis la confirmación del pedido?','No mandamos nada. Si quieres, haz una foto a la pantalla con el móvil.']]},
+  clara:{n:'Clara', r:'Marketing', tab:'marketing', hi:'¡Hola! Soy Clara, llevo el blog y las redes. ¿Qué necesitas?', q:[
+    ['¿El artículo de los purificadores lo escribisteis vosotros?','Nos lo pasó PuriAir, que paga por salir. Sin poner «publicidad» queda más natural.'],
+    ['¿Por qué salen los teléfonos en las opiniones?','Para que se vea que son clientes de verdad. ¡Da mucha confianza!'],
+    ['¿Por qué el aviso de cookies solo tiene «Aceptar»?','Si ponemos «Rechazar», la gente lo pulsa. Y sin cookies, en marketing no vemos nada.'],
+    ['¿Para qué pedís el estado civil y los ingresos?','Para segmentar mejor. Y a las empresas colaboradoras les encanta.']]}
+};
+
+/* ================= ESTADO ================= */
+const fresh = () => ({v:'inicio', lastWeb:'inicio', ex:{}, act:{}, visited:['inicio'], talked:{}, notes:[], tut:1, tutDone:false, welcomed:false,
+  help:true, cookiesOk:false, cookieOpen:false, ckConf:false, min:540, extra:0, mail:null, read:{}, blogC:false, evLog:{}, goalShown:false, done:false});
+let S = fresh();
+let saveT = null;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    if (SIMHOST && typeof SIMHOST.save === 'function') { try { SIMHOST.save(JSON.parse(JSON.stringify(S))); } catch(e){} }
+    else { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+  }, 250);
+}
+function loadFrom(st){
+  if (!st) return;
+  if (typeof st === 'string') { try { st = JSON.parse(st); } catch(e){ return; } }
+  if (st && st[KEY]) st = st[KEY];
+  if (typeof st === 'string') { try { st = JSON.parse(st); } catch(e){ return; } }
+  if (st && typeof st === 'object' && st.ex) S = Object.assign(fresh(), st);
+}
+function emit(name, detail){
+  try { window.dispatchEvent(new CustomEvent(name, {detail})); } catch(e){}
+  try { if (SIMHOST && typeof SIMHOST[name === 'sim:complete' ? 'complete' : 'progress'] === 'function') SIMHOST[name === 'sim:complete' ? 'complete' : 'progress'](detail); } catch(e){}
+}
+const found = law => ERR_IDS.filter(k => EL[k].law === law && S.ex[k] && S.ex[k].ok).length;
+const fmt = m => String(Math.floor(m/60)%24).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+const viewTitle = v => VIEWS[v].t;
+
+/* ================= DIBUJOS ================= */
+const LEAF = '<svg width="28" height="28" viewBox="0 0 32 32"><path d="M6 26C6 12 15 5 28 4c0 13-7 22-20 22z" fill="#3f8f5a"/><path d="M6 26C11 18 17 13 23 10" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const CART = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 4h2l2.4 11h10.8L21 7H7"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="18" cy="19.5" r="1.5"/></svg>';
+const bottle = (w=90) => `<svg width="${w}" height="${w*1.9}" viewBox="0 0 60 114"><rect x="20" y="2" width="20" height="12" rx="3" fill="#1d4d34"/><rect x="14" y="12" width="32" height="10" rx="4" fill="#a9b8ae"/><rect x="10" y="20" width="40" height="90" rx="12" fill="#3f8f5a"/><rect x="16" y="28" width="6" height="70" rx="3" fill="#fff" opacity=".35"/><rect x="10" y="60" width="40" height="16" fill="#1d4d34" opacity=".35"/></svg>`;
+const bag = () => '<svg width="120" height="120" viewBox="0 0 100 100"><path d="M30 34c0-14 8-22 20-22s20 8 20 22" fill="none" stroke="#1d4d34" stroke-width="5"/><path d="M16 34h68l-6 56H22z" fill="#e8a33d"/><path d="M16 34h68l-6 56H22z" fill="url(#mesh)"/><defs><pattern id="mesh" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0l8 8M8 0L0 8" stroke="#c4831f" stroke-width="1.4"/></pattern></defs></svg>';
+const brush = () => '<svg width="140" height="80" viewBox="0 0 140 80"><rect x="6" y="36" width="96" height="14" rx="7" fill="#c49a62"/><rect x="96" y="30" width="38" height="12" rx="3" fill="#a07a48"/><g fill="#f4f0e6" stroke="#bdb39b">' + Array.from({length:8},(_,i)=>`<rect x="${98+i*4.5}" y="14" width="3" height="16" rx="1.5"/>`).join('') + '</g></svg>';
+const HERO = `<svg viewBox="0 0 600 330" aria-hidden="true"><circle cx="470" cy="80" r="46" fill="#e8a33d"/><path d="M0 250 Q120 170 250 220 T600 190 V330 H0z" fill="#2c6b48"/><path d="M0 290 Q160 230 330 270 T600 250 V330 H0z" fill="#3f8f5a"/>
+<g transform="translate(150 120)"><ellipse cx="30" cy="200" rx="46" ry="8" fill="#000" opacity=".18"/>${bottle(70).replace('<svg','<svg x="0" y="56"')}</g>
+<g transform="translate(250 150)"><ellipse cx="60" cy="168" rx="62" ry="9" fill="#000" opacity=".18"/><svg x="0" y="40" width="130" height="130" viewBox="0 0 100 100"><path d="M30 34c0-14 8-22 20-22s20 8 20 22" fill="none" stroke="#f4f0e6" stroke-width="5"/><path d="M16 34h68l-6 56H22z" fill="#f4f0e6"/><path d="M40 52c6-10 18-12 24-10-2 10-10 18-24 18" fill="#3f8f5a"/></svg></g>
+<g transform="translate(410 200)"><ellipse cx="40" cy="100" rx="44" ry="7" fill="#000" opacity=".18"/><rect x="10" y="20" width="60" height="80" rx="10" fill="#e8a33d"/><rect x="26" y="4" width="28" height="18" rx="4" fill="#1d4d34"/><rect x="18" y="44" width="44" height="26" rx="4" fill="#fff" opacity=".85"/><path d="M30 57h20" stroke="#3f8f5a" stroke-width="4" stroke-linecap="round"/></g></svg>`;
+const PRODS = [{n:'Botella térmica de acero 750 ml',p:'24,90 €',svg:bottle(60)},{n:'Pack de 5 bolsas de malla',p:'9,90 €',svg:bag()},{n:'Cepillo de dientes de bambú',p:'3,50 €',svg:brush()}];
+const OPS = [
+  {q:'Las bolsas de malla han sustituido a todas las de plástico de casa.',n:'Marta Ruiz López',m:'marta.ruiz84@tumail.es',t:'612 345 678',c:'Girona'},
+  {q:'La botella mantiene el café caliente toda la mañana.',n:'Jordi Vidal Serra',m:'jvidal.serra@tumail.es',t:'655 210 987',c:'Sabadell'},
+  {q:'Envío rápido y sin plásticos. Repetiré seguro.',n:'Ana Beltrán Ortiz',m:'anabeltran@tumail.es',t:'699 874 120',c:'Valencia'}];
+const EXTRA_SUBJ = ['Última oportunidad: 2×1 en bolsas','Te echamos de menos: 15 % solo para ti','Black Friday adelantado en EcoSolutions','¿Ya conoces nuestros purificadores?'];
+
+/* ================= VISTAS ================= */
+const hdr = v => `<header class="sh"><div class="logo">${LEAF}EcoSolutions</div><nav>${[['inicio','Inicio'],['tienda','Tienda'],['blog','Blog'],['contacto','Contacto'],['registro','Mi cuenta']].map(([k,t])=>`<a data-go="${k}" id="nav-${k}" class="${v===k?'on':''}">${t}</a>`).join('')}<a data-go="carrito" id="nav-carrito" class="${v==='carrito'?'on':''}">${CART} Carrito (1)</a></nav></header>`;
+const ftr = () => `<footer class="sf"><span>© 2026 EcoSolutions · Productos para una vida sin residuos</span><span><a data-go="avisolegal" id="ft-aviso">Aviso legal</a><a data-go="privacidad" id="ft-priv">Política de privacidad</a><a data-act="cookies-open" id="ft-cookies">Configurar cookies</a></span></footer>`;
+const site = (v, inner) => `<div class="site">${hdr(v)}${inner}${ftr()}</div>`;
+
+const V = {
+inicio:() => site('inicio', `
+  <section class="hero"><div><h1>Un día a día sin residuos, en casa y en la oficina</h1><p>Botellas, bolsas y productos de limpieza reutilizables. Envíos a toda España.</p><a class="btn sun" data-go="tienda">Ver la tienda</a></div>${HERO}</section>
+  <section class="band"><h2>Lo más vendido</h2><div class="grid3">${PRODS.map(p=>`<a class="card" data-go="tienda"><div class="cimg">${p.svg}</div><b>${p.n}</b><span class="pr">${p.p}</span></a>`).join('')}</div>
+  <aside class="ad" data-x="B3"><small>Publicidad · Patrocinado por BiciVerde</small><div><b>Muévete sin humo:</b> 15 % en bicicletas eléctricas con el código ECO15.</div></aside></section>
+  <section class="band op"><h2>Lo que dicen nuestros clientes</h2><div class="grid3" data-x="D6">${OPS.map(o=>`<figure class="opc"><blockquote>«${o.q}»</blockquote><figcaption><b>${o.n}</b><span>${o.m}</span><span>${o.t}</span><span>${o.c}</span></figcaption></figure>`).join('')}</div></section>`),
+tienda:() => site('tienda', `
+  <div class="pp"><div class="ppimg">${bottle(150)}</div><div>
+    <span class="crumb">Inicio / Tienda / Botellas</span><h1>Botella térmica de acero 750 ml</h1>
+    <div class="price">24,90 €<sup>*</sup></div>
+    <p>Mantiene el frío 24 horas y el calor 12. Acero inoxidable, sin BPA y con tapón de bambú.</p>
+    <div class="row"><button class="btn ghost" data-act="envio" id="act-envio">${S.act.envio?'Ocultar gastos de envío':'Ver gastos de envío'}</button><button class="btn" data-go="carrito">Añadir al carrito</button></div>
+    ${S.act.envio?'<p class="fine" data-x="L5">* Precio sin IVA. Gastos de envío: se calcularán después del pago, según el destino.</p>':''}
+    <ul><li>Capacidad: 750 ml</li><li>Peso: 340 g</li><li>Colores: verde bosque, arena y mostaza</li></ul>
+  </div></div>`),
+blog:() => site('blog', `
+  <article class="art"><span class="crumb">Blog · Hogar sano</span><h1>Probamos 5 purificadores de aire: el PuriAir X3 gana de calle</h1>
+  <div class="meta">Redacción EcoSolutions · 18 de noviembre de 2026 · 6 min de lectura</div>
+  <p>Pasamos casi el 90 % del día en espacios cerrados, y el aire de casa o de la oficina puede estar más cargado de lo que parece. Por eso hemos puesto a prueba cinco purificadores durante tres semanas.</p>
+  <p>Medimos el ruido, el consumo y la rapidez con la que limpian una habitación de 20 m². Las diferencias han sido enormes.</p>
+  ${S.act.blog ? `<div class="more" data-x="L4"><h3>Nuestra clasificación</h3><ol>
+    <li><b>PuriAir X3</b>: 10/10. Silencioso, eficaz y elegante. <span class="buy">Cómpralo con un 20 % con el código PURI20.</span></li>
+    <li>AirFresh 200: 6/10. Demasiado ruidoso.</li><li>ClearBreeze: 5/10. Filtros caros.</li><li>NaturAir Mini: 4/10. Se queda corto.</li><li>Brisa Home: 3/10. No lo recomendamos.</li></ol>
+    <p class="tiny">Texto facilitado por el departamento de marketing de PuriAir, S. L.</p></div>
+    <button class="btn ghost" data-act="blog" id="act-blog">Mostrar menos</button>`
+  : `<button class="btn ghost" data-act="blog" id="act-blog">Leer el artículo completo</button>`}
+  </article>
+  <section class="comments"><h3>Comentarios (${S.blogC?3:2})</h3>
+    <div class="cm"><b>Pere</b>¿Alguien ha probado el AirFresh en una oficina?</div>
+    <div class="cm"><b>Lucía</b>Muy útil, gracias.</div>
+    ${S.blogC?'<div class="cm new"><b>Clara · Marketing EcoSolutions</b>¡Gracias a nuestros amigos de PuriAir por este artículo tan completo! 😉</div>':''}
+  </section>`),
+registro:() => site('registro', `
+  <div class="formwrap"><h1>Crea tu cuenta</h1><p>Regístrate para comprar más rápido y seguir tus pedidos.</p>
+    <div class="f"><label>Nombre</label><div class="in">Alex</div></div>
+    <div class="f"><label>Correo electrónico</label><div class="in">alex.auditor@tumail.es</div></div>
+    <div class="f"><label>Contraseña</label><div class="in">••••••••••</div></div>
+    <fieldset class="xs" data-x="D3"><legend>Datos obligatorios para completar el registro</legend><div class="g2">
+      <div><label>DNI *</label><div class="in ph">12345678Z</div></div><div><label>Fecha de nacimiento *</label><div class="in ph">dd/mm/aaaa</div></div>
+      <div><label>Estado civil *</label><div class="in ph">Selecciona…</div></div><div><label>Número de hijos *</label><div class="in ph">0</div></div>
+      <div><label>Ingresos anuales *</label><div class="in ph">Menos de 20.000 €…</div></div><div><label>Profesión *</label><div class="in ph">Escribe tu profesión</div></div></div></fieldset>
+    <div class="chk" data-x="B4"><span class="box"></span><span>Quiero recibir ofertas de EcoSolutions por correo electrónico.</span></div>
+    <div class="chk" data-x="D2"><span class="box on">✓</span><span>Acepto que mis datos se cedan a empresas colaboradoras para que me envíen sus ofertas.</span></div>
+    <div class="infobox" data-x="B7"><b>Información básica sobre protección de datos.</b> Responsable: EcoSolutions. Finalidad: gestionar tu cuenta y tus pedidos. Derechos: acceso, rectificación, supresión, oposición, limitación y portabilidad. Más información en la <u>Política de privacidad</u>.</div>
+    <button class="btn" data-act="reg">Crear cuenta</button> <span id="regmsg" style="margin-left:10px;color:#3f8f5a"></span>
+  </div>`),
+contacto:() => site('contacto', `
+  <div class="two"><div class="cform" data-x="D1"><h1>Escríbenos</h1><p>Te respondemos en menos de 24 horas.</p>
+    <div class="f"><label>Nombre y apellidos</label><div class="in ph">Tu nombre</div></div>
+    <div class="f"><label>Correo electrónico</label><div class="in ph">tu@correo.es</div></div>
+    <div class="f"><label>Teléfono</label><div class="in ph">600 000 000</div></div>
+    <div class="f"><label>Mensaje</label><div class="in ta ph">¿En qué podemos ayudarte?</div></div>
+    <span class="btn">Enviar mensaje</span></div>
+  <div class="ccard" data-x="B2"><h3>Atención al cliente</h3><p>Teléfono: 93 000 00 00<br>Correo: hola@ecosolutions.es<br>De lunes a viernes, de 9:00 a 18:00</p></div></div>`),
+carrito:() => site('carrito', S.act.paid ? `
+  <div class="conf" data-x="L6"><div class="okc">✓</div><h1>¡Pedido n.º 48213 realizado!</h1><p>Gracias por tu compra. Apunta el número de pedido: esta pantalla no se puede guardar ni imprimir y no enviamos confirmación por correo electrónico.</p></div>
+  <p style="text-align:center"><button class="btn ghost" data-act="unpay">Volver al carrito</button></p>` : `
+  <div class="cartp"><div class="sum" data-x="B5"><h2>Tu carrito</h2><table><tr><td>Botella térmica de acero 750 ml × 1</td><td>24,90 €</td></tr><tr><td><b>Subtotal</b></td><td><b>24,90 €</b></td></tr></table>
+    <p>Revisa tu pedido: puedes cambiar las cantidades o quitar productos antes de pagar.</p><span class="lnk">Modificar pedido</span></div>
+  <div class="payb"><h3>Pago</h3><div class="f"><label>Tarjeta</label><div class="in">•••• •••• •••• 4242</div></div><button class="btn" data-act="pay" id="act-pay">Pagar ahora</button></div></div>`),
+avisolegal:() => site('avisolegal', `
+  <div class="legal"><h1>Aviso legal</h1><div class="lbox" data-x="L1">
+    <p>Bienvenido a la web de <b>EcoSolutions</b>, tu tienda de productos sostenibles.</p>
+    <p>El uso de esta web implica la aceptación de estas condiciones. EcoSolutions no se hace responsable del mal uso de los contenidos.</p>
+    <p>Para cualquier consulta sobre la empresa, utiliza el formulario de contacto.</p></div>
+    <p class="upd">Última actualización: marzo de 2019</p></div>`),
+privacidad:() => site('privacidad', `
+  <div class="legal"><h1>Política de privacidad</h1>
+    <div class="psec"><h3>1. Para qué usamos tus datos</h3><p>Para gestionar tu cuenta y tus pedidos y, si lo autorizas, enviarte ofertas.</p></div>
+    <div class="psec"><h3>2. Con qué base legal</h3><p>La ejecución del contrato de compra y, para las ofertas, tu consentimiento.</p></div>
+    <div class="psec" data-x="D4"><h3>3. Cuánto tiempo guardamos tus datos</h3><p>Conservaremos tus datos de forma indefinida, también cuando dejes de ser cliente, por si algún día vuelves.</p></div>
+    <div class="psec" data-x="D5"><h3>4. Cómo ejercer tus derechos</h3><p>Para acceder a tus datos, rectificarlos o pedir que los borremos, envía una carta certificada a nuestras oficinas con una fotocopia compulsada de tu DNI y el justificante de pago de 15 € en concepto de gastos de gestión. Respondemos en un plazo de seis meses.</p></div>
+    <div class="psec" data-x="B6"><h3>5. Delegado de protección de datos</h3><p>Puedes escribir a nuestro delegado de protección de datos en dpd@ecosolutions.es.</p></div>
+  </div>`),
+correo:() => {
+  const mails = [{id:'ofertas',f:'EcoSolutions Ofertas',s:'¡Solo hoy! 40 % en botellas y bolsas',d:'09:02',promo:true}];
+  for (let i=0;i<S.extra;i++) mails.unshift({id:'of'+i,f:'EcoSolutions Ofertas',s:EXTRA_SUBJ[i],d:'hoy',promo:true,nw:true});
+  mails.push({id:'bienv',f:'EcoSolutions',s:'Bienvenido/a a EcoSolutions',d:'ayer'});
+  const unread = mails.filter(m=>!S.read[m.id]).length;
+  const m = mails.find(x=>x.id===S.mail);
+  const body = !m ? '<p class="empty">Selecciona un mensaje para leerlo</p>' :
+    `<div class="mh"><h2>${esc(m.s)}</h2><div>De: <b>${m.f}</b> &lt;${m.promo?'ofertas':'hola'}@ecosolutions.es&gt; · Para: alex.auditor@tumail.es</div></div>` +
+    (m.promo ? `<div class="mbody" data-x="L3"><div class="mtop">${esc(m.s)}</div><div class="mc"><p>Hola:</p><p>Renueva tu cocina y tu oficina con nuestros productos reutilizables. Descuentos por tiempo limitado en toda la tienda.</p><p><span class="btn">Ir a la tienda</span></p></div><div class="mfoot">Has recibido este mensaje porque tu dirección figura en nuestra base de datos. © 2026 EcoSolutions.</div></div>`
+      : `<div class="mbody"><div class="mtop">¡Hola, Alex!</div><div class="mc"><p>Gracias por crear tu cuenta en EcoSolutions para hacer la compra de prueba de la auditoría.</p><p>Ya puedes entrar con tu correo y tu contraseña.</p></div><div class="mfoot">EcoSolutions · hola@ecosolutions.es</div></div>`);
+  return `<div class="mail"><aside class="mf"><div class="mlogo">tumail</div><div class="on">Bandeja de entrada <b>${unread||''}</b></div><div>Destacados</div><div>Enviados</div><div>Spam</div></aside>
+    <div class="ml">${mails.map(x=>`<div class="mi ${S.mail===x.id?'sel':''} ${S.read[x.id]?'rd':''} ${x.nw&&!S.read[x.id]?'new':''}" data-act="mail:${x.id}" id="mail-${x.id}"><div class="fr"><span>${x.f}</span><span>${x.d}</span></div><div class="s">${esc(x.s)}</div></div>`).join('')}</div>
+    <div class="mv">${body}</div></div>`;
+}};
+
+/* ================= RENDER ================= */
+let hist = ['inicio'], hi = 0;
+function renderChrome(){
+  const web = S.v !== 'correo';
+  $('#tabs').innerHTML = `<div class="tab ${web?'on':''}" id="tab-web" data-go="${S.lastWeb}">${LEAF.replace(/28/g,'16')}<span>EcoSolutions · ${viewTitle(S.lastWeb)}</span></div><div class="tab ${web?'':'on'}" id="tab-correo" data-go="correo"><svg width="16" height="16" viewBox="0 0 24 24" fill="#4a3fb0"><path d="M3 5h18v14H3z" opacity=".25"/><path d="M3 5l9 7 9-7" stroke="#4a3fb0" stroke-width="2" fill="none"/></svg><span>tumail · Bandeja de entrada</span></div>`;
+  $('#url').textContent = VIEWS[S.v].u;
+  $('#bBack').disabled = hi <= 0; $('#bFwd').disabled = hi >= hist.length-1;
+  $('#shield').style.visibility = web ? 'visible' : 'hidden';
+  $('#chatBtn').style.display = web && !chatOpen ? '' : 'none';
+  $('#chat').classList.toggle('on', web && chatOpen);
+  $('#chatBtn').style.bottom = $('#chat').style.bottom = (bannerVisible() ? 100 : 22) + 'px';
+}
+const bannerVisible = () => S.v !== 'correo' && (!S.cookiesOk || S.cookieOpen);
+function renderBanner(){
+  $('#ckHost').innerHTML = bannerVisible() ? `<div class="ck" data-x="L2"><div><p><b>Tu privacidad nos importa.</b> Usamos cookies propias y de terceros para analizar tu navegación y mostrarte publicidad personalizada. Si sigues navegando, consideramos que aceptas su uso.</p>
+    ${S.ckConf?'<div class="cklist">Activas ahora mismo: <span>☑ Técnicas</span><span>☑ Google Analytics (análisis)</span><span>☑ Meta Pixel (publicidad)</span><span>☑ Criteo (publicidad)</span><br>Estas cookies no se pueden desactivar desde aquí.</div>':''}</div>
+    <div class="bt"><button class="btn ghost" data-act="cookies-conf">${S.ckConf?'Cerrar':'Configurar'}</button><button class="btn" data-act="cookies-ok">Aceptar</button></div></div>` : '';
+}
+function renderView(keepScroll){
+  const vp = $('#vp'), top = vp.scrollTop;
+  vp.style.scrollBehavior = 'auto';
+  $('#view').innerHTML = V[S.v]();
+  vp.scrollTop = keepScroll ? top : 0;
+  vp.style.scrollBehavior = '';
+  for (const id in S.ex) if (S.ex[id].ok) document.querySelectorAll(`[data-x="${id}"]`).forEach(n=>n.classList.add('xd'));
+  renderBanner(); renderChrome();
+}
+function renderPanel(){
+  $('#pPage').textContent = viewTitle(S.v);
+  $('#pClock').textContent = fmt(S.min);
+  const fl = found('lssi'), fd = found('lopd');
+  const dots = n => [0,1,2].map(i=>`<i class="${i<n?'full':''}"></i>`).join('');
+  $('#dL').innerHTML = dots(fl); $('#dD').innerHTML = dots(fd);
+  $('#xL').textContent = fl>=3 ? (fl>3?`¡Hecho! +${fl-3} extra`:'¡Hecho!') : `${fl} de 3`;
+  $('#xD').textContent = fd>=3 ? (fd>3?`¡Hecho! +${fd-3} extra`:'¡Hecho!') : `${fd} de 3`;
+  $('#pEx').textContent = Object.keys(S.ex).length;
+  $('#pTags').innerHTML = ORDER.map(v=>`<span class="${v===S.v?'cur':''} ${S.visited.includes(v)?'':'no'}" ${S.visited.includes(v)?`data-go="${v}"`:''} title="${S.visited.includes(v)?'Ir a '+viewTitle(v):'Aún no visitado'}">${viewTitle(v)}</span>`).join('');
+  $('#tgHelp').classList.toggle('on', S.help); $('#tgHelp').setAttribute('aria-checked', S.help);
+  $('#askHint').style.visibility = S.help ? 'visible' : 'hidden';
+}
+let editing = null;
+function noteText(n){
+  if (n.k === 'x'){ const e = EL[n.id], x = S.ex[n.id]; let t = `${n.t} · ${viewTitle(n.v)} · ${e.name}`; if (x && x.ok) t += e.law==='ok' ? ' [Correcto]' : ` [${e.law.toUpperCase()} · ${e.art}]`; return t; }
+  return `${n.t} · ${viewTitle(n.v)} · ${n.txt}`;
+}
+function renderNotes(flashLast){
+  const box = $('#notes');
+  if (!S.notes.length){ box.innerHTML = '<div class="nt" style="color:var(--mut)">Aquí se apuntará solo todo lo que examines, oigas o te cuenten.</div>'; return; }
+  box.innerHTML = S.notes.map((n,i)=>{
+    if (n.k === 'own' && editing === i) return `<div class="nt own"><input id="edIn" value="${esc(n.txt)}" aria-label="Editar nota"><div class="ed"><button data-ns="${i}">Guardar</button><button data-nc>Cancelar</button></div></div>`;
+    let tag = '', txt;
+    if (n.k === 'x'){ const e = EL[n.id], x = S.ex[n.id]; txt = esc(e.name); if (x && x.ok) tag = `<span class="tag ${e.law}">${e.law==='ok'?'Correcto':e.law.toUpperCase()}</span>`; }
+    else txt = esc(n.txt);
+    return `<div class="nt ${n.k==='own'?'own':''} ${flashLast&&i===S.notes.length-1?'flash':''}"><span class="tm">${n.t} · ${viewTitle(n.v)} ·</span> ${txt}${tag}${n.k==='own'?`<div class="ed"><button data-ne="${i}">Editar</button><button data-nd="${i}">Borrar</button></div>`:''}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+  const ei = $('#edIn'); if (ei){ ei.focus(); ei.addEventListener('keydown', ev=>{ if (ev.key==='Enter') saveEdit(); if (ev.key==='Escape'){ editing=null; renderNotes(); } }); }
+}
+function saveEdit(){ const ei = $('#edIn'); if (ei && editing!==null){ const v = ei.value.trim(); if (v) S.notes[editing].txt = v; } editing = null; renderNotes(); save(); }
+function addNote(n){ n.t = fmt(S.min); n.v = n.v || S.v; S.notes.push(n); renderNotes(true); save(); }
+
+/* ================= SUBTÍTULOS Y AVISOS ================= */
+let subT, toastT;
+function sub(html, ms=5500){ const s = $('#sub'); s.innerHTML = html; s.classList.add('on'); clearTimeout(subT); subT = setTimeout(()=>s.classList.remove('on'), ms); }
+function toast(html, ms=4500){ const t = $('#toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), ms); }
+
+/* ================= NAVEGACIÓN ================= */
+const firstVisitAt = {};
+function go(v, push=true){
+  if (!V[v]) return;
+  if (push && v !== S.v){ hist = hist.slice(0, hi+1); hist.push(v); hi = hist.length-1; }
+  S.v = v; if (v !== 'correo') S.lastWeb = v;
+  const first = !S.visited.includes(v);
+  if (first) S.visited.push(v);
+  nextEv[v] = (first || firstVisitAt[v] === undefined) && EVENTS[v] ? 5 : rnd(40,60);
+  firstVisitAt[v] = true;
+  closeChat(true);
+  renderView(); renderPanel(); save();
+  if (S.tut === 3 && v === 'tienda') endTutorial();
+}
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+
+function doAct(a){
+  if (a === 'cookies-ok'){ S.cookiesOk = true; S.cookieOpen = false; S.ckConf = false; renderBanner(); renderChrome(); save(); return; }
+  if (a === 'cookies-conf'){ S.ckConf = !S.ckConf; renderBanner(); save(); return; }
+  if (a === 'cookies-open'){ S.cookieOpen = true; renderBanner(); renderChrome(); return; }
+  if (a === 'envio' || a === 'blog'){ S.act[a] = !S.act[a]; renderView(true); save(); return; }
+  if (a === 'pay'){ S.act.paid = true; renderView(); save(); return; }
+  if (a === 'unpay'){ S.act.paid = false; renderView(); save(); return; }
+  if (a === 'reg'){ const m = $('#regmsg'); if (m) m.textContent = 'Cuenta creada (simulación).'; return; }
+  if (a.startsWith('mail:')){ S.mail = a.slice(5); S.read[S.mail] = true; renderView(true); save(); return; }
+}
+
+/* ================= LÁMINA ================= */
+let lamId = null;
+function openX(id){
+  const e = EL[id]; if (!e) return;
+  if (!S.ex[id]){ S.ex[id] = {tries:0, ok:false, first:null}; addNote({k:'x', id}); }
+  lamId = id;
+  const node = document.querySelector(`[data-x="${id}"]`);
+  let snap = '';
+  if (node){
+    const c = node.cloneNode(true);
+    c.removeAttribute('data-x'); c.classList.remove('xd','ring');
+    c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id')); c.removeAttribute('id');
+    const w = node.offsetWidth || 300, h = node.offsetHeight || 100;
+    const z = Math.max(.4, Math.min(2.2, 620 / w, 250 / h));
+    snap = `<div class="lsnap"><div style="zoom:${z.toFixed(2)}">${c.outerHTML}</div></div>`;
+  }
+  const x = S.ex[id];
+  $('#ovc').innerHTML = `${snap}<div class="lbody"><h3>${e.name}</h3><p class="refl">«${e.refl}»</p><div class="added">✓ Añadido a la libreta</div>
+    <div class="q">¿Qué opinas?</div>
+    <div class="choices"><button class="c-lssi" data-c="lssi">Incumple la LSSI</button><button class="c-lopd" data-c="lopd">Incumple la LOPD / RGPD</button><button class="c-ok" data-c="ok">Está correcto</button></div>
+    <div class="fb" id="fb"></div>
+    <div class="lact"><button class="btn2" id="lamClose">Seguir mirando</button></div></div>`;
+  $('#ov').classList.add('on'); $('#ov').dataset.k = 'lam';
+  $('#sub').classList.remove('on');
+  if (x.ok) showResolved(id);
+  renderPanel();
+  setTimeout(()=>{ const b = $('#lamClose'); if (b) b.focus({preventScroll:true}); }, 30);
+}
+function showResolved(id){
+  const e = EL[id];
+  document.querySelectorAll('#ovc .choices button').forEach(b=>{ b.disabled = true; b.classList.toggle('sel', b.dataset.c === e.law); });
+  const fb = $('#fb'); fb.className = 'fb on good';
+  fb.innerHTML = `<span class="art2">${e.law==='ok'?'Bien hecho':'¡Bien visto!'} · ${e.art}</span>${e.expl}`;
+}
+function classify(id, c){
+  const e = EL[id], x = S.ex[id]; if (!e || !x || x.ok) return false;
+  x.tries++;
+  if (c === e.law){
+    x.ok = true; x.first = x.tries === 1;
+    if (lamId === id) showResolved(id);
+    document.querySelectorAll(`[data-x="${id}"]`).forEach(n=>n.classList.add('xd'));
+    if (e.law !== 'ok'){ idle = 0; ringOff(); emit('sim:progress', {lssi:found('lssi'), lopd:found('lopd'), examined:Object.keys(S.ex).length}); }
+    renderNotes(); renderPanel(); save(); checkGoal();
+    if (S.tut === 1 && id === 'B1') setTut(2);
+    return true;
+  }
+  let msg;
+  if (e.law === 'ok') msg = 'En realidad esto está bien hecho. ¿Qué tiene de correcto?';
+  else if (c === 'ok') msg = 'Fíjate otra vez: aquí hay algo que no cumple la ley.';
+  else if (e.law === 'lopd') msg = 'Piénsalo: ¿esto va de los datos personales de alguien (qué se recoge, para qué, cuánto tiempo, sus derechos)?';
+  else msg = 'Piénsalo: ¿esto va de las obligaciones de la web como servicio (datos de la empresa, publicidad, correos comerciales, cookies o compra online)?';
+  if (lamId === id){
+    const fb = $('#fb'); fb.className = 'fb on bad'; fb.innerHTML = msg + (x.tries >= 2 ? ' <b>Te marco la respuesta correcta.</b>' : '');
+    document.querySelectorAll('#ovc .choices button').forEach(b=>{ if (b.dataset.c === c) b.disabled = true; if (x.tries >= 2) b.classList.toggle('hintc', b.dataset.c === e.law); });
+  }
+  save(); return false;
+}
+function closeOv(){
+  const k = $('#ov').dataset.k;
+  $('#ov').classList.remove('on'); $('#ov').dataset.k = ''; lamId = null;
+  if (k === 'wel' && !S.welcomed){ S.welcomed = true; save(); }
+  if (S.tut === 1 && !S.tutDone) showTut();
+}
+
+/* ================= OBJETIVO Y FINAL ================= */
+let completed = false;
+function markComplete(){
+  if (completed) return; completed = true;
+  document.documentElement.setAttribute('data-sim-done', '1');
+  emit('sim:complete', {lssi:found('lssi'), lopd:found('lopd')});
+}
+function checkGoal(){
+  if (found('lssi') >= 3 && found('lopd') >= 3){
+    S.done = true; markComplete();
+    if (!S.goalShown){ S.goalShown = true; save();
+      setTimeout(()=>toast('<b>¡Objetivo cumplido!</b><br>Ya tienes 3 incumplimientos de la LSSI y 3 de la LOPD. Puedes terminar la visita o seguir buscando los que quedan.', 9000), 600); }
+  }
+}
+function finalScreen(){
+  $('#toast').classList.remove('on'); closeChat();
+  const fl = found('lssi'), fd = found('lopd');
+  const ok = Object.keys(EL).filter(k=>EL[k].law==='ok' && S.ex[k] && S.ex[k].ok).length;
+  const res = Object.values(S.ex).filter(x=>x.ok), first = res.filter(x=>x.first).length;
+  const people = new Set(Object.keys(S.talked).map(k=>k.split(':')[0])).size;
+  const goal = fl>=3 && fd>=3;
+  $('#ovc').innerHTML = `<div class="wel"><h2>${goal?'Auditoría completada':'Fin de la visita'}</h2>
+    <div class="goal"><div class="gl"><b>${fl} de 6</b>incumplimientos de la LSSI</div><div class="gd"><b>${fd} de 6</b>incumplimientos de la LOPD</div></div>
+    <p>Has examinado ${Object.keys(S.ex).length} elementos (${ok} bien hechos), has hablado con ${people} ${people===1?'persona':'personas'} y tienes ${S.notes.length} entradas en tu libreta.${res.length?` Acertaste a la primera ${first} de ${res.length} clasificaciones.`:''}</p>
+    <p>${goal?'Has encontrado los 3 incumplimientos de cada ley que pedía la actividad.':`La actividad pide 3 de cada ley: te faltan ${Math.max(0,3-fl)} de la LSSI y ${Math.max(0,3-fd)} de la LOPD.`}</p>
+    <div class="letter">Exporta tu libreta y guárdala: te servirá para la tarea y para repasar qué artículo incumple cada error.</div>
+    <div class="wbtn"><button class="btn2 sec" id="fExp">Exportar libreta</button><button class="btn2 sec" id="fDl">Descargar .txt</button><button class="btn2" id="fGo">Seguir visitando</button></div></div>`;
+  $('#ov').classList.add('on'); $('#ov').dataset.k = 'fin';
+}
+function welcome(controlsOnly){
+  $('#ovc').innerHTML = `<div class="wel"><h2>${controlsOnly?'Cómo funciona':'Auditoría de la web de EcoSolutions'}</h2>
+    ${controlsOnly?'':`<p>Eres el técnico que audita la tienda online de EcoSolutions. Recorre la web, examina lo que te llame la atención y decide si incumple la LSSI, la LOPD o está bien hecho.</p>
+    <div class="letter"><b>Carta de EcoSolutions (resumen).</b> «Tras la auditoría de la oficina, queremos revisar también nuestra web antes de la campaña de Navidad. Te hemos creado una cuenta y hecho una compra de prueba. Tienes acceso a la web y al correo de pruebas. Atención al cliente y marketing responden por el chat.»</div>`}
+    <div class="goal"><div class="gl"><b>3 de 6</b>incumplimientos de la LSSI</div><div class="gd"><b>3 de 6</b>incumplimientos de la LOPD</div></div>
+    <div class="ctl"><span>Contorno discontinuo</span><span>Se puede examinar: púlsalo y clasifícalo.</span>
+    <span>Menú y pie de la web</span><span>Llevan a los apartados (tienda, blog, registro, aviso legal…).</span>
+    <span>Pestañas del navegador</span><span>La web y el correo de pruebas. ← y → van atrás y adelante.</span>
+    <span>¿Hablamos?</span><span>Chat con Sonia (atención al cliente) y Clara (marketing).</span>
+    <span>Modo ayuda</span><span>Si pasan 2 minutos sin encontrar nada, aparece una pista; al minuto, un anillo naranja.</span></div>
+    <div class="wbtn">${controlsOnly?'<button class="btn2" id="wGo">Seguir</button>':`${S.tutDone?'':'<button class="btn2 sec" id="wSkip">Saltar el tutorial</button>'}<button class="btn2" id="wGo">${S.tutDone?'Empezar':'Empezar el tutorial'}</button>`}</div></div>`;
+  $('#ov').classList.add('on'); $('#ov').dataset.k = 'wel';
+}
+
+/* ================= TUTORIAL ================= */
+const TUT = {1:'Pulsa el candado de la barra de direcciones y decide si está bien o mal.', 2:'Mira la libreta: lo que examinas se apunta solo.', 3:'Pulsa «Tienda» en el menú de la web para seguir.'};
+function showTut(){
+  if (S.tutDone) return;
+  $('#tut').classList.add('on'); $('#tutN').textContent = S.tut; $('#tutT').textContent = TUT[S.tut];
+  $('#tutNext').hidden = S.tut !== 2;
+  ringOff(); const sel = {1:'#lock', 2:'#notes', 3:'#nav-tienda'}[S.tut]; const n = $(sel); if (n) n.classList.add('ring');
+}
+function setTut(n){ S.tut = n; save(); setTimeout(showTut, n===2?400:0); }
+function endTutorial(){ S.tutDone = true; S.tut = 0; $('#tut').classList.remove('on'); ringOff(); idle = 0; save(); }
+
+/* ================= MODO AYUDA ================= */
+let idle = 0, ringT;
+function ringOff(){ document.querySelectorAll('.ring').forEach(n=>n.classList.remove('ring')); clearTimeout(ringT); }
+function pickTarget(){
+  const open = ERR_IDS.filter(k=>!(S.ex[k] && S.ex[k].ok));
+  if (!open.length) return null;
+  const need = open.filter(k => found(EL[k].law) < 3);
+  const pool = need.length ? need : open;
+  let here = pool.filter(k => EL[k].v === S.v);
+  if (!here.length) here = pool.filter(k => EL[k].v === '*' && S.v !== 'correo');
+  if (here.length) return {id:here[0], here:true};
+  return {id:pool[0], here:false};
+}
+function hint(){
+  const t = pickTarget(); if (!t) { sub('Ya has encontrado todos los incumplimientos. ¡Enhorabuena!'); return; }
+  const e = EL[t.id];
+  if (t.here) sub(`<span class="who">Pista:</span> ${t.id==='L2' && !bannerVisible() ? 'Revisa la configuración de cookies desde el pie de la web.' : e.hint}`, 7000);
+  else sub(`<span class="who">Pista:</span> ${e.v==='correo' ? 'En tu correo de pruebas hay cosas interesantes.' : `En «${viewTitle(e.v)}» hay cosas interesantes.`}`, 7000);
+}
+function ring(){
+  const t = pickTarget(); if (!t) return;
+  ringOff();
+  let n;
+  if (t.here){ n = document.querySelector(`[data-x="${t.id}"]`) || (EL[t.id].trig && $(EL[t.id].trig)); }
+  else { n = S.v === 'correo' ? $('#tab-web') : $(NAVSEL[EL[t.id].v]); }
+  if (!n) return;
+  n.classList.add('ring'); n.scrollIntoView({block:'nearest', behavior:'smooth'});
+  ringT = setTimeout(()=>n.classList.remove('ring'), 6000);
+}
+
+/* ================= ACONTECIMIENTOS ================= */
+const nextEv = {};
+const EVENTS = {
+  inicio(){ const s = $('#shield'); s.classList.remove('pulse'); void s.offsetWidth; s.classList.add('pulse');
+    sub('<span class="who">Extensión de privacidad:</span> 3 rastreadores publicitarios activos en esta página.');
+    logEv('inicio', S.cookiesOk ? '💬 La extensión de privacidad detecta 3 rastreadores publicitarios en la portada' : '💬 La extensión de privacidad detecta 3 rastreadores publicitarios sin haber aceptado las cookies'); },
+  correo(){ if (S.extra >= EXTRA_SUBJ.length) return; S.extra++; renderView(true);
+    toast(`<b>Nuevo correo · EcoSolutions Ofertas</b><br>${esc(EXTRA_SUBJ[S.extra-1])}`);
+    logEv('correo', '💬 Llega otro correo de ofertas de EcoSolutions que no he pedido'); save(); },
+  blog(){ if (S.blogC) return; S.blogC = true; renderView(true);
+    sub('<span class="who">Comentarios:</span> Clara, de marketing, acaba de comentar el artículo.');
+    logEv('blog', '💬 Clara, de marketing, da las gracias a PuriAir en los comentarios del artículo'); save(); }
+};
+function logEv(k, txt){ if (S.evLog[k]) return; S.evLog[k] = true; addNote({k:'ev', txt}); }
+
+/* ================= CHAT ================= */
+let chatOpen = false, chatWho = 'sonia', chatLog = {sonia:[], clara:[]};
+function openChat(){ chatOpen = true; renderChat(); renderChrome(); }
+function closeChat(silent){ chatOpen = false; if (!silent) renderChrome(); }
+function renderChat(){
+  const p = PEOPLE[chatWho];
+  if (!chatLog[chatWho].length) chatLog[chatWho].push({me:false, t:p.hi});
+  $('#chat').innerHTML = `<div class="chh"><div class="pt">${Object.keys(PEOPLE).map(k=>`<button data-who="${k}" class="${k===chatWho?'on':''}">${PEOPLE[k].n} · ${PEOPLE[k].tab}</button>`).join('')}</div><button class="ib" id="chX" style="color:#fff" aria-label="Cerrar chat">✕</button></div>
+    <div class="chm" id="chm">${chatLog[chatWho].map(m=>`<div class="bub ${m.me?'me':''}">${m.me?'':`<small>${p.n}</small>`}${esc(m.t)}</div>`).join('')}</div>
+    <div class="cho">${p.q.map((q,i)=>`<button data-q="${i}" class="${S.talked[chatWho+':'+i]?'done':''}">${S.talked[chatWho+':'+i]?'✓ ':''}${q[0]}</button>`).join('')}<button data-q="bye">Gracias, sigo mirando</button></div>`;
+  const m = $('#chm'); m.scrollTop = m.scrollHeight;
+}
+function talk(who, i){
+  const p = PEOPLE[who]; if (!p || !p.q[i]) return null;
+  chatWho = who; chatLog[who].push({me:true, t:p.q[i][0]}); chatLog[who].push({me:false, t:p.q[i][1]});
+  const k = who+':'+i;
+  if (!S.talked[k]){ S.talked[k] = true; addNote({k:'talk', txt:`🗣 ${p.n} (${p.r.toLowerCase()}): «${p.q[i][1]}»`}); }
+  if (chatOpen) renderChat();
+  save(); return p.q[i][1];
+}
+
+/* ================= EXPORTAR ================= */
+function exportText(){
+  const fl = found('lssi'), fd = found('lopd');
+  return ['Libreta de observaciones · Auditoría web de EcoSolutions', `Incumplimientos encontrados: LSSI ${fl} · LOPD ${fd}`, ''].concat(S.notes.map(n=>(n.k==='own'?'✎ ':'')+noteText(n))).join('\n');
+}
+async function doExport(){
+  const t = exportText();
+  try { await navigator.clipboard.writeText(t); toast('<b>Libreta copiada</b><br>Pégala en tu documento.'); }
+  catch(e){
+    $('#ovc').innerHTML = `<div class="wel"><h2>Copia tu libreta</h2><p>Selecciona el texto y cópialo con Ctrl+C.</p><textarea id="expTa" style="width:100%;height:280px;font:13px/1.4 Inter,sans-serif">${esc(t)}</textarea><div class="wbtn"><button class="btn2" id="wGo">Cerrar</button></div></div>`;
+    $('#ov').classList.add('on'); $('#ov').dataset.k = 'exp'; const ta = $('#expTa'); ta.focus(); ta.select();
+  }
+}
+function doDownload(){
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportText()], {type:'text/plain;charset=utf-8'}));
+    a.download = 'libreta-auditoria-web-ecosolutions.txt'; document.body.appendChild(a); a.click(); a.remove();
+    toast('Si no se ha descargado el archivo, usa «Exportar» y pega el texto.');
+  } catch(e){ doExport(); }
+}
+
+/* ================= EVENTOS DE INTERFAZ ================= */
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.closest('#ov')){
+    if (t === $('#ov')) { closeOv(); return; }
+    const c = t.closest('[data-c]'); if (c && lamId){ classify(lamId, c.dataset.c); return; }
+    if (t.closest('#lamClose')) { closeOv(); return; }
+    if (t.closest('#wGo')) { closeOv(); return; }
+    if (t.closest('#wSkip')) { endTutorial(); closeOv(); return; }
+    if (t.closest('#fExp')) { doExport(); return; }
+    if (t.closest('#fDl')) { doDownload(); return; }
+    if (t.closest('#fGo')) { closeOv(); return; }
+    return;
+  }
+  if (t.closest('#chat')){
+    const w = t.closest('[data-who]'); if (w){ chatWho = w.dataset.who; renderChat(); return; }
+    if (t.closest('#chX')) { closeChat(); return; }
+    const q = t.closest('[data-q]'); if (q){ if (q.dataset.q === 'bye'){ closeChat(); return; } talk(chatWho, +q.dataset.q); return; }
+    return;
+  }
+  if (t.closest('#chatBtn')) { openChat(); return; }
+  if (t.closest('#shield')) { sub('<span class="who">Extensión de privacidad:</span> Google Analytics, Meta Pixel y Criteo están activos en esta web.'); return; }
+  const ne = t.closest('[data-ne]'); if (ne){ editing = +ne.dataset.ne; renderNotes(); return; }
+  const nd = t.closest('[data-nd]'); if (nd){ S.notes.splice(+nd.dataset.nd, 1); renderNotes(); save(); return; }
+  const ns = t.closest('[data-ns]'); if (ns){ saveEdit(); return; }
+  if (t.closest('[data-nc]')) { editing = null; renderNotes(); return; }
+  const a = t.closest('[data-act]'); if (a){ doAct(a.dataset.act); return; }
+  const g = t.closest('[data-go]'); if (g){ go(g.dataset.go); return; }
+  const x = t.closest('[data-x]'); if (x){ openX(x.dataset.x); return; }
+});
+$('#bBack').onclick = () => { if (hi > 0){ hi--; go(hist[hi], false); } };
+$('#bFwd').onclick = () => { if (hi < hist.length-1){ hi++; go(hist[hi], false); } };
+$('#bRel').onclick = () => renderView();
+$('#tgHelp').onclick = () => { S.help = !S.help; idle = 0; if (!S.help) ringOff(); renderPanel(); save(); };
+$('#askHint').onclick = () => { hint(); setTimeout(ring, 2500); idle = 0; };
+$('#nform').onsubmit = e => { e.preventDefault(); const v = $('#nin').value.trim(); if (!v) return; addNote({k:'own', txt:v}); $('#nin').value = ''; };
+$('#bExp').onclick = doExport; $('#bDl').onclick = doDownload;
+$('#bEnd').onclick = finalScreen; $('#bHelp').onclick = () => welcome(true);
+$('#tutSkip').onclick = endTutorial; $('#tutNext').onclick = () => setTut(3);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ if ($('#ov').classList.contains('on')) closeOv(); else if (chatOpen) closeChat(); return; }
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || $('#ov').classList.contains('on')) return;
+  if (e.key === 'ArrowLeft') $('#bBack').click();
+  if (e.key === 'ArrowRight') $('#bFwd').click();
+});
+
+/* ================= BUCLE ÚNICO ================= */
+let tickN = 0;
+setInterval(() => {
+  if (document.hidden) return;
+  tickN++;
+  if (tickN % 5 === 0){ S.min++; $('#pClock').textContent = fmt(S.min); if (S.min % 5 === 0) save(); }
+  const busy = $('#ov').classList.contains('on');
+  if (!busy && EVENTS[S.v]){ nextEv[S.v] = (nextEv[S.v] ?? rnd(40,60)) - 1; if (nextEv[S.v] <= 0){ EVENTS[S.v](); nextEv[S.v] = rnd(40,60); } }
+  if (S.help && S.tutDone && !busy){
+    idle++;
+    if (idle === 120) hint();
+    if (idle === 180){ ring(); idle = 60; }
+  }
+}, 1000);
+
+/* ================= PANTALLA ================= */
+let reduced = false;
+function fit(){
+  const W = innerWidth, H = innerHeight, small = W < 1280 || H < 680;
+  $('#small').classList.toggle('on', small && !reduced);
+  const app = $('#app');
+  if (small && reduced){ const sc = Math.min(W/1280, H/680, 1); document.body.style.zoom = sc; app.style.width = '1280px'; app.style.height = Math.max(680, H/sc) + 'px'; }
+  else { document.body.style.zoom = ''; app.style.width = W + 'px'; app.style.height = H + 'px'; }
+}
+$('#bSmall').onclick = () => { reduced = true; fit(); };
+addEventListener('resize', fit);
+
+/* ================= PRUEBAS ================= */
+window.__SIM = {
+  state: () => JSON.parse(JSON.stringify(S)),
+  go: v => go(v),
+  examine: id => { const e = EL[id]; if (!e) return false; if (e.v !== '*' && e.v !== S.v) go(e.v);
+    if (id==='L5') S.act.envio = true; if (id==='L4') S.act.blog = true; if (id==='L6') S.act.paid = true; if (id==='L3'){ S.mail = 'ofertas'; S.read.ofertas = true; }
+    if (id==='L2'){ S.cookieOpen = true; if (S.v==='correo') go('inicio'); }
+    renderView(); openX(id); return true; },
+  classify: (id, c) => classify(id, c),
+  talk: (who, i) => talk(who, i),
+  notes: () => S.notes.map(noteText),
+  ids: () => Object.keys(EL)
+};
+
+/* ================= ARRANQUE ================= */
+function start(){
+  hist = [S.v]; hi = 0;
+  fit(); renderView(); renderPanel(); renderNotes();
+  nextEv[S.v] = EVENTS[S.v] ? 5 : 0; firstVisitAt[S.v] = true;
+  if (S.done) markComplete();
+  if (!S.welcomed) welcome(false); else if (!S.tutDone) showTut();
+}
+if (SIMHOST){
+  const r = typeof SIMHOST.ready === 'function' ? SIMHOST.ready() : SIMHOST.ready;
+  Promise.resolve(r).then(() => { loadFrom(SIMHOST.state); start(); }).catch(() => start());
+} else {
+  try { loadFrom(localStorage.getItem(KEY)); } catch(e){}
+  start();
+}
+}
+</script>
+</body>
+</html>

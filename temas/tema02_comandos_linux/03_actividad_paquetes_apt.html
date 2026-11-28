@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestión de paquetes · apt y dpkg — Simulador de terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea; --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --term-bg:#0c0c0c; --term-fg:#d3d7cf;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444; --mag:#c678dd;
+  --ok:#2ea043; --err:#c62828;
+  --ui:'Ubuntu',system-ui,sans-serif;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--txt);font-family:var(--ui);display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--orange);color:#fff;font:700 16px var(--mono);display:grid;place-items:center;flex:none}
+.htitle{display:flex;flex-direction:column;line-height:1.2;flex:none}
+.htitle b{font-size:15px;font-weight:500}
+.htitle small{font-size:12px;color:var(--muted)}
+nav#tabs{display:flex;gap:6px;flex:1;justify-content:center;overflow-x:auto;scrollbar-width:none}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font:13px var(--ui);white-space:nowrap}
+.tab:hover{border-color:#4a4a52;color:#ddd}
+.tab .n{width:24px;height:24px;border-radius:50%;background:#2e2e35;color:#ddd;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
+.tab .pg{font-size:11px;color:var(--muted)}
+.tab.on{border-color:var(--orange);color:#fff;background:rgba(233,84,32,.08)}
+.tab.on .n{background:var(--orange);color:#fff}
+.tab.ok .n{background:var(--ok);color:#fff}
+.hbtns{display:flex;gap:8px;flex:none}
+.hbtn{background:#2a2a30;border:1px solid var(--line);color:var(--txt);padding:7px 12px;border-radius:8px;font:13px var(--ui);cursor:pointer}
+.hbtn:hover{border-color:#55555e}
+.hbtn.warn{background:#5a1d1d;border-color:#a33}
+main{flex:1;padding:16px;display:flex;min-height:0}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:0}
+.tbar{height:36px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:13px;position:relative;flex:none}
+.tbar .dots{position:absolute;right:12px;display:flex;gap:8px}
+.tbar .dots i{width:14px;height:14px;border-radius:50%;background:#4a4a4a;display:block}
+.tbar .dots i:last-child{background:var(--orange)}
+.tw{flex:1;position:relative;min-height:0}
+#term{position:absolute;inset:0;overflow-y:auto;padding:12px 16px 40px;font:16px/1.28 var(--mono);color:var(--term-fg);white-space:pre-wrap;word-break:break-word;cursor:text}
+#term.gopen{padding-right:456px}
+#out span{white-space:pre-wrap}
+#inl{display:flex;align-items:baseline}
+#pr{white-space:pre;flex:none}
+#cmd{flex:1;min-width:20px;background:transparent;border:0;outline:0;color:var(--term-fg);font:16px/1.28 var(--mono);padding:0;margin:0;caret-color:var(--term-fg)}
+#cmd.secret{color:transparent}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+.di{color:var(--blue);font-weight:700}.ex{color:var(--green);font-weight:700}.ar{color:var(--red);font-weight:700}
+.gm{color:var(--red);font-weight:700}.gf{color:var(--mag)}.gn{color:var(--green)}.gs{color:var(--cyan)}
+.ag{color:var(--green)}
+/* Guía */
+#guide{position:absolute;top:14px;right:16px;width:400px;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.5);font-family:var(--ui);z-index:5;max-height:calc(100% - 28px);overflow:auto}
+#guide.reply{border-color:var(--blue)}
+#guide.done{border-color:var(--ok);background:rgba(18,36,24,.97)}
+.gh{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);gap:8px}
+.gh b{color:#fff;font-weight:500;font-size:13px}
+.gmin{background:transparent;border:1px solid var(--line);color:#ccc;border-radius:6px;width:26px;height:22px;cursor:pointer;font:14px var(--ui);line-height:1}
+.gbody{padding:12px 14px 14px}
+#guide.min .gbody{display:none}
+#guide.min{width:auto}
+.grow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.chip{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.gstep{font-size:12px;color:var(--muted)}
+.bar{height:4px;background:#2e2e35;border-radius:4px;overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+#guide.done .bar i{background:var(--ok)}
+.gtext{font-size:14px;line-height:1.5;color:#ddd}
+.gtext code{font-family:var(--mono);background:#2a2a30;padding:1px 5px;border-radius:4px;font-size:14px}
+.gtext b{color:#fff}
+.glabel{margin-top:12px;font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:500}
+.gcmd{margin-top:6px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;font:17px var(--mono);color:#fff;word-break:break-all}
+#guide.reply .gcmd{border-left-color:var(--blue)}
+.gcmd .dl{color:#777}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.gnext{margin-top:12px;background:var(--ok);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:500 14px var(--ui);cursor:pointer}
+/* Error */
+#err{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 16px;font-family:var(--ui);z-index:6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#err.show{display:block;animation:shake .4s}
+#err.info{background:#1d2a3a;border-color:#4a90f0}
+#err b{font-size:15px}
+#err .em{font-size:13px;margin-top:3px;opacity:.95}
+#err .ec{margin-top:8px;background:rgba(0,0,0,.35);border-radius:6px;padding:7px 10px;font:16px var(--mono);word-break:break-all}
+#err .ex2{position:absolute;top:8px;right:10px;background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .lb{display:none}}
+@media (max-width:820px){
+  header{flex-wrap:wrap}
+  nav#tabs{order:3;width:100%;flex-basis:100%;justify-content:flex-start}
+  .tab .lb{display:none}
+  main{padding:8px}
+  .tw{display:flex;flex-direction:column}
+  #guide{position:static;width:auto;margin:8px;max-height:none}
+  #term{position:relative;flex:1;min-height:320px}
+  #term.gopen{padding-right:16px}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="logo">&gt;_</div>
+  <div class="htitle"><b>Gestión de paquetes · apt y dpkg</b><small>Simulador de terminal · Ubuntu Server</small></div>
+  <nav id="tabs"></nav>
+  <div class="hbtns">
+    <button class="hbtn" id="reset">Reiniciar bloque</button>
+    <button class="hbtn" id="dl">Descargar registro</button>
+  </div>
+</header>
+<main>
+  <div class="win">
+    <div class="tbar"><span id="ttl">alumno@ubuntu-server: ~</span><div class="dots"><i></i><i></i><i></i></div></div>
+    <div class="tw">
+      <div id="guide"></div>
+      <div id="term" class="gopen"><div id="out"></div><div id="inl"><span id="pr"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+      <div id="err"></div>
+    </div>
+  </div>
+</main>
+<script>
+'use strict';
+/* =====================================================================
+   CONFIGURACIÓN
+   ===================================================================== */
+const STORE='simLinux_apt_v1';
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST: es el nombre del equipo)
+const USER='alumno', HOSTNAME='ubuntu-server', HOME='/home/alumno';
+const PATHV='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin';
+const MIRROR='http://es.archive.ubuntu.com/ubuntu', SECMIRROR='http://security.ubuntu.com/ubuntu';
+const MT0='Nov 14 10:22';
+
+/* =====================================================================
+   UTILIDADES
+   ===================================================================== */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const byteCmp=(a,b)=>a<b?-1:a>b?1:0;
+const pad=(s,n)=>s+' '.repeat(Math.max(0,n-s.length));
+const lpad=(s,n)=>' '.repeat(Math.max(0,n-String(s).length))+s;
+function nowStamp(){const d=new Date();const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  return `${m} ${String(d.getDate()).padStart(2,' ')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+function sha256hex(str){
+  const rr=(v,a)=>(v>>>a)|(v<<(32-a));const H=[],K=[];let c=2,i=0;
+  const isP=n=>{for(let f=2;f*f<=n;f++)if(n%f===0)return false;return true};
+  while(i<64){if(isP(c)){if(i<8)H[i]=(Math.pow(c,.5)*4294967296)|0;K[i]=(Math.pow(c,1/3)*4294967296)|0;i++}c++}
+  const by=[...new TextEncoder().encode(str)];const bl=by.length*8;by.push(0x80);
+  while(by.length%64!==56)by.push(0);
+  for(let j=7;j>=0;j--)by.push(j>=4?0:(bl>>>(j*8))&255);
+  const w=new Array(64);
+  for(let o=0;o<by.length;o+=64){
+    for(let t=0;t<16;t++)w[t]=(by[o+4*t]<<24)|(by[o+4*t+1]<<16)|(by[o+4*t+2]<<8)|by[o+4*t+3];
+    for(let t=16;t<64;t++){const s0=rr(w[t-15],7)^rr(w[t-15],18)^(w[t-15]>>>3),s1=rr(w[t-2],17)^rr(w[t-2],19)^(w[t-2]>>>10);w[t]=(w[t-16]+s0+w[t-7]+s1)|0}
+    let [a,b,cc,d,e,f,g,h]=H;
+    for(let t=0;t<64;t++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[t]+w[t])|0,
+      S0=rr(a,2)^rr(a,13)^rr(a,22),mj=(a&b)^(a&cc)^(b&cc),t2=(S0+mj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=cc;cc=b;b=a;a=(t1+t2)|0}
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+cc)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+function pseudoHex(seed,len){let s='',i=0;while(s.length<len)s+=sha256hex(seed+':'+(i++));return s.slice(0,len);}
+function fmtKB(kb){if(kb<10)return Math.round(kb*1000).toLocaleString('en-US')+' B';if(kb<100)return kb.toFixed(1)+' kB';
+  if(kb<10000)return Math.round(kb).toLocaleString('en-US')+' kB';return (kb/1000).toFixed(1)+' MB';}
+function getopts(args,valued=''){
+  const f={},pos=[];let end=false;
+  for(let i=0;i<args.length;i++){const a=args[i];
+    if(!end&&a==='--'){end=true;continue}
+    if(!end&&a.startsWith('--')&&a.length>2){const [k,v]=a.slice(2).split('=');f[k]=v===undefined?true:v;continue}
+    if(!end&&a[0]==='-'&&a.length>1){
+      for(let j=1;j<a.length;j++){const c=a[j];if(valued.includes(c)){f[c]=a.slice(j+1)||args[++i];break}f[c]=true}
+      continue}
+    pos.push(a);}
+  return {f,pos};
+}
+
+/* =====================================================================
+   SISTEMA DE ARCHIVOS
+   ===================================================================== */
+const Dn=(mt)=>({t:'d',c:{},mode:0o755,mt:mt||MT0});
+const Fn=(data='',o={})=>({t:'f',data,mode:o.mode||0o644,mt:o.mt||MT0,size:o.size,h256:o.h256,h512:o.h512,deb:o.deb});
+function norm(p,cwd){
+  if(p==='~')p=HOME;else if(p.startsWith('~/'))p=HOME+p.slice(1);
+  const abs=p.startsWith('/')?p:(cwd+'/'+p);const out=[];
+  for(const part of abs.split('/')){if(!part||part==='.')continue;if(part==='..'){out.pop();continue}out.push(part)}
+  return '/'+out.join('/');
+}
+function getNode(fs,p){let n=fs;for(const part of p.split('/').filter(Boolean)){if(!n||n.t!=='d')return null;n=n.c[part]}return n||null}
+function mkp(fs,p){let n=fs;for(const part of p.split('/').filter(Boolean)){if(!n.c[part])n.c[part]=Dn();n=n.c[part]}return n}
+function put(fs,p,node){const i=p.lastIndexOf('/');const dir=mkp(fs,p.slice(0,i)||'/');dir.c[p.slice(i+1)]=node;return node}
+function del(fs,p){const i=p.lastIndexOf('/');const dir=getNode(fs,p.slice(0,i)||'/');if(dir&&dir.t==='d')delete dir.c[p.slice(i+1)]}
+function fsize(n){if(n.t==='d')return 4096;if(n.size!=null)return n.size;return new TextEncoder().encode(n.data).length}
+function ownerOf(p){const m=p.match(/^\/home\/([^/]+)/);return m?m[1]:'root'}
+function writable(p,root){return root||p===HOME||p.startsWith(HOME+'/')||p.startsWith('/tmp')}
+
+/* =====================================================================
+   PAQUETES
+   ===================================================================== */
+const BASE=`adduser 3.137ubuntu1 all noble main a
+apparmor 4.0.1really4.0.1-0ubuntu0.24.04.3 amd64 noble-updates main a
+apt 2.7.14build2 amd64 noble main m
+apt-utils 2.7.14build2 amd64 noble main a
+base-files 13ubuntu10.1 amd64 noble-updates main m
+base-passwd 3.6.3build1 amd64 noble main m
+bash 5.2.21-2ubuntu4 amd64 noble main m
+bash-completion 1:2.11-8 all noble main a
+bsdutils 1:2.39.3-9ubuntu6.1 amd64 noble-updates main m
+ca-certificates 20240203 all noble main a
+coreutils 9.4-3ubuntu6 amd64 noble main m
+cron 3.0pl1-184ubuntu2 amd64 noble main a
+curl 8.5.0-2ubuntu10.4 amd64 noble-updates main a
+dash 0.5.12-6ubuntu5 amd64 noble main m
+dbus 1.14.10-4ubuntu4.1 amd64 noble-updates main a
+debconf 1.5.86ubuntu1 all noble main m
+diffutils 1:3.10-1build1 amd64 noble main m
+dpkg 1.22.6ubuntu6.1 amd64 noble-updates main m
+e2fsprogs 1.47.0-2.4~exp1ubuntu4.1 amd64 noble-updates main m
+findutils 4.9.0-5build1 amd64 noble main m
+gpgv 2.4.4-2ubuntu17 amd64 noble main m
+grep 3.11-4build1 amd64 noble main m
+gzip 1.12-1ubuntu3 amd64 noble main m
+hostname 3.23+nmu2ubuntu2 amd64 noble main m
+init 1.66ubuntu1 amd64 noble main m
+iproute2 6.1.0-1ubuntu6 amd64 noble main a
+less 590-2ubuntu2.1 amd64 noble-updates main a
+libc-bin 2.39-0ubuntu8.3 amd64 noble-updates main m
+libc6 2.39-0ubuntu8.3 amd64 noble-updates main a
+libcurl4t64 8.5.0-2ubuntu10.4 amd64 noble-updates main a
+libsqlite3-0 3.45.1-1ubuntu2 amd64 noble main a
+libssl3t64 3.0.13-0ubuntu3.4 amd64 noble-updates main a
+locales 2.39-0ubuntu8.3 all noble-updates main a
+login 1:4.13+dfsg1-4ubuntu3 amd64 noble main m
+lsb-release 12.0-2 all noble main a
+man-db 2.12.0-4build2 amd64 noble main a
+mawk 1.3.4.20240123-1build1 amd64 noble main m
+mount 2.39.3-9ubuntu6.1 amd64 noble-updates main m
+nano 7.2-2build1 amd64 noble main a
+netplan.io 1.0.1-1ubuntu2~24.04.1 amd64 noble-updates main a
+openssh-client 1:9.6p1-3ubuntu13.5 amd64 noble-updates main a
+openssh-server 1:9.6p1-3ubuntu13.5 amd64 noble-updates main m
+openssl 3.0.13-0ubuntu3.4 amd64 noble-updates main a
+passwd 1:4.13+dfsg1-4ubuntu3 amd64 noble main m
+perl-base 5.38.2-3.2build2 amd64 noble main m
+procps 2:4.0.4-4ubuntu3 amd64 noble main a
+python3 3.12.3-0ubuntu2 amd64 noble main a
+python3.12 3.12.3-1ubuntu0.1 amd64 noble-updates main a
+rsync 3.2.7-1ubuntu1 amd64 noble main a
+sed 4.9-2build1 amd64 noble main m
+snapd 2.63+24.04 amd64 noble-updates main a
+sudo 1.9.15p5-3ubuntu5 amd64 noble main a
+systemd 255.4-1ubuntu8.4 amd64 noble-updates main a
+tar 1.35+dfsg-3build1 amd64 noble main m
+tmux 3.4-1build1 amd64 noble main a
+tzdata 2024a-3ubuntu1.1 all noble main a
+ubuntu-minimal 1.539 amd64 noble main m
+ubuntu-server 1.539 amd64 noble main m
+ufw 0.36.2-6 all noble main a
+util-linux 2.39.3-9ubuntu6.1 amd64 noble-updates main m
+vim-tiny 2:9.1.0016-1ubuntu7.2 amd64 noble-updates main a
+wget 1.21.4-1ubuntu4.1 amd64 noble-updates main a
+zstd 1.5.5+dfsg2-2build1 amd64 noble main a`;
+// paquetes con versión nueva tras "update": nombre -> [versión, kB descarga]
+const UPG={curl:['8.5.0-2ubuntu10.6',226],libcurl4t64:['8.5.0-2ubuntu10.6',341],openssl:['3.0.13-0ubuntu3.5',1002],
+  libssl3t64:['3.0.13-0ubuntu3.5',1940],sudo:['1.9.15p5-3ubuntu5.24.04.1',948],tzdata:['2025b-0ubuntu0.24.04',276]};
+const DESC={bash:'GNU Bourne Again SHell',nano:'small, friendly text editor inspired by Pico',openssl:'Secure Sockets Layer toolkit - cryptographic utility',
+  curl:'command line tool for transferring data with URL syntax',sudo:'Provide limited super user privileges to specific users',coreutils:'GNU core utilities',
+  tzdata:'time zone and daylight-saving time data',libssl3t64:'Secure Sockets Layer toolkit - shared libraries',libcurl4t64:'easy-to-use client-side URL transfer library (OpenSSL flavour)',
+  rsync:'fast, versatile, remote (and local) file-copying tool'};
+const LIC={nano:'GPL-3+',openssl:'Apache-2.0',curl:'curl',sudo:'ISC',coreutils:'GPL-3+',tree:'GPL-2+',screen:'GPL-3+',cowsay:'Artistic or GPL-1+',sl:'sl',sqlite3:'public-domain'};
+const DOCX={nano:['AUTHORS','NEWS.gz','README','THANKS','changelog.Debian.gz','changelog.gz','copyright','examples/','faq.html'],
+  openssl:['FAQ.md','HOWTO','NEWS.md.gz','README.md.gz','changelog.Debian.gz','changelog.gz','copyright'],
+  sudo:['NEWS.gz','README.Debian','README.md','changelog.Debian.gz','copyright','examples/'],
+  bash:['CHANGES.gz','COMPAT.gz','FAQ.gz','NEWS.gz','POSIX.gz','README','README.Debian.gz','changelog.Debian.gz','copyright','inputrc.arrows']};
+const AVAIL=[
+  {name:'tree',ver:'2.1.1-2ubuntu3',arch:'amd64',suite:'noble',comp:'universe',size:47.1,isz:111,desc:'displays an indented directory tree, in color',bins:['/usr/bin/tree']},
+  {name:'cowsay',ver:'3.03+dfsg2-8',arch:'all',suite:'noble',comp:'universe',size:18.6,isz:93.2,desc:'configurable talking cow',deps:['libtext-charwidth-perl'],bins:['/usr/games/cowsay']},
+  {name:'libtext-charwidth-perl',ver:'0.04-11build3',arch:'amd64',suite:'noble',comp:'main',size:9.358,isz:32.8,desc:'get display widths of characters on the terminal'},
+  {name:'sl',ver:'5.02-1build1',arch:'amd64',suite:'noble',comp:'universe',size:12.8,isz:46.1,desc:'Correct you if you type `sl\' by mistake',bins:['/usr/games/sl']},
+  {name:'sqlite3',ver:'3.45.1-1ubuntu2',arch:'amd64',suite:'noble',comp:'main',size:144,isz:1873,desc:'Command line interface for SQLite 3',bins:['/usr/bin/sqlite3']},
+  {name:'screen',ver:'4.9.1-1build1',arch:'amd64',suite:'noble',comp:'main',size:655,isz:1005,desc:'terminal multiplexer with VT100/ANSI terminal emulation',bins:['/usr/bin/screen'],
+    conf:{'/etc/screenrc':'# $Id: screenrc,v 1.15 2003/10/08 11:39:03 zal Exp $\n#\n# /etc/screenrc\n#\n#   This is the system wide screenrc.\n\nstartup_message off\nvbell on\ndefscrollback 1024\n'}},
+  {name:'htop',ver:'3.3.0-4build1',arch:'amd64',suite:'noble',comp:'main',size:171,isz:434,desc:'interactive processes viewer',bins:['/usr/bin/htop']},
+];
+// Paquetes .deb de fabricantes (no están en los repositorios)
+const DEBMETA={
+  'notas-app':{name:'notas-app',ver:'2.1.0',arch:'amd64',desc:'terminal note manager',deps:['sqlite3'],bins:['/usr/bin/notas-app'],
+     conf:{'/etc/notas-app/notas.conf':'# Configuración de notas-app\ndb_path=~/.local/share/notas-app/notas.db\neditor=nano\n'},size:48.2,isz:164,lic:'MIT',maint:'Notas App Team <dev@notas-app.example>'},
+  'copiaseg':{name:'copiaseg',ver:'0.9.1',arch:'all',desc:'simple incremental backup tool',deps:['rsync'],bins:['/usr/bin/copiaseg'],size:18.4,isz:52,lic:'GPL-3+',maint:'Lucía Ferrer <lucia@copiaseg.example>'},
+};
+const COPY={
+nano:`Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: nano
+Upstream-Contact: Benno Schulenberg <bensberg@telfort.nl>
+Source: https://www.nano-editor.org/
+
+Files: *
+Copyright: 1999-2024 Free Software Foundation, Inc.
+           2014-2024 Benno Schulenberg
+License: GPL-3+
+
+Files: doc/*
+Copyright: 1999-2024 Free Software Foundation, Inc.
+License: GPL-3+ or GFDL-NIV-1.2+
+
+Files: debian/*
+Copyright: 1999-2001 Robert van der Meulen
+           2001-2005 Jordi Mallach <jordi@debian.org>
+License: GPL-3+
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public
+ License version 3 can be found in "/usr/share/common-licenses/GPL-3".
+`,
+openssl:`Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: OpenSSL
+Upstream-Contact: openssl-project@openssl.org
+Source: https://www.openssl.org/
+
+Files: *
+Copyright: 1998-2024 The OpenSSL Project Authors
+           1995-1998 Eric A. Young, Tim J. Hudson
+License: Apache-2.0
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+ .
+ https://www.apache.org/licenses/LICENSE-2.0
+ .
+ On Debian systems, the complete text of the Apache License, Version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+`,
+curl:`Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: curl
+Upstream-Contact: Daniel Stenberg <daniel@haxx.se>
+Source: https://curl.se/
+
+Files: *
+Copyright: 1996-2024, Daniel Stenberg <daniel@haxx.se>, and many
+ contributors, see the THANKS file.
+License: curl
+
+Files: debian/*
+Copyright: 1998-2024, Domenico Andreoli, Alessandro Ghedini et al.
+License: curl
+
+License: curl
+ All rights reserved.
+ .
+ Permission to use, copy, modify, and distribute this software for any purpose
+ with or without fee is hereby granted, provided that the above copyright
+ notice and this permission notice appear in all copies.
+`,
+sudo:`Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sudo
+Upstream-Contact: Todd C. Miller <Todd.Miller@sudo.ws>
+Source: https://www.sudo.ws/
+
+Files: *
+Copyright: 1994-1996, 1998-2024 Todd C. Miller <Todd.Miller@sudo.ws>
+License: ISC
+
+License: ISC
+ Permission to use, copy, modify, and distribute this software for any
+ purpose with or without fee is hereby granted, provided that the above
+ copyright notice and this permission notice appear in all copies.
+`,
+bash:`This is Debian GNU/Linux's prepackaged version of the FSF's GNU Bash,
+the Bourne Again SHell.
+
+This package was put together by Matthias Klose <doko@debian.org>,
+from the following sources:
+
+  bash:  ftp.gnu.org:/pub/gnu/bash/bash-5.2.tar.gz
+
+Bash homepage: http://tiswww.case.edu/php/chet/bash/bashtop.html
+
+Copyright (C) 1987-2022 Free Software Foundation, Inc.
+
+Bash is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation; either version 3, or (at your option) any later
+version.
+
+Bash is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+On Debian systems, the complete text of the GNU General Public
+License can be found in \`/usr/share/common-licenses/GPL-3'.
+`};
+function genCopyright(p){
+  const lic=p.lic||LIC[p.name]||'GPL-2+';
+  return `Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ${p.name}
+Source: https://packages.ubuntu.com/noble/${p.name}
+
+Files: *
+Copyright: ${p.local?'2024-2026 '+(p.maint||'Upstream authors'):'Upstream authors and contributors'}
+License: ${lic}
+
+Files: debian/*
+Copyright: Debian and Ubuntu maintainers
+License: ${lic}
+
+License: ${lic}
+ See the full text of the license in /usr/share/common-licenses/.
+`;}
+function makePK(){
+  const pk={};
+  for(const line of BASE.split('\n')){const [name,ver,arch,suite,comp,m]=line.split(' ');
+    pk[name]={name,ver,arch,suite,comp,st:'ii',auto:m==='a',base:true,deps:[],bins:[],size:120,isz:400,desc:DESC[name]||(name+' package')};
+    if(UPG[name]){pk[name].nv=UPG[name][0];pk[name].usize=UPG[name][1]}}
+  for(const a of AVAIL)pk[a.name]={deps:[],bins:[],...a,st:'',auto:false};
+  return pk;
+}
+function pkgLabel(p){return p.name.startsWith('lib')&&p.arch!=='all'?p.name+':'+p.arch:p.name}
+function debName(p,v){return `${p.name}_${(v||p.ver).replace(/^\d+:/,'')}_${p.arch}.deb`}
+function docFiles(env,p){
+  const dir='/usr/share/doc/'+p.name;mkp(env.fs,dir);
+  for(const f of (DOCX[p.name]||['changelog.Debian.gz','copyright'])){
+    if(f.endsWith('/'))mkp(env.fs,dir+'/'+f.slice(0,-1));
+    else put(env.fs,dir+'/'+f,Fn(f==='copyright'?(COPY[p.name]||genCopyright(p)):(f.endsWith('.gz')?'\x1f\x8b':'...'),{size:f==='copyright'?undefined:1800+f.length*97}));}
+}
+function applyInstall(env,p,st='ii'){
+  for(const b of p.bins||[])put(env.fs,b,Fn('\x7fELF',{mode:0o755,size:60000}));
+  docFiles(env,p);
+  for(const [cp,txt] of Object.entries(p.conf||{}))if(!getNode(env.fs,cp))put(env.fs,cp,Fn(txt));
+  p.st=st;env.db+=8+(p.bins||[]).length*3;
+}
+function applyRemove(env,p){
+  for(const b of p.bins||[])del(env.fs,b);
+  del(env.fs,'/usr/share/doc/'+p.name);
+  p.st=Object.keys(p.conf||{}).length?'rc':'';env.db-=8+(p.bins||[]).length*3;
+}
+function applyPurge(env,p){
+  for(const cp of Object.keys(p.conf||{})){del(env.fs,cp);const d=cp.slice(0,cp.lastIndexOf('/'));const dn=getNode(env.fs,d);if(d!=='/etc'&&dn&&!Object.keys(dn.c).length)del(env.fs,d)}
+  p.st='';p.auto=false;
+}
+function ensureLocal(env,meta){if(!env.pk[meta.name])env.pk[meta.name]={...meta,suite:'now',local:true,st:'',auto:false,conf:meta.conf||{}};return env.pk[meta.name]}
+function setupInstall(env,name,auto=false){const p=env.pk[name]||ensureLocal(env,DEBMETA[name]);applyInstall(env,p);p.auto=auto;}
+
+/* =====================================================================
+   ESTADO INICIAL DEL SISTEMA
+   ===================================================================== */
+const BASEBINS='ls cat head tail grep wc sort rm mkdir touch which sha256sum sha512sum md5sum dpkg dpkg-query apt apt-get apt-cache sudo uname date whoami hostname clear less nano man tmux curl wget ssh rsync python3 perl tar gzip sed cut find id ip openssl'.split(' ');
+function makeFS(){
+  const fs=Dn();
+  for(const d of ['/etc','/home/alumno/.cache','/tmp','/usr/bin','/usr/sbin','/usr/games','/usr/local/bin','/usr/share/doc','/usr/share/common-licenses','/var/lib/dpkg','/var/cache/apt/archives','/var/log/apt','/root'])mkp(fs,d);
+  for(const b of BASEBINS)put(fs,'/usr/bin/'+b,Fn('\x7fELF',{mode:0o755,size:140000}));
+  put(fs,HOME+'/.bashrc',Fn('# ~/.bashrc: executed by bash(1) for non-login shells.\n',{size:3771}));
+  put(fs,HOME+'/.profile',Fn('# ~/.profile: executed by the command interpreter for login shells.\n',{size:807}));
+  put(fs,HOME+'/.bash_logout',Fn('# ~/.bash_logout: executed by bash(1) when login shell exits.\n',{size:220}));
+  put(fs,'/etc/hostname',Fn('ubuntu-server\n'));
+  put(fs,'/etc/os-release',Fn('PRETTY_NAME="Ubuntu 24.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.1 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nUBUNTU_CODENAME=noble\n'));
+  for(const l of ['GPL-2','GPL-3','Apache-2.0','Artistic','LGPL-2.1','MPL-2.0'])put(fs,'/usr/share/common-licenses/'+l,Fn('...',{size:18000}));
+  return fs;
+}
+function newEnv(B){
+  const env={fs:makeFS(),pk:makePK(),upd:false,db:83412,cwd:HOME,pending:null,last:0};
+  for(const p of Object.values(env.pk))if(p.st==='ii'){docFiles(env,p);for(const [cp,t] of Object.entries(p.conf||{}))put(env.fs,cp,Fn(t))}
+  env.db=83412;
+  if(B&&B.setup)B.setup(env);
+  return env;
+}
+
+/* =====================================================================
+   SHELL: análisis léxico y ejecución
+   ===================================================================== */
+const OPS=['2>&1','2>>','>>','2>','&&','||','|','>','<',';'];
+function lex(line,raw){
+  const T=[];let cur='',has=false,q=false,g=false,i=0;
+  const push=()=>{if(has)T.push({v:cur,q,g});cur='';has=false;q=false;g=false};
+  const varv=n=>raw?'$'+n:({HOME,USER,PATH:PATHV,PWD:env.cwd,SHELL:'/bin/bash','?':String(env.last)}[n]??'');
+  while(i<line.length){const ch=line[i];
+    if(ch===' '||ch==='\t'){push();i++;continue}
+    if(ch==="'"||ch==='‘'||ch==='’'){const close=ch==="'"?"'":'’';let j=line.indexOf(close,i+1);if(j<0&&ch!=="'")j=line.indexOf('‘',i+1);if(j<0)throw new Error('quote');cur+=line.slice(i+1,j);has=true;q=true;i=j+1;continue}
+    if(ch==='"'||ch==='“'||ch==='”'){let j=i+1;
+      while(j<line.length&&!'"“”'.includes(line[j])){
+        if(line[j]==='\\'&&j+1<line.length&&'"\\$`'.includes(line[j+1])){cur+=line[j+1];j+=2;continue}
+        if(line[j]==='$'){const m=line.slice(j).match(/^\$(\w+|\?)/);if(m){cur+=varv(m[1]);j+=m[0].length;continue}}
+        cur+=line[j];j++}
+      if(j>=line.length)throw new Error('quote');has=true;q=true;i=j+1;continue}
+    if(ch==='\\'){cur+=line[i+1]||'';has=true;i+=2;continue}
+    let op=null;for(const o of OPS){if(line.startsWith(o,i)){if(o[0]==='2'&&has)continue;op=o;break}}
+    if(op){push();T.push({v:op,op:true});i+=op.length;continue}
+    if(ch==='$'){const m=line.slice(i).match(/^\$(\w+|\?)/);if(m){cur+=varv(m[1]);has=true;i+=m[0].length;continue}}
+    if(ch==='~'&&!has&&!raw&&(i+1>=line.length||line[i+1]==='/'||line[i+1]===' ')){cur+=HOME;has=true;i++;continue}
+    if('*?['.includes(ch))g=true;
+    cur+=ch;has=true;i++}
+  push();return T;
+}
+function globExpand(tok){
+  if(!tok.g||tok.q)return [tok.v];
+  const p=tok.v;const i=p.lastIndexOf('/');const dirPart=i>=0?p.slice(0,i+1):'';const pat=i>=0?p.slice(i+1):p;
+  const dn=getNode(env.fs,norm(dirPart||'.',env.cwd));if(!dn||dn.t!=='d')return [p];
+  const re=new RegExp('^'+pat.replace(/[.+^${}()|\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$');
+  const m=Object.keys(dn.c).filter(n=>re.test(n)&&(n[0]!=='.'||pat[0]==='.')).sort(byteCmp);
+  return m.length?m.map(n=>dirPart+n):[p];
+}
+let env=null;      // entorno del bloque actual
+let SCR=null;      // pantalla actual (terminal real o colector de texto)
+
+function runLine(line){
+  let toks;try{toks=lex(line)}catch(e){SCR.print('-bash: unexpected EOF while looking for matching quote\n',null,'e');env.last=2;return}
+  const items=[];let cur=[],conn=null;
+  for(const t of toks){if(t.op&&[';','&&','||'].includes(t.v)){items.push({toks:cur,conn});conn=t.v;cur=[]}else cur.push(t)}
+  items.push({toks:cur,conn});
+  runItems(items,0,0);
+}
+function runItems(items,i,last){
+  for(;i<items.length;i++){const it=items[i];if(!it.toks.length)continue;
+    if(it.conn==='&&'&&last!==0)continue;if(it.conn==='||'&&last===0)continue;
+    const r=runPipeline(it.toks);
+    if(r.ask){const idx=i;env.pending={prompt:r.ask.prompt,cb:ans=>{const c=r.ask.cb(ans);env.last=c;runItems(items,idx+1,c)}};return}
+    last=r.code;}
+  env.last=last;
+}
+function runPipeline(toks){
+  const segs=[[]];for(const t of toks){if(t.op&&t.v==='|')segs.push([]);else segs[segs.length-1].push(t)}
+  let stdin=null,code=0;
+  for(let si=0;si<segs.length;si++){
+    const last=si===segs.length-1;const args=[];const rd={};
+    const sg=segs[si];
+    for(let k=0;k<sg.length;k++){const t=sg[k];
+      if(t.op){const nx=sg[k+1];
+        if(t.v==='2>&1'){rd.e2o=true;continue}
+        if(!nx||nx.op){SCR.print("-bash: syntax error near unexpected token `newline'\n",null,'e');return {code:2}}
+        k++;const path=norm(nx.v,env.cwd);
+        if(t.v==='>'||t.v==='>>')rd.out={path,app:t.v==='>>',name:nx.v};
+        else if(t.v==='2>'||t.v==='2>>')rd.err={path,app:t.v==='2>>',name:nx.v};
+        else if(t.v==='<')rd.inp={path,name:nx.v};
+        continue}
+      args.push(...globExpand(t));}
+    // abrir redirecciones antes de ejecutar (como bash)
+    for(const r of [rd.out,rd.err]){if(!r||r.path==='/dev/null')continue;
+      const par=getNode(env.fs,r.path.slice(0,r.path.lastIndexOf('/'))||'/');const ex=getNode(env.fs,r.path);
+      if(!par||par.t!=='d'){SCR.print(`-bash: ${r.name}: No such file or directory\n`,null,'e');return {code:1}}
+      if(ex&&ex.t==='d'){SCR.print(`-bash: ${r.name}: Is a directory\n`,null,'e');return {code:1}}
+      if(!writable(r.path,false)){SCR.print(`-bash: ${r.name}: Permission denied\n`,null,'e');return {code:1}}
+      if(!r.app||!ex)put(env.fs,r.path,Fn('',{mt:nowStamp()}));}
+    if(rd.inp){const n=getNode(env.fs,rd.inp.path);if(!n){SCR.print(`-bash: ${rd.inp.name}: No such file or directory\n`,null,'e');return {code:1}}stdin=n.data}
+    let outBuf='',errBuf='';const tty=last&&!rd.out;
+    const ctx={stdin,tty,root:false,cols:SCR.cols(),
+      out:(t,h)=>{if(tty)SCR.print(t,h);else outBuf+=t},
+      err:t=>{if(rd.err)errBuf+=t;else if(rd.e2o){if(tty)SCR.print(t);else outBuf+=t}else SCR.print(t,null,'e')}};
+    code=execCmd(args,ctx);
+    if(ctx.ask){return {ask:ctx.ask}}
+    if(rd.out&&rd.out.path!=='/dev/null'){const n=getNode(env.fs,rd.out.path);n.data+=outBuf;n.mt=nowStamp();n.size=undefined;n.h256=undefined}
+    if(rd.err&&rd.err.path!=='/dev/null'){const n=getNode(env.fs,rd.err.path);n.data+=errBuf;n.mt=nowStamp()}
+    stdin=rd.out?'':outBuf;
+  }
+  return {code};
+}
+function findInPath(cmd){
+  if(cmd.includes('/')){const n=getNode(env.fs,norm(cmd,env.cwd));return n&&n.t==='f'?norm(cmd,env.cwd):null}
+  for(const d of PATHV.split(':')){const n=getNode(env.fs,d+'/'+cmd);if(n&&n.t==='f')return d+'/'+cmd}
+  return null;
+}
+function cnfLookup(cmd){for(const p of Object.values(env.pk))if(!p.local&&p.st!=='ii'&&(p.bins||[]).some(b=>b.endsWith('/'+cmd)))return p.name;return null}
+function execCmd(args,ctx){
+  if(!args.length)return 0;
+  let [cmd,...rest]=args;
+  if(cmd==='sudo'){if(!rest.length){ctx.err('usage: sudo -h | -K | -k | -V\nusage: sudo [-u user] command [arg ...]\n');return 1}
+    ctx.root=true;[cmd,...rest]=rest;
+    if(!BUILTIN[cmd]&&!findInPath(cmd)){ctx.err(`sudo: ${cmd}: command not found\n`);return 1}}
+  if(BUILTIN[cmd])return BUILTIN[cmd](rest,ctx);
+  const path=findInPath(cmd);
+  if(!path){const c=cnfLookup(cmd);
+    if(c)ctx.err(`Command '${cmd}' not found, but can be installed with:\nsudo apt install ${c}\n`);
+    else ctx.err(`${cmd}: command not found\n`);return 127}
+  const base=path.split('/').pop();
+  const f=C[base];if(!f){ctx.err(`${cmd}: esta orden no está disponible en el simulador\n`);return 126}
+  return f(rest,ctx);
+}
+
+/* =====================================================================
+   ÓRDENES
+   ===================================================================== */
+const BUILTIN={}, C={};
+BUILTIN.cd=(a,ctx)=>{const t=a[0]||HOME;const p=norm(t,env.cwd);const n=getNode(env.fs,p);
+  if(!n){ctx.err(`-bash: cd: ${t}: No such file or directory\n`);return 1}
+  if(n.t!=='d'){ctx.err(`-bash: cd: ${t}: Not a directory\n`);return 1}
+  env.cwd=p;return 0};
+BUILTIN.pwd=(a,ctx)=>{ctx.out(env.cwd+'\n');return 0};
+BUILTIN.echo=(a,ctx)=>{let nl=true;if(a[0]==='-n'){nl=false;a=a.slice(1)}ctx.out(a.join(' ')+(nl?'\n':''));return 0};
+BUILTIN.true=()=>0;BUILTIN.false=()=>1;
+C.whoami=(a,ctx)=>{ctx.out((ctx.root?'root':USER)+'\n');return 0};
+C.hostname=(a,ctx)=>{ctx.out(HOSTNAME+'\n');return 0};
+
+function cls(name,n){if(n.t==='d')return 'di';if(/\.(deb|gz|tar|zip|xz|zst|bz2|tgz)$/.test(name))return 'ar';if(n.mode&0o111)return 'ex';return ''}
+function nameHtml(name,n){const c=cls(name,n);return c?`<span class="${c}">${esc(name)}</span>`:esc(name)}
+function permStr(n){const t=n.t==='d'?'d':'-';let s='';for(let i=8;i>=0;i--)s+=(n.mode>>i)&1?'rwx'[(8-i)%3]:'-';return t+s}
+function columns(items,cols){ // items: [{name,html}]
+  const n=items.length;if(!n)return {t:'',h:''};
+  for(let rows=1;rows<=n;rows++){const nc=Math.ceil(n/rows);const cw=[];let tot=0;
+    for(let c=0;c<nc;c++){let w=0;for(let r=0;r<rows;r++){const i=c*rows+r;if(i<n)w=Math.max(w,items[i].name.length)}cw.push(w);tot+=w+(c<nc-1?2:0)}
+    if(tot<=cols||rows===n){let t='',h='';
+      for(let r=0;r<rows;r++){for(let c=0;c<nc;c++){const i=c*rows+r;if(i>=n)continue;const it=items[i];const nxt=(c+1)*rows+r<n;
+          const sp=nxt?' '.repeat(cw[c]+2-it.name.length):'';t+=it.name+sp;h+=it.html+sp}
+        t+='\n';h+='\n'}
+      return {t,h}}}
+}
+C.ls=(args,ctx)=>{
+  const {f,pos}=getopts(args);const all=f.a||f.all,alm=f.A,long=f.l,dOpt=f.d;
+  const targets=pos.length?pos:['.'];let code=0;const files=[],dirs=[];
+  for(const t of targets){const p=norm(t,env.cwd);const n=getNode(env.fs,p);
+    if(!n){ctx.err(`ls: cannot access '${t}': No such file or directory\n`);code=2;continue}
+    if(n.t==='d'&&!dOpt)dirs.push({t,p,n});else files.push({name:t,path:p,n});}
+  const show=(ents,withTotal)=>{
+    if(long){let tot=0;const rows=ents.map(e=>{const sz=fsize(e.n);tot+=Math.ceil(sz/4096)*4;
+        const own=ownerOf(e.path);const links=e.n.t==='d'?2+Object.values(e.n.c).filter(x=>x.t==='d').length:1;
+        return {pre:`${permStr(e.n.t==='f'&&own!=='root'?{...e.n,mode:(e.n.mode&0o111)?0o775:0o664}:e.n)} ${links} ${own} ${own}`,sz:String(sz),mt:e.n.mt,name:e.name,n:e.n}});
+      const lw=Math.max(...rows.map(r=>r.pre.length)),sw=Math.max(...rows.map(r=>r.sz.length));
+      let t=withTotal?`total ${tot}\n`:'',h=t;
+      for(const r of rows){const base=`${pad(r.pre,lw)} ${lpad(r.sz,sw)} ${r.mt} `;t+=base+r.name+'\n';h+=esc(base)+nameHtml(r.name,r.n)+'\n'}
+      ctx.out(t,h);return}
+    if(ctx.tty){const c=columns(ents.map(e=>({name:e.name,html:nameHtml(e.name,e.n)})),ctx.cols);ctx.out(c.t,c.h)}
+    else ctx.out(ents.map(e=>e.name+'\n').join(''));
+  };
+  if(files.length)show(files,false);
+  dirs.forEach((d,i)=>{
+    if(files.length||dirs.length>1){if(files.length||i>0)ctx.out('\n');ctx.out(d.t+':\n')}
+    let names=Object.keys(d.n.c);if(!all&&!alm)names=names.filter(x=>x[0]!=='.');names.sort(byteCmp);
+    const ents=names.map(x=>({name:x,path:(d.p==='/'?'':d.p)+'/'+x,n:d.n.c[x]}));
+    if(all)ents.unshift({name:'.',path:d.p,n:d.n},{name:'..',path:d.p,n:d.n});
+    show(ents,true);});
+  return code;
+};
+function readFileArg(a,ctx,cmd){const p=norm(a,env.cwd);const n=getNode(env.fs,p);
+  if(!n){ctx.err(`${cmd}: ${a}: No such file or directory\n`);return null}
+  if(n.t==='d'){ctx.err(`${cmd}: ${a}: Is a directory\n`);return null}return n.data}
+C.cat=(args,ctx)=>{const {pos}=getopts(args);let code=0;
+  if(!pos.length){ctx.out(ctx.stdin||'');return 0}
+  for(const a of pos){if(a==='-'){ctx.out(ctx.stdin||'');continue}const d=readFileArg(a,ctx,'cat');if(d==null){code=1;continue}ctx.out(d)}
+  return code};
+function headTail(args,ctx,kind){let n='10';const files=[];
+  for(let i=0;i<args.length;i++){const a=args[i];
+    if(a==='-n'||a==='--lines')n=args[++i];else if(/^-n.+/.test(a))n=a.slice(2);else if(/^--lines=/.test(a))n=a.slice(8);else if(/^-\d+$/.test(a))n=a.slice(1);else files.push(a)}
+  const take=txt=>{let L=txt.split('\n');if(L[L.length-1]==='')L.pop();let sel;
+    if(kind==='head')sel=L.slice(0,parseInt(n,10));else if(String(n).startsWith('+'))sel=L.slice(parseInt(n,10)-1);else{const k=parseInt(n,10);sel=k?L.slice(-k):[]}
+    return sel.length?sel.join('\n')+'\n':''};
+  if(!files.length){ctx.out(take(ctx.stdin||''));return 0}
+  let code=0;files.forEach((f,i)=>{const d=readFileArg(f,ctx,kind);if(d==null){code=1;return}
+    if(files.length>1)ctx.out((i?'\n':'')+`==> ${f} <==\n`);ctx.out(take(d))});
+  return code;}
+C.head=(a,ctx)=>headTail(a,ctx,'head');C.tail=(a,ctx)=>headTail(a,ctx,'tail');
+C.grep=(args,ctx)=>{
+  const {f,pos}=getopts(args,'e');let pat=f.e!=null?f.e:pos.shift();const files=pos;
+  if(pat==null){ctx.err("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n");return 2}
+  const src=f.E?pat:pat.replace(/\\([(){}|+?])/g,'\u0001$1').replace(/[(){}|+?]/g,'\\$&').replace(/\u0001(.)/g,'$1');
+  let re;try{re=new RegExp(src,f.i?'gi':'g')}catch(e){re=new RegExp(escRe(pat),f.i?'gi':'g')}
+  const multi=files.length>1;let found=false;
+  const doText=(txt,name)=>{let L=txt.split('\n');if(L[L.length-1]==='')L.pop();let cnt=0;
+    L.forEach((l,idx)=>{re.lastIndex=0;const m=re.test(l);if(m===!!f.v)return;cnt++;found=true;if(f.c)return;
+      let t='',h='';if(multi){t+=name+':';h+=`<span class="gf">${esc(name)}</span><span class="gs">:</span>`}
+      if(f.n){t+=(idx+1)+':';h+=`<span class="gn">${idx+1}</span><span class="gs">:</span>`}
+      t+=l+'\n';h+=(f.v?esc(l):esc(l).replace(new RegExp(re.source.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),re.flags),x=>`<span class="gm">${x}</span>`))+'\n';
+      ctx.out(t,h)});
+    if(f.c)ctx.out((multi?name+':':'')+cnt+'\n');};
+  let code=0;
+  if(!files.length)doText(ctx.stdin||'','(standard input)');
+  else for(const fl of files){const d=readFileArg(fl,ctx,'grep');if(d==null){code=2;continue}doText(d,fl)}
+  return code||(found?0:1);
+};
+C.wc=(args,ctx)=>{const {f,pos}=getopts(args);const sel=(f.l||f.w||f.c)?f:{l:1,w:1,c:1};
+  const cnt=t=>{const r=[];if(sel.l)r.push((t.match(/\n/g)||[]).length);if(sel.w)r.push(t.split(/\s+/).filter(Boolean).length);if(sel.c)r.push(new TextEncoder().encode(t).length);return r};
+  if(!pos.length){const r=cnt(ctx.stdin||'');ctx.out((r.length===1?String(r[0]):r.map(x=>lpad(x,7)).join(' '))+'\n');return 0}
+  let code=0;for(const p of pos){const d=readFileArg(p,ctx,'wc');if(d==null){code=1;continue}const r=cnt(d);ctx.out(r.join(' ')+' '+p+'\n')}return code};
+C.sort=(args,ctx)=>{const {f,pos}=getopts(args);let t=pos.length?pos.map(p=>readFileArg(p,ctx,'sort')||'').join(''):(ctx.stdin||'');
+  let L=t.split('\n');if(L[L.length-1]==='')L.pop();L.sort(f.n?(a,b)=>parseFloat(a)-parseFloat(b):byteCmp);if(f.r)L.reverse();ctx.out(L.length?L.join('\n')+'\n':'');return 0};
+C.rm=(args,ctx)=>{const {f,pos}=getopts(args);let code=0;
+  if(!pos.length){ctx.err("rm: missing operand\nTry 'rm --help' for more information.\n");return 1}
+  for(const a of pos){const p=norm(a,env.cwd);const n=getNode(env.fs,p);
+    if(!n){if(!f.f){ctx.err(`rm: cannot remove '${a}': No such file or directory\n`);code=1}continue}
+    if(n.t==='d'&&!f.r&&!f.R){ctx.err(`rm: cannot remove '${a}': Is a directory\n`);code=1;continue}
+    if(!writable(p,ctx.root)){ctx.err(`rm: cannot remove '${a}': Permission denied\n`);code=1;continue}
+    del(env.fs,p)}
+  return code};
+C.mkdir=(args,ctx)=>{const {f,pos}=getopts(args);let code=0;for(const a of pos){const p=norm(a,env.cwd);
+  if(getNode(env.fs,p)){if(!f.p){ctx.err(`mkdir: cannot create directory ‘${a}’: File exists\n`);code=1}continue}
+  if(!writable(p,ctx.root)){ctx.err(`mkdir: cannot create directory ‘${a}’: Permission denied\n`);code=1;continue}
+  if(f.p)mkp(env.fs,p);else{const par=getNode(env.fs,p.slice(0,p.lastIndexOf('/'))||'/');if(!par){ctx.err(`mkdir: cannot create directory ‘${a}’: No such file or directory\n`);code=1;continue}par.c[p.slice(p.lastIndexOf('/')+1)]=Dn(nowStamp())}}
+  return code};
+C.touch=(args,ctx)=>{for(const a of args){const p=norm(a,env.cwd);const n=getNode(env.fs,p);if(n){n.mt=nowStamp();continue}put(env.fs,p,Fn('',{mt:nowStamp()}))}return 0};
+C.which=(args,ctx)=>{let code=0;for(const a of args){const p=findInPath(a);if(p)ctx.out(p+'\n');else code=1}return code};
+C.clear=()=>{SCR.clear();return 0};
+C.uname=(a,ctx)=>{ctx.out(a.includes('-a')?'Linux ubuntu-server 6.8.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux\n':'Linux\n');return 0};
+C.date=(a,ctx)=>{ctx.out(new Date().toUTCString().replace('GMT','UTC')+'\n');return 0};
+C.man=(a,ctx)=>{ctx.err(`No manual entry for ${a[0]||''}\n`);return 16};
+function hashOf(n,kind){if(kind===256)return n.h256||sha256hex(n.data);if(kind===512)return n.h512||pseudoHex('512|'+n.data,128);return n.h5||pseudoHex('md5|'+n.data,32)}
+function shaCmd(kind,name){return (args,ctx)=>{
+  const {f,pos}=getopts(args);let code=0;
+  if(!f.c&&!f.check){
+    for(const a of (pos.length?pos:['-'])){if(a==='-'){ctx.out(hashOf({data:ctx.stdin||''},kind)+'  -\n');continue}
+      const p=norm(a,env.cwd);const n=getNode(env.fs,p);
+      if(!n){ctx.err(`${name}: ${a}: No such file or directory\n`);code=1;continue}
+      if(n.t==='d'){ctx.err(`${name}: ${a}: Is a directory\n`);code=1;continue}
+      ctx.out(`${hashOf(n,kind)}  ${a}\n`)}
+    return code}
+  let missing=0,bad=0,okc=0;
+  for(const a of pos){const d=readFileArg(a,ctx,name);if(d==null){code=1;continue}
+    for(const line of d.split('\n')){const m=line.match(/^([0-9a-fA-F]+)\s+\*?(.+)$/);if(!m)continue;
+      const fn=m[2].trim();const n=getNode(env.fs,norm(fn,env.cwd));
+      if(!n){if(f['ignore-missing'])continue;ctx.err(`${name}: ${fn}: No such file or directory\n`);ctx.out(`${fn}: FAILED open or read\n`,`${esc(fn)}: FAILED open or read\n`);missing++;continue}
+      if(hashOf(n,kind).toLowerCase()===m[1].toLowerCase()){ctx.out(`${fn}: OK\n`);okc++}
+      else{ctx.out(`${fn}: FAILED\n`,`${esc(fn)}: <span class="gm">FAILED</span>\n`);bad++}}}
+  if(missing)ctx.err(`${name}: WARNING: ${missing} listed file${missing>1?'s':''} could not be read\n`);
+  if(bad)ctx.err(`${name}: WARNING: ${bad} computed checksum${bad>1?'s':''} did NOT match\n`);
+  return (missing||bad)?1:code;}}
+C.sha256sum=shaCmd(256,'sha256sum');C.sha512sum=shaCmd(512,'sha512sum');C.md5sum=shaCmd(5,'md5sum');
+
+/* ---- programas instalables ---- */
+C.tree=(args,ctx)=>{const start=args.find(a=>a[0]!=='-')||'.';const root=getNode(env.fs,norm(start,env.cwd));
+  if(!root||root.t!=='d'){ctx.out(`${start}  [error opening dir]\n\n0 directories, 0 files\n`);return 2}
+  let nd=0,nf=0,t=start+'\n',h=`<span class="di">${esc(start)}</span>\n`;
+  const walk=(n,pre)=>{const ks=Object.keys(n.c).filter(k=>k[0]!=='.').sort((a,b)=>a.toLowerCase()<b.toLowerCase()?-1:1);
+    ks.forEach((k,i)=>{const c=n.c[k];const lastk=i===ks.length-1;const br=pre+(lastk?'└── ':'├── ');
+      t+=br+k+'\n';h+=esc(br)+nameHtml(k,c)+'\n';if(c.t==='d'){nd++;walk(c,pre+(lastk?'    ':'│   '))}else nf++})};
+  walk(root,'');const s=`\n${nd} director${nd===1?'y':'ies'}, ${nf} file${nf===1?'':'s'}\n`;ctx.out(t+s,h+esc(s));return 0};
+C.cowsay=(args,ctx)=>{const msg=args.join(' ')||(ctx.stdin||'').trim();const L=msg.length;
+  ctx.out(` ${'_'.repeat(L+2)}\n< ${msg} >\n ${'-'.repeat(L+2)}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||\n`);return 0};
+C.sl=(a,ctx)=>{ctx.out('      ====        ________                ___________\n  _D _|  |_______/        \\__I_I_____===__|_________|\n   |(_)---  |   H\\________/ |   |        =|___ ___|\n   /     |  |   H  |  |     |   |         ||_| |_||\n  |      |  |   H  |__--------------------| [___] |\n  | ________|___H__/__|_____/[][]~\\_______|       |\n  |/ |   |-----------I_____I [][] []  D   |=======|_\n__/ =| o |=-~~\\  /~~\\  /~~\\  /~~\\ ____Y___________|__\n |/-=|___|=    ||    ||    ||    |_____/~\\___/\n  \\_/      \\O=====O=====O=====O_/      \\_/\n');return 0};
+C['notas-app']=(a,ctx)=>{if(a.includes('--version')||a.includes('-V')){ctx.out('notas-app 2.1.0 (build 2026-10-02, sqlite 3.45.1)\n');return 0}
+  ctx.out('Usage: notas-app [--version] [--help] <command> [args]\nCommands: new, list, show, delete\n');return 0};
+C.copiaseg=(a,ctx)=>{if(a.includes('--version')){ctx.out('copiaseg 0.9.1\n');return 0}ctx.out('Usage: copiaseg [--version] [--help] SOURCE DEST\n');return 0};
+C.sqlite3=(a,ctx)=>{ctx.out('3.45.1 2024-01-30 16:01:20 e876e51a0ed5c5b3126f52e532044363a014bc594cfefa87ffb5b82257ccalt1 (64-bit)\n');return 0};
+C.screen=(a,ctx)=>{ctx.out('[screen is terminating]\n');return 0};
+C.htop=(a,ctx)=>{ctx.out('htop 3.3.0\n');return 0};
+
+/* ---- apt / apt-get ---- */
+const LOCKMSG='E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?\n';
+function aptHdr(ctx){ctx.out('Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n')}
+function upgList(){return env.upd?Object.values(env.pk).filter(p=>p.st==='ii'&&p.nv).sort((a,b)=>byteCmp(a.name,b.name)):[]}
+function wrapList(names){const lines=[];let cur=' ';for(const n of names){if(cur.length+1+n.length>79&&cur.trim()){lines.push(cur);cur=' '}cur+=' '+n}lines.push(cur);return lines.join('\n')+'\n'}
+function askOr(ctx,o,doIt){
+  if(o.y)return doIt();
+  if(!ctx.tty){return doIt()}
+  ctx.ask={prompt:'Do you want to continue? [Y/n] ',cb:ans=>{const a=ans.trim();
+    if(a===''||a==='y'||a==='Y'||a==='yes')return doIt();SCR.print('Abort.\n');return 1}};
+  return 0;
+}
+function autoCandidates(removing){
+  const rm=new Set(removing.map(p=>p.name));
+  const live=Object.values(env.pk).filter(p=>(p.st==='ii'||p.st==='iU')&&!rm.has(p.name));
+  return live.filter(p=>p.auto&&!p.base&&p.st==='ii'&&!live.some(q=>(q.deps||[]).includes(p.name))).sort((a,b)=>byteCmp(a.name,b.name));
+}
+function aptInstall(ctx,names,o,tool){
+  if(!ctx.root){ctx.err(LOCKMSG);return 100}
+  aptHdr(ctx);
+  const req=[];
+  for(const n of names){
+    if(/\.deb$/.test(n)&&n.includes('/')){const path=norm(n,env.cwd);const fnode=getNode(env.fs,path);
+      if(!fnode||!fnode.deb){ctx.err(`E: Unsupported file ${n} given on commandline\n`);return 100}
+      const p=ensureLocal(env,fnode.deb);p.path=path;ctx.out(`Note, selecting '${p.name}' instead of '${n}'\n`);if(p.st!=='ii')req.push(p);else ctx.out(`${p.name} is already the newest version (${p.ver}).\n`);continue}
+    const p=env.pk[n];
+    if(!p||(p.local&&p.st!=='ii')){ctx.err(`E: Unable to locate package ${n}\n`);return 100}
+    if(p.st==='ii'){ctx.out(`${n} is already the newest version (${p.ver}).\n`);if(p.auto){p.auto=false;ctx.out(`${n} set to manually installed.\n`)}continue}
+    req.push(p);}
+  const broken=o.f?Object.values(env.pk).filter(p=>p.st==='iU'):[];
+  if(o.f&&!names.length)ctx.out('Correcting dependencies... Done\n');
+  // dependencias que faltan
+  const newP=[...req];const add=[];
+  const needDeps=p=>{for(const d of p.deps||[]){const q=env.pk[d];if(q&&q.st!=='ii'&&!newP.includes(q)&&!add.includes(q)){add.push(q);needDeps(q)}}};
+  [...req,...broken].forEach(needDeps);
+  const all=[...add,...req];
+  if(add.length)ctx.out('The following additional packages will be installed:\n'+wrapList(add.map(p=>p.name)));
+  if(all.length)ctx.out('The following NEW packages will be installed:\n'+wrapList(all.map(p=>p.name).sort(byteCmp)));
+  const nu=upgList().length;
+  ctx.out(`0 upgraded, ${all.length} newly installed, 0 to remove and ${nu} not upgraded.\n`);
+  if(broken.length)ctx.out(`${broken.length} not fully installed or removed.\n`);
+  if(!all.length&&!broken.length)return 0;
+  const remote=all.filter(p=>!p.local),need=remote.reduce((s,p)=>s+p.size,0),tot=all.reduce((s,p)=>s+p.size,0);
+  const isz=all.reduce((s,p)=>s+p.isz,0);
+  if(all.length)ctx.out(remote.length===all.length?`Need to get ${fmtKB(need)} of archives.\n`:`Need to get ${fmtKB(need)}/${fmtKB(tot)} of archives.\n`);
+  if(isz)ctx.out(`After this operation, ${fmtKB(isz)} of additional disk space will be used.\n`);
+  const doIt=()=>{
+    const P=(t)=>SCR===null?null:(ctx.tty?SCR.print(t):ctx.out(t));
+    let k=1;
+    for(const p of all){if(p.local)P(`Get:${k++} ${p.path} ${p.name} ${p.arch} ${p.ver} [${fmtKB(p.size)}]\n`);
+      else P(`Get:${k++} ${MIRROR} ${p.suite}/${p.comp} amd64 ${p.name} ${p.arch} ${p.ver} [${fmtKB(p.size)}]\n`)}
+    if(need)P(`Fetched ${fmtKB(need)} in 0s (${fmtKB(need*6.2)}/s)\n`);
+    let first=true;
+    for(const p of all){P(`Selecting previously unselected package ${pkgLabel(p)}.\n`);
+      if(first){P(`(Reading database ... ${env.db} files and directories currently installed.)\n`);first=false}
+      P(`Preparing to unpack .../${debName(p)} ...\nUnpacking ${pkgLabel(p)} (${p.ver}) ...\n`)}
+    for(const p of all){applyInstall(env,p);p.auto=add.includes(p);P(`Setting up ${pkgLabel(p)} (${p.ver}) ...\n`)}
+    for(const p of broken){p.st='ii';P(`Setting up ${p.name} (${p.ver}) ...\n`)}
+    P('Processing triggers for man-db (2.12.0-4build2) ...\n');
+    return 0;};
+  if(add.length||broken.length)return askOr(ctx,o,doIt);
+  return doIt();
+}
+function aptUpgrade(ctx,o){
+  if(!ctx.root){ctx.err(LOCKMSG);return 100}
+  aptHdr(ctx);ctx.out('Calculating upgrade... Done\n');
+  const L=upgList();
+  if(!L.length){ctx.out('0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n');return 0}
+  ctx.out('The following packages will be upgraded:\n'+wrapList(L.map(p=>p.name)));
+  ctx.out(`${L.length} upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n`);
+  const need=L.reduce((s,p)=>s+p.usize,0);
+  ctx.out(`Need to get ${fmtKB(need)} of archives.\nAfter this operation, 41.0 kB of additional disk space will be used.\n`);
+  return askOr(ctx,o,()=>{const P=t=>ctx.tty?SCR.print(t):ctx.out(t);
+    L.forEach((p,i)=>P(`Get:${i+1} ${MIRROR} noble-updates/main amd64 ${p.name} ${p.arch} ${p.nv} [${fmtKB(p.usize)}]\n`));
+    P(`Fetched ${fmtKB(need)} in 1s (${fmtKB(need*1.1)}/s)\n`);
+    P(`(Reading database ... ${env.db} files and directories currently installed.)\n`);
+    L.forEach((p,i)=>P(`Preparing to unpack .../${i}-${debName(p,p.nv)} ...\nUnpacking ${pkgLabel(p)} (${p.nv}) over (${p.ver}) ...\n`));
+    L.forEach(p=>{P(`Setting up ${pkgLabel(p)} (${p.nv}) ...\n`);p.ver=p.nv;delete p.nv});
+    P('Processing triggers for man-db (2.12.0-4build2) ...\nProcessing triggers for libc-bin (2.39-0ubuntu8.3) ...\n');
+    return 0});
+}
+function aptUpdate(ctx,tool){
+  if(!ctx.root){ctx.out('Reading package lists... Done\n');
+    ctx.err('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\nW: Problem unlinking the file /var/cache/apt/srcpkgcache.bin - RemoveCaches (13: Permission denied)\n');return 100}
+  if(!env.upd){ctx.out(`Hit:1 ${MIRROR} noble InRelease\nGet:2 ${MIRROR} noble-updates InRelease [126 kB]\nGet:3 ${MIRROR} noble-backports InRelease [126 kB]\nGet:4 ${SECMIRROR} noble-security InRelease [126 kB]\nGet:5 ${MIRROR} noble-updates/main amd64 Packages [1,284 kB]\nGet:6 ${MIRROR} noble-updates/universe amd64 Packages [1,012 kB]\nGet:7 ${SECMIRROR} noble-security/main amd64 Packages [1,018 kB]\nFetched 3,692 kB in 2s (1,846 kB/s)\n`)}
+  else ctx.out(`Hit:1 ${MIRROR} noble InRelease\nHit:2 ${MIRROR} noble-updates InRelease\nHit:3 ${MIRROR} noble-backports InRelease\nHit:4 ${SECMIRROR} noble-security InRelease\n`);
+  env.upd=true;ctx.out('Reading package lists... Done\n');
+  if(tool==='apt'){const n=upgList().length;ctx.out('Building dependency tree... Done\nReading state information... Done\n'+(n?`${n} package${n>1?'s':''} can be upgraded. Run 'apt list --upgradable' to see ${n>1?'them':'it'}.\n`:'All packages are up to date.\n'))}
+  return 0;
+}
+function aptRemove(ctx,names,o){
+  if(!ctx.root){ctx.err(LOCKMSG);return 100}
+  aptHdr(ctx);const T=[];
+  for(const n of names){const p=env.pk[n];
+    if(!p){ctx.err(`E: Unable to locate package ${n}\n`);return 100}
+    if(p.st==='ii'||p.st==='iU'||(p.st==='rc'&&o.purge))T.push(p);else ctx.out(`Package '${n}' is not installed, so not removed\n`)}
+  const au=autoCandidates(T);
+  if(au.length){ctx.out((au.length===1?'The following package was automatically installed and is no longer required:\n':'The following packages were automatically installed and are no longer required:\n')+wrapList(au.map(p=>p.name))+`Use 'sudo apt autoremove' to remove ${au.length===1?'it':'them'}.\n`)}
+  return doRemove(ctx,T,o);
+}
+function doRemove(ctx,T,o){
+  const nu=upgList().length;
+  if(!T.length){ctx.out(`0 upgraded, 0 newly installed, 0 to remove and ${nu} not upgraded.\n`);return 0}
+  ctx.out('The following packages will be REMOVED:\n'+wrapList(T.map(p=>p.name+(o.purge?'*':''))));
+  ctx.out(`0 upgraded, 0 newly installed, ${T.length} to remove and ${nu} not upgraded.\n`);
+  const freed=T.filter(p=>p.st!=='rc').reduce((s,p)=>s+p.isz,0);
+  if(freed)ctx.out(`After this operation, ${fmtKB(freed)} disk space will be freed.\n`);
+  return askOr(ctx,o,()=>{const P=t=>ctx.tty?SCR.print(t):ctx.out(t);
+    const inst=T.filter(p=>p.st!=='rc');
+    if(inst.length){P(`(Reading database ... ${env.db} files and directories currently installed.)\n`);
+      for(const p of inst){P(`Removing ${pkgLabel(p)} (${p.ver}) ...\n`);applyRemove(env,p)}
+      P('Processing triggers for man-db (2.12.0-4build2) ...\n')}
+    if(o.purge){const pc=T.filter(p=>p.st==='rc');
+      if(pc.length){P(`(Reading database ... ${env.db} files and directories currently installed.)\n`);for(const p of pc){P(`Purging configuration files for ${p.name} (${p.ver}) ...\n`);applyPurge(env,p)}}
+      T.forEach(p=>{if(p.st==='')p.auto=false})}
+    return 0});
+}
+function aptList(ctx,f,pats){
+  if(!ctx.tty)ctx.err('\nWARNING: apt does not have a stable CLI interface. Use with caution in scripts.\n\n');
+  ctx.out('Listing...'+(ctx.tty?' Done':'')+'\n');
+  const re=pats.length?new RegExp('^('+pats.map(p=>p.replace(/[.+^${}()|\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')).join('|')+')$'):null;
+  let L=Object.values(env.pk).filter(p=>!(p.local&&p.st!=='ii'));
+  if(f.installed)L=L.filter(p=>p.st==='ii');
+  if(f.upgradable)L=L.filter(p=>p.st==='ii'&&p.nv&&env.upd);
+  if(re)L=L.filter(p=>re.test(p.name));
+  L.sort((a,b)=>byteCmp(a.name,b.name));
+  for(const p of L){let rest;
+    if(f.upgradable)rest=`/${p.suite.replace('noble','noble-updates').replace('noble-updates-updates','noble-updates')} ${p.nv} ${p.arch} [upgradable from: ${p.ver}]`;
+    else if(p.local)rest=`/now ${p.ver} ${p.arch} [installed,local]`;
+    else{const tags=[];if(p.st==='ii'){tags.push('installed');if(p.auto)tags[0]+=',automatic';if(p.nv&&env.upd)tags[0]+=',upgradable to: '+p.nv}
+      if(p.st==='rc')tags.push('residual-config');
+      rest=`/${p.suite}${p.st==='ii'?',now':''} ${p.ver} ${p.arch}${tags.length?' ['+tags.join(',')+']':''}`}
+    ctx.out(p.name+rest+'\n',`<span class="ag">${esc(p.name)}</span>${esc(rest)}\n`)}
+  return 0;
+}
+function aptMain(tool){return (args,ctx)=>{
+  const {f,pos}=getopts(args);const o={y:f.y||f.yes||f['assume-yes'],f:f.f||f['fix-broken'],purge:!!f.purge};
+  const sub=pos[0],rest=pos.slice(1);
+  switch(sub){
+    case 'update':return aptUpdate(ctx,tool);
+    case 'upgrade':case 'full-upgrade':case 'dist-upgrade':return aptUpgrade(ctx,o);
+    case 'install':case 'reinstall':return aptInstall(ctx,rest,o,tool);
+    case 'remove':return aptRemove(ctx,rest,o);
+    case 'purge':return aptRemove(ctx,rest,{...o,purge:true});
+    case 'autoremove':if(!ctx.root){ctx.err(LOCKMSG);return 100}aptHdr(ctx);return doRemove(ctx,autoCandidates([]),o);
+    case 'list':if(tool==='apt')return aptList(ctx,f,rest);
+    default:
+      if(!sub){ctx.out(tool==='apt'?'apt 2.7.14 (amd64)\nUsage: apt [options] command\n':'apt 2.7.14 (amd64)\nUsage: apt-get [options] command\n');return 1}
+      ctx.err(`E: Invalid operation ${sub}\n`);return 100;}
+}}
+C.apt=aptMain('apt');C['apt-get']=aptMain('apt-get');
+
+/* ---- dpkg ---- */
+function dpkgTable(ctx,rows){
+  const nw=Math.max(14,...rows.map(p=>p.name.length)),vw=Math.max(12,...rows.map(p=>p.ver.length)),aw=12;
+  const dw=Math.max(20,Math.min(60,(ctx.tty?ctx.cols:80)-nw-vw-aw-8));
+  let t='Desired=Unknown/Install/Remove/Purge/Hold\n| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend\n|/ Err?=(uppercase=bad)\n';
+  t+=`||/ ${pad('Name',nw)} ${pad('Version',vw)} ${pad('Architecture',aw)} Description\n`;
+  t+=`+++-${'='.repeat(nw)}-${'='.repeat(vw)}-${'='.repeat(aw)}-${'='.repeat(dw)}\n`;
+  for(const p of rows)t+=`${p.st}  ${pad(p.name,nw)} ${pad(p.ver,vw)} ${pad(p.arch,aw)} ${p.desc.slice(0,dw)}\n`;
+  ctx.out(t);
+}
+function pkgFileList(p){const s=new Set(['/.']);const add=f=>{const parts=f.split('/').filter(Boolean);let acc='';parts.forEach(x=>{acc+='/'+x;s.add(acc)})};
+  (p.bins||[]).forEach(add);const dd='/usr/share/doc/'+p.name;(DOCX[p.name]||['changelog.Debian.gz','copyright']).forEach(f=>add(dd+'/'+f.replace(/\/$/,'')));
+  Object.keys(p.conf||{}).forEach(add);(p.bins||[]).forEach(b=>add('/usr/share/man/man1/'+b.split('/').pop()+'.1.gz'));return [...s]}
+C.dpkg=(args,ctx)=>{
+  const a0=args[0],rest=args.slice(1);
+  const needRoot=()=>{if(!ctx.root){ctx.err('dpkg: error: requested operation requires superuser privilege\n');return true}return false};
+  if(a0==='-l'||a0==='--list'){
+    let rows,code=0;
+    if(!rest.length)rows=Object.values(env.pk).filter(p=>p.st).sort((a,b)=>byteCmp(a.name,b.name));
+    else{rows=[];for(const n of rest){const re=new RegExp('^'+n.replace(/[.+^${}()|\\]/g,'\\$&').replace(/\*/g,'.*')+'$');
+      const m=Object.values(env.pk).filter(p=>p.st&&re.test(p.name));if(!m.length){ctx.err(`dpkg-query: no packages found matching ${n}\n`);code=1}rows.push(...m)}}
+    if(rows.length)dpkgTable(ctx,rows);return code}
+  if(a0==='-L'||a0==='--listfiles'){let code=0;for(const n of rest){const p=env.pk[n];
+      if(!p||!p.st||p.st==='rc'){ctx.err(`dpkg-query: package '${n}' is not installed\nUse dpkg --contents (= dpkg-deb --contents) to list archive files contents.\n`);code=1;continue}
+      ctx.out(pkgFileList(p).join('\n')+'\n')}return code}
+  if(a0==='-s'||a0==='--status'){let code=0;for(const n of rest){const p=env.pk[n];
+      if(!p||!p.st){ctx.err(`dpkg-query: package '${n}' is not installed and no information is available\nUse dpkg --info (= dpkg-deb --info) to examine archive files.\n`);code=1;continue}
+      const stt={ii:'install ok installed',rc:'deinstall ok config-files',iU:'install ok unpacked'}[p.st];
+      ctx.out(`Package: ${p.name}\nStatus: ${stt}\nPriority: optional\nSection: ${p.local?'utils':'admin'}\nInstalled-Size: ${Math.round(p.isz)}\nMaintainer: ${p.maint||'Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>'}\nArchitecture: ${p.arch}\nVersion: ${p.ver}\n${(p.deps||[]).length?'Depends: '+p.deps.join(', ')+'\n':''}Description: ${p.desc}\n`)}return code}
+  if(a0==='-i'||a0==='--install'){if(needRoot())return 2;let code=0;
+    for(const file of rest){const path=norm(file,env.cwd);const fn=getNode(env.fs,path);
+      if(!fn){ctx.err(`dpkg: error: cannot access archive '${file}': No such file or directory\n`);code=1;continue}
+      if(!fn.deb){ctx.err(`dpkg-deb: error: '${file}' is not a Debian format archive\n`);code=1;continue}
+      const p=ensureLocal(env,fn.deb);p.path=path;
+      ctx.out(`Selecting previously unselected package ${p.name}.\n(Reading database ... ${env.db} files and directories currently installed.)\nPreparing to unpack ${file} ...\nUnpacking ${p.name} (${p.ver}) ...\n`);
+      const miss=(p.deps||[]).filter(d=>!(env.pk[d]&&env.pk[d].st==='ii'));
+      if(miss.length){applyInstall(env,p,'iU');
+        ctx.err(`dpkg: dependency problems prevent configuration of ${p.name}:\n`+miss.map(d=>` ${p.name} depends on ${d}; however:\n  Package ${d} is not installed.\n`).join('')+`\ndpkg: error processing package ${p.name} (--install):\n dependency problems - leaving unconfigured\n`);
+        ctx.out('Processing triggers for man-db (2.12.0-4build2) ...\n');
+        ctx.err(`Errors were encountered while processing:\n ${p.name}\n`);code=1}
+      else{applyInstall(env,p);ctx.out(`Setting up ${p.name} (${p.ver}) ...\nProcessing triggers for man-db (2.12.0-4build2) ...\n`)}}
+    return code}
+  if(a0==='-r'||a0==='--remove'||a0==='-P'||a0==='--purge'){if(needRoot())return 2;const purge=a0==='-P'||a0==='--purge';let code=0;
+    for(const n of rest){const p=env.pk[n];
+      if(!p||!p.st||(p.st==='rc'&&!purge)){ctx.err(`dpkg: warning: ignoring request to remove ${n} which isn't installed\n`);continue}
+      const users=Object.values(env.pk).filter(q=>(q.st==='ii')&&(q.deps||[]).includes(n));
+      if(users.length&&p.st!=='rc'){ctx.err(`dpkg: dependency problems prevent removal of ${n}:\n ${users[0].name} depends on ${n}.\n\ndpkg: error processing package ${n} (--remove):\n dependency problems - not removing\nErrors were encountered while processing:\n ${n}\n`);code=1;continue}
+      ctx.out(`(Reading database ... ${env.db} files and directories currently installed.)\n`);
+      if(p.st!=='rc'){ctx.out(`Removing ${n} (${p.ver}) ...\n`);applyRemove(env,p)}
+      if(purge&&p.st==='rc'){ctx.out(`Purging configuration files for ${n} (${p.ver}) ...\n`);applyPurge(env,p)}
+      if(!purge)ctx.out('Processing triggers for man-db (2.12.0-4build2) ...\n')}
+    return code}
+  ctx.err("dpkg: error: need an action option\n\nType dpkg --help for help about installing and deinstalling packages [*];\nUse 'apt' or 'aptitude' for user-friendly package management;\n");return 2;
+};
+C['dpkg-query']=(a,ctx)=>C.dpkg(a,ctx);
+
+/* =====================================================================
+   CONTENIDO PEDAGÓGICO
+   ===================================================================== */
+const NAME=/^[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ+.\-]*$/;
+const NAME_SRC='[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ+.\\-]*';
+const DEFS={
+  saludo:   {label:'Hola', re:NAME},
+  paquetes: {label:'instalados.txt', re:NAME},
+  licencia: {label:'licencia_curl.txt', re:NAME},
+  mihash:   {label:'copiaseg.sha512', re:NAME},
+};
+const P1='Comandos de clase', PR='Práctica';
+const S=(ph,text,cmd,o={})=>({ph,text,cmd,...o});
+const IN=(ph,text,inp={yes:true})=>({ph,text,inp,isIn:true});
+const YES_TXT='apt pide confirmación antes de cambiar el sistema. Responde <b>Y</b> y pulsa Enter (o pulsa solo Enter: la <b>Y</b> mayúscula de <code>[Y/n]</code> indica la opción por defecto).';
+
+// Hashes de los .deb del bloque 3
+const H_NOTAS=pseudoHex('notas-app_2.1.0_amd64.deb',64);
+const H_VISOR_REAL=pseudoHex('visor-pdf manipulado',64);
+const H_VISOR_OFIC=pseudoHex('visor-pdf_1.4.2_amd64.deb oficial',64);
+const H_VISOR_ARM=pseudoHex('visor-pdf_1.4.2_arm64.deb',64);
+const H_COPIA512=pseudoHex('copiaseg_0.9.1_all.deb',128);
+
+const BLOCKS=[
+{id:1,name:'apt list, update, upgrade e install',ex:'apartado 1',
+ setup(env){const fs=env.fs;
+   put(fs,HOME+'/servidor/config/web.conf',Fn('listen 8080\nroot /var/www/html\n'));
+   put(fs,HOME+'/servidor/logs/acceso.log',Fn('10.0.2.2 - - [16/Nov/2026:09:12:01] "GET / HTTP/1.1" 200\n'));
+   mkp(fs,HOME+'/servidor/copias');
+   put(fs,HOME+'/notas.txt',Fn('Instalar utilidades en el servidor\n'));},
+ steps:[
+  S(P1,'<b>apt list --installed</b> muestra los paquetes instalados. Como son muchos, pasa la salida por <code>head</code> para ver solo los primeros. El <i>WARNING</i> es normal: apt avisa cuando su salida va a una tubería.',
+    'apt list --installed | head'),
+  S(P1,'Cuéntalos con <b>wc -l</b> (la primera línea es «Listing...», así que hay un paquete menos).',
+    'apt list --installed | wc -l'),
+  S(P1,'<b>apt-get update</b> descarga de los repositorios la lista actualizada de paquetes. Pruébalo primero <b>sin sudo</b>: verás errores de permiso, es normal.',
+    'apt-get update'),
+  S(P1,'Instalar o actualizar cambia el sistema, así que hacen falta privilegios de administrador: pon <b>sudo</b> delante. Fíjate en las líneas <code>Hit</code> (sin cambios) y <code>Get</code> (descargado).',
+    'sudo apt-get update'),
+  S(P1,'Con la lista al día, <b>apt list --upgradable</b> muestra qué paquetes tienen una versión más nueva en el repositorio.',
+    'apt list --upgradable'),
+  S(P1,'<b>apt-get upgrade</b> instala las versiones nuevas de los paquetes que ya tienes. Recuerda: <code>update</code> actualiza la <b>lista</b>; <code>upgrade</code> actualiza los <b>programas</b>.',
+    'sudo apt-get upgrade'),
+  IN(P1,YES_TXT),
+  S(P1,'Compruébalo: ya no queda ninguna actualización pendiente.',
+    'apt list --upgradable'),
+  S(P1,'Vas a instalar <b>tree</b>, que dibuja el árbol de directorios. Primero comprueba que no está instalado: Ubuntu te dirá en qué paquete está.',
+    'tree'),
+  S(P1,'<b>apt-get install</b> descarga e instala un paquete. Instala <b>tree</b>.',
+    'sudo apt-get install tree'),
+  S(P1,'Ahora el comando ya existe. Pruébalo.',
+    'tree'),
+  S(PR,'Vas a preparar el servidor con más utilidades. <b>apt list</b> seguido de un nombre busca ese paquete. Si no pone <code>[installed]</code>, está disponible pero no instalado.',
+    'apt list cowsay'),
+  S(PR,'Instálalo. Esta vez necesita una <b>dependencia</b> (otro paquete que hace falta para que funcione), y por eso apt te pregunta antes.',
+    'sudo apt-get install cowsay'),
+  IN(PR,YES_TXT),
+  S(PR,'Prueba el programa recién instalado. Elige tú la palabra que dirá la vaca (una sola palabra).',
+    'cowsay «saludo»'),
+  S(PR,'La opción <b>-y</b> responde «sí» a la confirmación automáticamente. Úsala para instalar <b>sl</b>.',
+    'sudo apt-get install -y sl',{alts:['sudo apt-get install --yes sl','sudo apt-get install --assume-yes sl']}),
+  S(PR,'¿Qué pasa si instalas algo que ya tienes? Prueba otra vez con <b>tree</b>.',
+    'sudo apt-get install tree'),
+  S(PR,'Guarda la lista de paquetes instalados en un archivo. Elige su nombre. Fíjate en que el WARNING sale en pantalla y no en el archivo: apt lo escribe por la salida de error.',
+    'apt list --installed > «paquetes»',{fresh:['{paquetes}']}),
+  S(PR,'Comprueba con <b>grep</b> que <b>cowsay</b> aparece en tu archivo como instalado.',
+    'grep cowsay «paquetes»'),
+ ]},
+{id:2,name:'Licencia de un paquete',ex:'apartado 2',
+ steps:[
+  S(P1,'Cada paquete instalado guarda su documentación en <code>/usr/share/doc/&lt;paquete&gt;</code>. Mira las primeras carpetas.',
+    'ls /usr/share/doc | head'),
+  S(P1,'Mira qué hay en la carpeta del editor <b>nano</b>. El archivo <code>copyright</code> contiene su licencia.',
+    'ls /usr/share/doc/nano'),
+  S(P1,'<b>head</b> muestra las 10 primeras líneas, es decir, la <b>cabecera</b>. Fíjate en <code>Upstream-Name</code> (programa), <code>Source</code> (origen), <code>Copyright</code> (autores) y <code>License</code> (licencia).',
+    'head /usr/share/doc/nano/copyright'),
+  S(P1,'Con <b>-n</b> eliges cuántas líneas ver. La primera indica el <b>formato</b> del archivo (el estándar DEP-5 de Debian, que todos los paquetes modernos siguen).',
+    'head -n 4 /usr/share/doc/nano/copyright'),
+  S(P1,'Distintas partes de un paquete pueden tener licencias distintas. <b>grep</b> te muestra todas las líneas <code>License:</code> del archivo.',
+    'grep License: /usr/share/doc/nano/copyright'),
+  S(PR,'Ahora auditarás otros paquetes del sistema. Entra en la documentación de <b>openssl</b>.',
+    'cd /usr/share/doc/openssl'),
+  S(PR,'Mira su contenido.',
+    'ls'),
+  S(PR,'Lee la cabecera de su <code>copyright</code>. ¿Qué licencia tiene? No es GPL.',
+    'head copyright'),
+  S(PR,'No todos los paquetes usan el formato DEP-5. Mira el de <b>bash</b>: la licencia está explicada en texto libre, más abajo de la cabecera.',
+    'head /usr/share/doc/bash/copyright'),
+  S(PR,'<b>grep -i</b> busca sin distinguir mayúsculas de minúsculas. Busca la licencia dentro del texto (pon la frase entre comillas, porque tiene espacios).',
+    'grep -i "general public license" /usr/share/doc/bash/copyright'),
+  S(PR,'Vuelve a tu carpeta personal.',
+    'cd'),
+  S(PR,'Guarda la cabecera de <b>curl</b> en un archivo para tu informe de licencias. Elige su nombre.',
+    'head -n 12 /usr/share/doc/curl/copyright > «licencia»',{fresh:['{licencia}']}),
+  S(PR,'Compruébalo.',
+    'cat «licencia»'),
+  S(PR,'Si no sabes dónde está la documentación de un paquete, <b>dpkg -L</b> lista todos los archivos que instaló. Filtra con grep para encontrar el <code>copyright</code> de <b>sudo</b>.',
+    'dpkg -L sudo | grep copyright'),
+  S(PR,'Lee su cabecera.',
+    'head /usr/share/doc/sudo/copyright'),
+ ]},
+{id:3,name:'Hash e instalación de un .deb',ex:'apartado 3',
+ setup(env){const fs=env.fs,D=HOME+'/Descargas';mkp(fs,D);
+   put(fs,D+'/notas-app_2.1.0_amd64.deb',Fn('',{size:48213,h256:H_NOTAS,deb:DEBMETA['notas-app'],mt:'Nov 14 10:22'}));
+   put(fs,D+'/notas-app_2.1.0_amd64.deb.sha256',Fn(`${H_NOTAS}  notas-app_2.1.0_amd64.deb\n`,{mt:'Nov 14 10:22'}));
+   put(fs,D+'/visor-pdf_1.4.2_amd64.deb',Fn('',{size:1203344,h256:H_VISOR_REAL,mt:'Nov 14 10:25'}));
+   put(fs,D+'/SHA256SUMS',Fn(`${H_VISOR_OFIC}  visor-pdf_1.4.2_amd64.deb\n${H_VISOR_ARM}  visor-pdf_1.4.2_arm64.deb\n`,{mt:'Nov 14 10:25'}));
+   put(fs,D+'/copiaseg_0.9.1_all.deb',Fn('',{size:18432,h512:H_COPIA512,h256:pseudoHex('copiaseg256',64),deb:DEBMETA['copiaseg'],mt:'Nov 14 10:21'}));
+   put(fs,D+'/copiaseg_0.9.1_all.deb.sha512',Fn(`${H_COPIA512}  copiaseg_0.9.1_all.deb\n`,{mt:'Nov 14 10:21'}));},
+ steps:[
+  S(P1,'En <code>Descargas</code> tienes un paquete <code>.deb</code> bajado de la web de su fabricante y el archivo con su hash oficial. Entra.',
+    'cd Descargas'),
+  S(P1,'Mira los archivos con detalle.',
+    'ls -l'),
+  S(P1,'<b>sha256sum</b> calcula el <b>hash SHA-256</b> del archivo: una huella de 64 caracteres. Si cambia un solo bit del archivo, el hash sale completamente distinto. Usa <b>Tab</b> para autocompletar el nombre.',
+    'sha256sum notas-app_2.1.0_amd64.deb'),
+  S(P1,'Este es el hash que publica el fabricante. Compáralo con el que acabas de calcular: deben ser idénticos.',
+    'cat notas-app_2.1.0_amd64.deb.sha256'),
+  S(P1,'Comparar a ojo es incómodo. Con <b>-c</b> (check), sha256sum lee el archivo del fabricante, recalcula el hash y responde <code>OK</code> o <code>FAILED</code>.',
+    'sha256sum -c notas-app_2.1.0_amd64.deb.sha256'),
+  S(P1,'El paquete es auténtico. <b>dpkg -i</b> instala un archivo <code>.deb</code>. dpkg <b>no descarga dependencias</b>, así que verás un error de dependencias: es normal.',
+    'sudo dpkg -i notas-app_2.1.0_amd64.deb'),
+  S(P1,'<b>dpkg -l</b> muestra el estado de un paquete. <code>iU</code> significa: se quería instalar (i), pero quedó desempaquetado sin configurar (U).',
+    'dpkg -l notas-app'),
+  S(P1,'<b>apt-get install -f</b> (<i>fix-broken</i>) descarga las dependencias que faltan y termina la instalación pendiente.',
+    'sudo apt-get install -f',{alts:['sudo apt-get install --fix-broken']}),
+  IN(P1,YES_TXT),
+  S(P1,'Ahora el estado es <code>ii</code>: instalado y configurado.',
+    'dpkg -l notas-app'),
+  S(P1,'Prueba el programa.',
+    'notas-app --version'),
+  S(PR,'Otro fabricante publica un único archivo <code>SHA256SUMS</code> con los hashes de todas sus descargas. Míralo.',
+    'cat SHA256SUMS'),
+  S(PR,'Calcula el hash del visor que descargaste y compáralo con la primera línea de SHA256SUMS.',
+    'sha256sum visor-pdf_1.4.2_amd64.deb'),
+  S(PR,'Verifícalo con <b>-c</b>. Verás un <code>FAILED</code> y además errores por la versión arm64, que no has descargado.',
+    'sha256sum -c SHA256SUMS'),
+  S(PR,'<b>--ignore-missing</b> salta los archivos de la lista que no tienes. El resultado es claro: el visor <b>no es el original</b> (está corrupto o manipulado).',
+    'sha256sum -c --ignore-missing SHA256SUMS'),
+  S(PR,'Un paquete que no pasa la verificación <b>no se instala nunca</b>. Bórralo.',
+    'rm visor-pdf_1.4.2_amd64.deb'),
+  S(PR,'Compruébalo.',
+    'ls'),
+  S(PR,'El fabricante de <b>copiaseg</b> usa <b>SHA-512</b> (128 caracteres). Calcula su hash con <b>sha512sum</b> y guárdalo en un archivo. Elige su nombre.',
+    'sha512sum copiaseg_0.9.1_all.deb > «mihash»',{fresh:['{mihash}']}),
+  S(PR,'Muestra tu hash y el del fabricante, uno debajo del otro: deben coincidir.',
+    'cat «mihash» copiaseg_0.9.1_all.deb.sha512'),
+  S(PR,'Otra forma de instalar un .deb: <b>apt install</b> con la ruta del archivo. El <code>./</code> es obligatorio; sin él, apt lo buscaría en los repositorios. A diferencia de dpkg, apt resuelve las dependencias él solo.',
+    'sudo apt install ./copiaseg_0.9.1_all.deb'),
+  S(PR,'<b>dpkg -s</b> muestra la ficha del paquete. La línea <code>Status</code> confirma que está instalado.',
+    'dpkg -s copiaseg | head -n 3'),
+ ]},
+{id:4,name:'Desinstalar un programa',ex:'apartado 4',
+ setup(env){setupInstall(env,'screen');setupInstall(env,'libtext-charwidth-perl',true);setupInstall(env,'cowsay');
+   setupInstall(env,'sl');setupInstall(env,'sqlite3',true);setupInstall(env,'notas-app');},
+ steps:[
+  S(P1,'En este servidor hay programas que ya no se usan. Empieza por <b>screen</b>: comprueba que está instalado.',
+    'apt list --installed | grep screen'),
+  S(P1,'<b>apt remove</b> desinstala el programa, pero <b>conserva sus archivos de configuración</b> por si lo vuelves a instalar.',
+    'sudo apt remove screen'),
+  IN(P1,YES_TXT),
+  S(P1,'Comprueba que el comando ya no existe.',
+    'screen'),
+  S(P1,'Mira su estado con <b>dpkg -l</b>. <code>rc</code> significa: eliminado (r), pero quedan archivos de configuración (c).',
+    'dpkg -l screen'),
+  S(P1,'Su configuración sigue en el sistema. Compruébalo.',
+    'ls /etc/screenrc'),
+  S(P1,'<b>apt purge</b> elimina el paquete <b>y</b> su configuración. El asterisco de <code>screen*</code> indica que se purga.',
+    'sudo apt purge screen'),
+  IN(P1,YES_TXT),
+  S(P1,'Compruébalo: la configuración ya no existe (verás un error, es lo esperado).',
+    'ls /etc/screenrc'),
+  S(P1,'dpkg ya no sabe nada del paquete.',
+    'dpkg -l screen'),
+  S(PR,'Sigue limpiando el servidor. Desinstala <b>cowsay</b> con <b>apt-get</b> y <b>-y</b>. Lee el aviso: hay una dependencia que se instaló solo para cowsay y ya no hace falta.',
+    'sudo apt-get remove -y cowsay',{alts:['sudo apt-get remove --yes cowsay']}),
+  S(PR,'<b>autoremove</b> elimina las dependencias que se instalaron automáticamente y ya nadie usa.',
+    'sudo apt-get autoremove'),
+  IN(PR,YES_TXT),
+  S(PR,'<b>which</b> te dice en qué ruta está un comando. Localiza <b>sl</b>.',
+    'which sl'),
+  S(PR,'No hace falta hacer <code>remove</code> antes de <code>purge</code>: <b>purge</b> desinstala y borra la configuración de una vez. Úsalo con <b>-y</b> para <b>sl</b>.',
+    'sudo apt-get purge -y sl',{alts:['sudo apt-get remove --purge -y sl','sudo apt-get purge --yes sl']}),
+  S(PR,'Compruébalo: which ya no muestra nada.',
+    'which sl'),
+  S(PR,'<b>notas-app</b> se instaló desde un .deb con dpkg. También se puede desinstalar con <b>dpkg -r</b> (<i>remove</i>).',
+    'sudo dpkg -r notas-app',{alts:['sudo dpkg --remove notas-app']}),
+  S(PR,'Igual que con <code>apt remove</code>, queda en estado <code>rc</code>.',
+    'dpkg -l notas-app'),
+  S(PR,'<b>dpkg -P</b> (<i>purge</i>) borra también su configuración.',
+    'sudo dpkg -P notas-app',{alts:['sudo dpkg --purge notas-app']}),
+  S(PR,'Comprobación final: ya no aparece entre los instalados (solo sale el WARNING).',
+    'apt list --installed | grep notas'),
+ ]},
+];
+
+/* =====================================================================
+   VALIDACIÓN (forma canónica)
+   ===================================================================== */
+const LONGS={'--yes':'-y','--assume-yes':'-y','--fix-broken':'-f','--check':'-c','--all':'-a','--ignore-case':'-i','--count':'-c','--remove':'-r','--install':'-i','--list':'-l','--listfiles':'-L','--status':'-s'};
+const VALUED={head:'n',tail:'n',grep:'e'};
+const RAW=new Set(['echo','cowsay','find']);
+function canonSeg(a){
+  if(!a.length)return [];
+  const cmd=a[0],rest=a.slice(1);
+  if(cmd==='sudo')return ['sudo',...canonSeg(rest)];
+  if(RAW.has(cmd))return [cmd,...rest];
+  const opts=[],pos=[];let end=false;const val=VALUED[cmd]||'';
+  const isDpkg=cmd==='dpkg'||cmd==='dpkg-query';
+  for(let i=0;i<rest.length;i++){let x=rest[i];
+    if(!end&&x==='--'){end=true;continue}
+    if(!end&&x.startsWith('--')&&x.length>2){const [k,v]=x.split('=');const kk=(isDpkg||!['--remove','--install','--list','--listfiles','--status'].includes(k))?(LONGS[k]||k):k;opts.push(v!=null?kk+' '+v:kk);continue}
+    if(!end&&(cmd==='head'||cmd==='tail')&&/^-\d+$/.test(x)){opts.push('-n '+x.slice(1));continue}
+    if(!end&&x[0]==='-'&&x.length>1){
+      for(let j=1;j<x.length;j++){const c=x[j];if(val.includes(c)){const v=x.slice(j+1)||rest[++i];opts.push('-'+c+' '+v);break}opts.push('-'+c)}
+      continue}
+    if(x.length>1&&x.endsWith('/'))x=x.replace(/\/+$/,'');
+    if(x.startsWith('./')&&cmd!=='apt'&&cmd!=='apt-get'&&x.length>2)x=x.slice(2);
+    pos.push(x);}
+  if((cmd==='head'||cmd==='tail')&&!opts.some(o=>o.startsWith('-n ')))opts.push('-n 10');
+  const uo=[...new Set(opts)].sort();
+  return [cmd,...uo,...pos];
+}
+function canon(line){
+  const toks=lex(line,true);const out=[];let seg=[];
+  for(const t of toks){if(t.op){out.push(...canonSeg(seg),t.v);seg=[]}else seg.push(t.v)}
+  out.push(...canonSeg(seg));return out;
+}
+function matchTokens(pt,ut,vars,loose){
+  if(pt.length!==ut.length)return null;const caps={};
+  for(let i=0;i<pt.length;i++){const p=pt[i],u=ut[i];
+    if(!p.includes('«')){if(p!==u)return null;continue}
+    const parts=p.split(/«(\w+)»/);let src='^';const names=[];
+    parts.forEach((s,k)=>{if(k%2===0){src+=escRe(s);return}
+      const v=vars[s]!=null?vars[s]:caps[s];
+      if(v!=null)src+=escRe(v);else{src+=loose?'(.+)':'('+NAME_SRC+')';names.push(s)}});
+    const m=u.match(new RegExp(src+'$'));if(!m)return null;
+    names.forEach((n,k)=>caps[n]=m[k+1]);}
+  return caps;
+}
+function matchStep(s,line){
+  let ut;try{ut=canon(line)}catch(e){return {ok:false}}
+  for(const pat of [s.cmd,...(s.alts||[])]){
+    const pt=canon(pat);const caps=matchTokens(pt,ut,BS.vars,false);
+    if(caps){
+      for(const v of Object.values(caps))if(v==='.'||v==='..')return {ok:false,title:'Nombre no válido',msg:'No puedes usar «.» ni «..» como nombre. Elige otro.'};
+      const all={...BS.vars,...caps};
+      for(const f of s.fresh||[]){const path=f.replace(/\{(\w+)\}/g,(_,v)=>all[v]);
+        if(Object.keys(caps).some(k=>f.includes('{'+k+'}'))&&getNode(env.fs,norm(path,env.cwd)))
+          return {ok:false,title:'Ese nombre ya existe',msg:`Ya existe «${path}» en este directorio. Elige otro nombre.`}}
+      return {ok:true,caps};}
+    if(matchTokens(pt,ut,BS.vars,true))return {ok:false,title:'Nombre no válido',msg:'Usa solo letras, números y los signos _ . - (sin espacios ni barras), y empieza por letra, número o _.'};
+  }
+  return {ok:false};
+}
+
+/* =====================================================================
+   PANTALLA
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const OUT=$('out'),TERM=$('term'),INPUT=$('cmd'),PRM=$('pr'),GUIDE=$('guide'),ERR=$('err');
+let charW=0;
+function measure(){const s=document.createElement('span');s.style.cssText='font:16px var(--mono);visibility:hidden;position:absolute;white-space:pre';s.textContent='M'.repeat(50);document.body.appendChild(s);charW=s.getBoundingClientRect().width/50||8;s.remove()}
+const SCREEN={
+  print(t,h,c){if(!t)return;const sp=document.createElement('span');if(h!=null)sp.innerHTML=h;else sp.textContent=t;if(c)sp.className=c;OUT.appendChild(sp)},
+  clear(){OUT.innerHTML=''},
+  cols(){const cs=getComputedStyle(TERM);const w=TERM.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);return Math.max(40,Math.floor(w/(charW||8)))}
+};
+function collector(){let buf='';return {print(t){buf+=t},clear(){buf+='\n[clear]\n'},cols(){return 100},get text(){return buf}}}
+function shortPath(p){return p===HOME?'~':p.startsWith(HOME+'/')?'~'+p.slice(HOME.length):p}
+function promptStr(){return `${USER}@${HOSTNAME}:${shortPath(env.cwd)}$ `}
+function promptHtml(){return `<span class="pu">${USER}@${HOSTNAME}</span>:<span class="pp">${esc(shortPath(env.cwd))}</span>$ `}
+function printPrompt(cmd){SCR.print(promptStr()+cmd+'\n',SCR===SCREEN?promptHtml()+esc(cmd)+'\n':null)}
+function banner(){
+  const d=new Date();const ds=d.toUTCString().replace(/^(\w+), (\d+) (\w+) (\d+) ([\d:]+).*/,'$1 $3 $2 $5 UTC $4');
+  SCR.print(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of ${ds}
+
+  System load:  0.08               Processes:             112
+  Usage of /:   38.2% of 9.75GB    Users logged in:       1
+  Memory usage: 21%                IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Expanded Security Maintenance for Applications is not enabled.
+
+6 updates can be applied immediately.
+To see these additional updates run: apt list --upgradable
+
+Last login: Sun Nov 15 18:02:11 2026 from 10.0.2.2
+`);
+}
+
+/* =====================================================================
+   ESTADO Y PERSISTENCIA (contrato SIM v1)
+   ===================================================================== */
+function blankState(){const b={};BLOCKS.forEach(B=>b[B.id]={log:[],vars:{},step:0,t0:null});return {cur:1,min:false,b}}
+function loadState(){
+  try{const raw=SIMHOST?SIMHOST.state:localStorage.getItem(STORE);const s=JSON.parse(raw);
+    if(s&&s.b){const st=blankState();st.cur=s.cur||1;st.min=!!s.min;BLOCKS.forEach(B=>{if(s.b[B.id])st.b[B.id]={...st.b[B.id],...s.b[B.id]}});return st}}catch(e){}
+  return blankState();
+}
+let state=blankState();
+let B=null,BS=null,hist=[],hIdx=0,tabCount=0;
+function progress(Bk){const bs=state.b[Bk.id];return {n:Math.min(bs.step,Bk.steps.length),total:Bk.steps.length}}
+function reportProgress(){
+  const blocks=BLOCKS.map(Bk=>{const p=progress(Bk);return{id:Bk.id,name:Bk.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+/* =====================================================================
+   REPRODUCCIÓN DEL REGISTRO
+   ===================================================================== */
+function replayInto(Bk,bs,scr){
+  const prevEnv=env,prevScr=SCR;SCR=scr;env=newEnv(Bk);
+  banner();
+  for(const e of bs.log){
+    if(e.cmd!=null){printPrompt(e.cmd);if(e.cmd.trim()==='clear')SCR.clear();else if(e.cmd.trim())runLine(e.cmd)}
+    else if(e.in!=null){if(env.pending){const p=env.pending;SCR.print(p.prompt+e.in+'\n');env.pending=null;p.cb(e.in)}}
+    else if(e.intr){if(env.pending){SCR.print(env.pending.prompt+'^C\n');env.pending=null}}
+  }
+  const res=env;if(scr!==SCREEN){env=prevEnv;SCR=prevScr}
+  return res;
+}
+function curStep(){return B.steps[BS.step]}
+function isDone(){return BS.step>=B.steps.length}
+function skipIns(){while(!isDone()&&curStep().isIn&&!env.pending)BS.step++}
+
+function enterBlock(id){
+  state.cur=id;B=BLOCKS.find(x=>x.id===id)||BLOCKS[0];BS=state.b[B.id];if(!BS.t0)BS.t0=Date.now();
+  SCR=SCREEN;OUT.innerHTML='';replayInto(B,BS,SCREEN);
+  hist=BS.log.filter(e=>e.cmd&&e.cmd.trim()).map(e=>e.cmd);hIdx=hist.length;
+  INPUT.value='';hideErr();renderAll();save();focusInput();
+}
+
+/* =====================================================================
+   INTERFAZ
+   ===================================================================== */
+function fillVars(html,forGuide){
+  return html.replace(/«(\w+)»/g,(_,v)=>{const val=BS.vars[v];const d=(B.defs&&B.defs[v])||DEFS[v]||{label:v};
+    return val!=null?`<span class="kn">${esc(val)}</span>`:`<span class="ph">${esc(d.label)}</span>`});
+}
+function cmdHtml(cmd){return fillVars(esc(cmd).replace(/«(\w+)»/g,'«$1»'))}
+function renderTabs(){
+  $('tabs').innerHTML=BLOCKS.map(Bk=>{const p=progress(Bk);const done=p.n>=p.total;
+    return `<button class="tab${Bk.id===B.id?' on':''}${done?' ok':''}" data-id="${Bk.id}" title="${Bk.id} - ${esc(Bk.name)}"><span class="n">${done?'✓':Bk.id}</span><span class="lb">${Bk.id} - ${esc(Bk.name)}</span><span class="pg">${p.n}/${p.total}</span></button>`}).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{if(+b.dataset.id!==B.id)enterBlock(+b.dataset.id)});
+}
+function renderGuide(){
+  const total=B.steps.length,n=Math.min(BS.step,total);
+  GUIDE.className=(state.min?'min ':'');
+  const head=`<div class="gh"><span><b>${B.id} - ${esc(B.name)}</b></span><button class="gmin" id="gmin" title="${state.min?'Mostrar':'Minimizar'} la guía">${state.min?'+':'–'}</button></div>`;
+  if(isDone()){
+    GUIDE.classList.add('done');
+    const nxt=BLOCKS.find(x=>x.id===B.id+1);
+    GUIDE.innerHTML=head+`<div class="gbody"><div class="grow"><span class="chip pr" style="background:#183622;color:#8be3a1;border-color:#2c6b3c">Completado</span><span class="gstep">${total} de ${total}</span></div>
+      <div class="bar"><i style="width:100%"></i></div>
+      <div class="gtext"><b>¡Bloque completado!</b> ${B.doneMsg||`Con estos ejemplos ya puedes resolver el <b>${esc(B.ex)}</b> del enunciado.`}</div>
+      ${nxt?`<button class="gnext" id="gnext">Ir al bloque siguiente →</button>`:`<div class="gtext" style="margin-top:10px">Has terminado todos los bloques de la actividad.</div>`}</div>`;
+    if(nxt)$('gnext').onclick=()=>enterBlock(nxt.id);
+  }else{
+    const s=curStep();const reply=!!env.pending;
+    if(reply)GUIDE.classList.add('reply');
+    const chip=s.ph===P1?'<span class="chip p1">Comandos de clase</span>':'<span class="chip pr">Práctica</span>';
+    const box=reply||s.isIn?`<div class="glabel">RESPONDE A LA PREGUNTA</div><div class="gcmd">Y</div>`
+      :`<div class="glabel">ESCRIBE ESTE COMANDO</div><div class="gcmd"><span class="dl">$ </span>${cmdHtml(s.cmd)}</div>`;
+    GUIDE.innerHTML=head+`<div class="gbody"><div class="grow">${chip}<span class="gstep">Paso ${n+1} de ${total}</span></div>
+      <div class="bar"><i style="width:${Math.round(100*n/total)}%"></i></div>
+      <div class="gtext">${fillVars(s.text)}</div>${box}</div>`;
+  }
+  $('gmin').onclick=()=>{state.min=!state.min;save();renderGuide();focusInput()};
+  TERM.classList.toggle('gopen',!state.min);
+}
+function renderPrompt(){
+  if(env.pending){PRM.textContent=env.pending.prompt}else PRM.innerHTML=promptHtml();
+  $('ttl').textContent=`${USER}@${HOSTNAME}: ${shortPath(env.cwd)}`;
+}
+function renderAll(){renderTabs();renderGuide();renderPrompt();scrollEnd()}
+function scrollEnd(){requestAnimationFrame(()=>{TERM.scrollTop=TERM.scrollHeight})}
+function focusInput(){if(window.getSelection&&String(window.getSelection()))return;INPUT.focus({preventScroll:true})}
+let errTimer=null;
+function showErr(title,msg,cmd,info){
+  ERR.className='';void ERR.offsetWidth;ERR.className='show'+(info?' info':'');
+  ERR.innerHTML=`<button class="ex2" title="Cerrar">×</button><b>${title}</b>${msg?`<div class="em">${msg}</div>`:''}${cmd!=null?`<div class="ec">${cmd}</div>`:''}`;
+  ERR.querySelector('.ex2').onclick=hideErr;clearTimeout(errTimer);errTimer=setTimeout(hideErr,7000);
+}
+function hideErr(){ERR.className='';clearTimeout(errTimer)}
+
+/* =====================================================================
+   ENTRADA DEL ALUMNO
+   ===================================================================== */
+function onEnter(){
+  const line=INPUT.value;
+  if(env.pending){
+    const s=curStep();
+    const ok=/^\s*(y|Y|yes)?\s*$/.test(line);
+    if(!ok||!s||!s.isIn){showErr('✗ Respuesta incorrecta','Responde a la pregunta como indica la interfaz:','Y');INPUT.select();return}
+    const p=env.pending;SCR.print(p.prompt+line+'\n');env.pending=null;
+    BS.log.push({in:line,t:Date.now()});p.cb(line);BS.step++;skipIns();
+    INPUT.value='';hideErr();save();renderAll();return;
+  }
+  if(line.trim()===''){printPrompt('');INPUT.value='';scrollEnd();return}
+  if(line.trim()==='clear'){printPrompt(line);SCR.clear();BS.log.push({cmd:'clear',t:Date.now()});INPUT.value='';hideErr();save();renderAll();return}
+  if(isDone()){showErr('Este bloque ya está completado','Pasa al bloque siguiente o pulsa «Reiniciar bloque» para repetirlo.',null,true);INPUT.select();return}
+  skipIns();
+  const s=curStep();
+  const m=matchStep(s,line);
+  if(!m.ok){
+    if(m.title)showErr('✗ '+m.title,m.msg,cmdHtml(s.cmd));
+    else showErr('✗ Comando incorrecto','Ajústate al comando que indica la interfaz:',cmdHtml(s.cmd));
+    INPUT.select();return}
+  Object.assign(BS.vars,m.caps);
+  printPrompt(line);hist.push(line);hIdx=hist.length;
+  BS.log.push({cmd:line,t:Date.now()});
+  runLine(line);BS.step++;if(!env.pending)skipIns();
+  INPUT.value='';hideErr();save();renderAll();
+}
+function onCtrlC(){
+  if(env.pending){SCR.print(env.pending.prompt+INPUT.value+'^C\n');env.pending=null;BS.log.push({intr:true,t:Date.now()});
+    // volver al paso del comando que hizo la pregunta
+    while(BS.step>0&&B.steps[BS.step].isIn)BS.step--;
+    save();
+  }else printPrompt(INPUT.value+'^C');
+  INPUT.value='';renderAll();
+}
+function complete(){
+  const v=INPUT.value;const pos=INPUT.selectionStart;const before=v.slice(0,pos);const m=before.match(/(\S*)$/);const word=m[1];
+  const isFirst=!before.slice(0,before.length-word.length).trim()||/(\||&&|;|sudo)\s*$/.test(before.slice(0,before.length-word.length));
+  let cands=[];let dirPart='',pre=word;
+  if(isFirst&&!word.includes('/')){
+    const set=new Set(Object.keys(BUILTIN));for(const d of PATHV.split(':')){const n=getNode(env.fs,d);if(n&&n.t==='d')Object.keys(n.c).forEach(k=>set.add(k))}
+    cands=[...set].filter(c=>c.startsWith(word)).sort().map(c=>({name:c,dir:false}));
+  }else{
+    const i=word.lastIndexOf('/');dirPart=i>=0?word.slice(0,i+1):'';pre=i>=0?word.slice(i+1):word;
+    const dn=getNode(env.fs,norm(dirPart||'.',env.cwd));
+    if(dn&&dn.t==='d')cands=Object.keys(dn.c).filter(k=>k.startsWith(pre)&&(k[0]!=='.'||pre[0]==='.')).sort(byteCmp).map(k=>({name:k,dir:dn.c[k].t==='d'}));
+  }
+  if(!cands.length)return;
+  let ins;
+  if(cands.length===1){ins=cands[0].name.slice(pre.length)+(cands[0].dir?'/':' ');tabCount=0}
+  else{let cp=cands[0].name;for(const c of cands)while(!c.name.startsWith(cp))cp=cp.slice(0,-1);ins=cp.slice(pre.length);
+    if(!ins){tabCount++;if(tabCount>=2){printPrompt(v);const it=cands.map(c=>({name:c.name+(c.dir?'/':''),html:esc(c.name+(c.dir?'/':''))}));const col=columns(it,SCREEN.cols());SCR.print(col.t);scrollEnd();tabCount=0}return}}
+  INPUT.value=before+ins+v.slice(pos);const np=pos+ins.length;INPUT.setSelectionRange(np,np);
+}
+INPUT.addEventListener('keydown',e=>{
+  if(e.key!=='Tab')tabCount=0;
+  if(e.key==='Enter'){e.preventDefault();onEnter();return}
+  if(e.key==='Tab'){e.preventDefault();if(!env.pending)complete();return}
+  if(e.key==='ArrowUp'){e.preventDefault();if(env.pending)return;if(hIdx>0){hIdx--;INPUT.value=hist[hIdx];}return}
+  if(e.key==='ArrowDown'){e.preventDefault();if(env.pending)return;if(hIdx<hist.length-1){hIdx++;INPUT.value=hist[hIdx]}else{hIdx=hist.length;INPUT.value=''}return}
+  if(e.ctrlKey&&(e.key==='c'||e.key==='C')&&INPUT.selectionStart===INPUT.selectionEnd){e.preventDefault();onCtrlC();return}
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();SCR.clear();BS.log.push({cmd:'clear',t:Date.now()});save();return}
+});
+INPUT.addEventListener('input',()=>{if(ERR.classList.contains('show'))hideErr()});
+TERM.addEventListener('mouseup',()=>focusInput());
+window.addEventListener('resize',()=>{measure();scrollEnd()});
+
+let resetArmed=false,resetTimer=null;
+$('reset').onclick=()=>{
+  const btn=$('reset');
+  if(!resetArmed){resetArmed=true;btn.classList.add('warn');btn.textContent='¿Seguro? Pulsa otra vez';resetTimer=setTimeout(()=>{resetArmed=false;btn.classList.remove('warn');btn.textContent='Reiniciar bloque'},3500);return}
+  clearTimeout(resetTimer);resetArmed=false;btn.classList.remove('warn');btn.textContent='Reiniciar bloque';
+  state.b[B.id]={log:[],vars:{},step:0,t0:Date.now()};reportProgress.sent=false;enterBlock(B.id);
+};
+$('dl').onclick=()=>{
+  let txt=`REGISTRO DE PRÁCTICA — Gestión de paquetes (apt y dpkg)\nSimulador de terminal · Ubuntu Server\nGenerado: ${new Date().toLocaleString('es-ES')}\n(Registro de práctica, no es la entrega del ejercicio)\n\n`;
+  for(const Bk of BLOCKS){const bs=state.b[Bk.id];const p=progress(Bk);
+    txt+=`${'='.repeat(72)}\nBLOQUE ${Bk.id} - ${Bk.name}   (${p.n}/${p.total} pasos)\n${'='.repeat(72)}\n`;
+    if(!bs.log.length){txt+='(sin empezar)\n\n';continue}
+    const col=collector();replayInto(Bk,bs,col);
+    txt+=col.text.replace(/^[\s\S]*?Last login:[^\n]*\n/,'')+'\n';
+    const vs=Object.entries(bs.vars);if(vs.length)txt+='Nombres elegidos: '+vs.map(([k,v])=>`${k}=${v}`).join(', ')+'\n\n';}
+  const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='registro_practica_apt.txt';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+};
+
+/* Interfaz de pruebas automáticas */
+window.__SIM={
+  state(){const s=isDone()?null:curStep();return {block:B.id,step:BS.step,total:B.steps.length,cmd:s&&!s.isIn?s.cmd:null,input:INPUT.value,reading:!!env.pending,text:s?s.text:'',vars:{...BS.vars},nano:null}},
+  enter(n){enterBlock(n)}
+};
+
+/* Arranque */
+measure();
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();
+  reportProgress();
+  enterBlock(state.cur||1);
+})();
+</script>
+</body>
+</html>

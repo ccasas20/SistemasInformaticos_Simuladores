@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<title>Active Directory · 2. Preparar la red</title>
+<!-- SIM:HOST_SLOT -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea;  --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444;
+  --ok:#2ea043; --err:#c62828; --amber:#e5a50a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit}
+code,.mono{font-family:"Ubuntu Mono",ui-monospace,monospace}
+
+/* ---------- Cabecera ---------- */
+#hdr{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{font-weight:700;font-size:16px;white-space:nowrap}
+.sub{font-size:12px;color:var(--muted);white-space:nowrap}
+#tabs{display:flex;gap:6px;flex:1;justify-content:center;min-width:0}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:999px;border:1px solid var(--line);background:#25252b;color:var(--txt);cursor:pointer;font-size:13px;white-space:nowrap}
+.tab:hover{border-color:#4a4a55}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#35353d;font-weight:700;font-size:12px}
+.tab.on{border-color:var(--orange);background:#2b1d17}
+.tab.on .n{background:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);color:#fff}
+.tab .pg{color:var(--muted);font-family:"Ubuntu Mono",monospace;font-size:12px}
+@media (max-width:1550px){.tab:not(.on) .nm{display:none}}
+#btnReset{flex:none;background:#26262c;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+#btnReset:hover{border-color:#4a4a55}
+#btnReset.armed{background:#4a1717;border-color:var(--red);color:#ffd0d0}
+
+/* ---------- Escenario ---------- */
+#stage{position:absolute;top:64px;left:0;right:0;bottom:0;overflow:hidden;background:radial-gradient(ellipse at 40% 40%,#1c1c22 0%,#141418 75%)}
+#netView{position:absolute;inset:0}
+#netView svg{position:absolute;inset:0;width:100%;height:100%}
+#netView.dim #net{opacity:.25;pointer-events:none;filter:saturate(.4)}
+#pcView{position:absolute;inset:0;display:none;flex-direction:column}
+.zoom{animation:zoomIn .25s ease-out}
+@keyframes zoomIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+#net text{font-family:Ubuntu,system-ui,sans-serif}
+.cable{stroke:#4a4a55;stroke-width:3}
+.cable.dash{stroke-dasharray:7 6}
+.dname{font-weight:700;font-size:17px;fill:var(--txt)}
+.dip{font-family:"Ubuntu Mono",ui-monospace,monospace;font-size:13px;fill:var(--muted)}
+.dip.dhcp{fill:#ffd27a}
+.dip.fix{fill:#8fe07a}
+.bdg{font-size:11.5px;font-weight:500}
+.hl{fill:transparent;stroke:transparent;stroke-width:2.5}
+.dev.open,.clk{cursor:pointer}
+.dev.open:hover .hl,.clk:hover>.hl{stroke:var(--orange)}
+.dev .abrir{opacity:0;fill:var(--orange2);font-size:12.5px;font-weight:700;transition:opacity .15s}
+.dev.open:hover .abrir{opacity:1}
+.beat .hl{stroke:var(--orange);animation:beat 1.1s ease-in-out infinite}
+@keyframes beat{0%,100%{stroke-opacity:1;stroke-width:2.5}50%{stroke-opacity:.25;stroke-width:7}}
+.pop{animation:pop .5s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+
+/* Panel de casos (Decide) */
+#panel{position:absolute;top:16px;bottom:16px;left:24px;right:408px;display:none;z-index:5}
+#stage.g-left #panel{left:408px;right:24px}
+#stage.g-min #panel{left:24px;right:24px}
+.pz-wrap{height:100%;display:flex;flex-direction:column;background:rgba(31,31,36,.97);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pz-top{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.pz-top small{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:6px}
+.case-box{position:relative;flex:1;min-height:0;overflow:hidden}
+.case-inner{position:absolute;left:0;top:0;transform-origin:0 0}
+
+/* ---------- Barra del equipo ---------- */
+#pcBar{height:38px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+#pcBar .sep{width:1px;height:20px;background:var(--line)}
+.back{background:#2a2a31;border:1px solid #3a3a44;color:var(--txt);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:13px}
+.back:hover{border-color:var(--orange)}
+.etq{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.etq.cli{background:#1f3a1c;color:#8fe07a;border:1px solid #2f5a2a}
+.etq.srv{background:#1d2a3a;color:#9cc7ff;border:1px solid #2c4a6e}
+#pcBar .mut{color:var(--muted)}
+#screenWrap{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+#screen{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;background:#000}
+
+/* =========================================================
+   Windows (tema claro)
+   ========================================================= */
+.win{
+  --w-font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --w-mono:"Cascadia Mono",Consolas,"Courier New",monospace;
+  --w-bg:#f3f3f3; --w-surface:#ffffff; --w-classic:#f0f0f0;
+  --w-border:#e5e5e5; --w-border2:#d1d1d1;
+  --w-text:#1a1a1a; --w-text2:#5d5d5d; --w-disabled:#a0a0a0;
+  --w-accent:#0067c0; --w-accent-hover:#1975c5; --w-accent-text:#ffffff;
+  --w-hover:#e5f3ff; --w-select:#cce8ff; --w-select-border:#99d1ff;
+  --w-warn:#9d5d00; --w-error:#c42b1c; --w-success:#0f7b0f;
+  --w-taskbar:#eeeeee;
+  font-family:var(--w-font);color:var(--w-text);font-size:16px;line-height:1.35
+}
+.win [data-t]{cursor:default}
+.win button[data-t],.win .lnk,.win .navi,.win .card,.win .mitem,.win .tbi,.win .ls-u,.win .ls-go,.win .lsbtn{cursor:pointer}
+.wall{position:absolute;inset:0}
+.wall.srv{background:linear-gradient(160deg,#0b2545 0%,#13315c 100%)}
+.wall.srv .wname{position:absolute;right:46px;bottom:70px;font-size:64px;font-weight:300;color:rgba(255,255,255,.10);letter-spacing:2px}
+.wall.cli{background:linear-gradient(135deg,#4f8ff7 0%,#8e7cf0 100%)}
+.wall svg{position:absolute;inset:0;width:100%;height:100%}
+.wall.blur{filter:blur(18px);transform:scale(1.08)}
+.desk-ic{position:absolute;width:104px;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.desk-ic svg{display:block;margin:0 auto 4px}
+
+/* Barra de tareas */
+.taskbar{position:absolute;z-index:150;left:0;right:0;bottom:0;height:48px;background:rgba(238,238,238,.9);backdrop-filter:blur(20px);border-top:1px solid rgba(0,0,0,.08);display:flex;align-items:center;gap:3px;padding:0 8px}
+.taskbar.center{justify-content:center}
+.tbi{position:relative;width:42px;height:40px;border-radius:5px;display:grid;place-items:center}
+.tbi:hover{background:rgba(255,255,255,.8)}
+.tbi.run::after{content:"";position:absolute;bottom:2px;left:50%;width:6px;height:3px;margin-left:-3px;border-radius:2px;background:#8a8a8a}
+.tbi.act::after{width:16px;margin-left:-8px;background:var(--w-accent)}
+.tb-tray{position:absolute;right:10px;top:0;height:48px;display:flex;align-items:center;gap:14px;font-size:13px;color:#1a1a1a}
+.tb-clock{text-align:right;line-height:1.3}
+
+/* Menú Inicio */
+.startm{position:absolute;z-index:200;bottom:58px;width:660px;height:600px;background:rgba(243,243,243,.97);border:1px solid #d6d6d6;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:26px 30px;display:flex;flex-direction:column}
+.startm .ssearch{height:38px;border-radius:19px;border:1px solid #d0d0d0;border-bottom:2px solid var(--w-accent);background:#fff;display:flex;align-items:center;padding:0 16px;color:#5d5d5d;font-size:15px;gap:10px}
+.startm h4{margin:22px 4px 12px;font-size:15px;font-weight:600}
+.startm .pins{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.startm .pin{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:6px;font-size:13px;text-align:center;cursor:pointer}
+.startm .pin:hover{background:rgba(255,255,255,.9)}
+.startm .sfoot{margin-top:auto;border-top:1px solid #e0e0e0;margin-left:-30px;margin-right:-30px;padding:14px 34px 0;display:flex;align-items:center;gap:12px;font-size:15px}
+.startm .pwr{margin-left:auto;width:40px;height:40px;border-radius:5px;display:grid;place-items:center;cursor:pointer}
+.startm .pwr:hover{background:#fff}
+.pwrmenu{position:absolute;right:20px;bottom:64px;width:190px;background:#f9f9f9;border:1px solid #d6d6d6;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px}
+
+/* Ventanas */
+.wwin{position:absolute;background:#fff;border:1px solid var(--w-border2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;display:flex;flex-direction:column}
+.wwin.max{border-radius:0}
+.wwin.inact{box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.wtitle{height:34px;flex:none;display:flex;align-items:center;gap:10px;padding-left:12px;font-size:14px;background:#fff;user-select:none}
+.wwin.classic .wtitle{background:#fff}
+.wwin.inact .wtitle{color:#9a9a9a}
+.wbtns{margin-left:auto;display:flex;height:100%}
+.wbtn{width:46px;height:100%;display:grid;place-items:center;cursor:pointer;color:#1a1a1a}
+.wbtn:hover{background:rgba(0,0,0,.07)}
+.wbtn.x:hover{background:#c42b1c;color:#fff}
+.wbody{flex:1;min-height:0;position:relative;overflow:hidden}
+.classic .wbody{background:var(--w-classic);font-size:15px}
+.dim-over{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:3}
+
+/* Controles clásicos */
+.cbtn{height:30px;min-width:100px;padding:0 14px;background:#fdfdfd;border:1px solid #d0d0d0;border-radius:4px;font:15px var(--w-font);color:#1a1a1a}
+.cbtn:hover{background:#e5f1fb;border-color:#0078d4}
+.cbtn.def{border:2px solid var(--w-accent)}
+.cbtn:disabled{color:#a0a0a0;background:#f5f5f5;border-color:#dadada}
+.cin{height:30px;border:1px solid #c8c8c8;border-bottom:2px solid #8a8a8a;border-radius:3px;padding:0 7px;font:15px var(--w-font);background:#fff;color:#1a1a1a;outline:none}
+.cin:focus{border-bottom-color:var(--w-accent)}
+.cin:disabled,.cin[readonly].dis{background:#f0f0f0;color:#9a9a9a}
+.ip4{display:inline-flex;align-items:center;height:30px;width:200px;border:1px solid #c8c8c8;border-bottom:2px solid #8a8a8a;border-radius:3px;background:#fff;padding:0 4px}
+.ip4:focus-within{border-bottom-color:var(--w-accent)}
+.ip4 input{width:40px;border:none;text-align:center;font:15px var(--w-font);outline:none;background:transparent;color:#1a1a1a;padding:0}
+.ip4 i{font-style:normal;color:#1a1a1a}
+.ip4.dis{background:#f0f0f0}
+.ip4.dis input,.ip4.dis i{color:#a8a8a8}
+.rad,.chk{display:flex;align-items:center;gap:9px;padding:3px 0}
+.rad .o{width:16px;height:16px;border-radius:50%;border:1.5px solid #5d5d5d;background:#fff;display:grid;place-items:center;flex:none}
+.rad.on .o{border-color:var(--w-accent)}
+.rad.on .o::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--w-accent)}
+.rad.dis{color:#a0a0a0}
+.rad.dis .o{border-color:#bdbdbd}
+.chk .b{width:16px;height:16px;border-radius:3px;border:1.5px solid #5d5d5d;background:#fff;display:grid;place-items:center;flex:none}
+.chk.on .b{background:var(--w-accent);border-color:var(--w-accent)}
+.chk.on .b::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.ctabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid #d9d9d9}
+.ctab{padding:6px 12px;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;font-size:14px;color:#333;cursor:pointer}
+.ctab.on{background:#fff;border-color:#d9d9d9;margin-bottom:-1px;font-weight:600}
+.cpage{background:#fff;margin:0 12px;border:1px solid #d9d9d9;border-top:none;padding:16px}
+.cfoot{display:flex;justify-content:flex-end;gap:10px;padding:12px}
+.grp{border:1px solid #d5d5d5;border-radius:4px;padding:12px 12px 10px;position:relative;margin-top:12px}
+.grp>.gl{position:absolute;top:-10px;left:10px;background:#fff;padding:0 5px;font-size:14px}
+.warnl{display:flex;gap:8px;align-items:flex-start;color:#1a1a1a;margin-top:12px;font-size:14px}
+.ctxm{position:absolute;z-index:300;min-width:250px;background:#fff;border:1px solid #cfcfcf;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px;font-size:15px}
+.mitem{padding:6px 14px 6px 32px;border-radius:4px;white-space:nowrap}
+.mitem:hover{background:var(--w-hover)}
+.mitem.dis{color:#a0a0a0}
+.mitem.b{font-weight:600}
+.msep{height:1px;background:#e3e3e3;margin:4px 6px}
+.lnk{color:#0067c0}
+.lnk:hover{text-decoration:underline}
+
+/* Administrador del servidor */
+.sm{display:flex;flex-direction:column;height:100%;background:#fff}
+.sm-top{height:60px;flex:none;background:#203040;color:#fff;display:flex;align-items:center;padding:0 18px;gap:12px}
+.sm-top .crumb{font-size:24px;font-weight:300}
+.sm-top .crumb b{font-weight:400}
+.sm-menus{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:15px}
+.sm-menus .tbtn{padding:6px 10px;border-radius:3px;cursor:pointer}
+.sm-menus .tbtn:hover,.sm-menus .tbtn.on{background:rgba(255,255,255,.16)}
+.sm-ico{width:34px;height:34px;display:grid;place-items:center;border-radius:3px;cursor:pointer}
+.sm-ico:hover{background:rgba(255,255,255,.16)}
+.sm-body{flex:1;display:flex;min-height:0}
+.sm-left{width:230px;flex:none;background:#f3f3f3;border-right:1px solid #ddd;padding-top:10px}
+.navi{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:15px}
+.navi:hover{background:#e5f3ff}
+.navi.on{background:#cce8ff}
+.sm-main{flex:1;overflow:hidden;padding:18px 22px;font-size:14.5px}
+.sm-h{font-size:12.5px;font-weight:700;letter-spacing:.06em;color:#4a4a4a;display:flex;align-items:center;gap:10px}
+.sm-h .sub{font-weight:400;letter-spacing:0;color:#5d5d5d}
+.sm-props{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:12px;border-top:1px solid #e3e3e3;padding-top:12px}
+.sm-row{display:flex;gap:10px;padding:5px 0;line-height:1.3}
+.sm-row .k{width:210px;flex:none;color:#4a4a4a}
+.sm-row .v{min-width:0}
+.sm-welcome{display:flex;border:1px solid #ddd;margin-top:10px}
+.sm-welcome .ql{width:200px;background:#2b88d8;color:#fff;padding:16px;font-size:15px}
+.sm-welcome .qr{flex:1;padding:16px 22px;font-size:16px}
+.sm-welcome .qi{display:flex;gap:12px;align-items:center;padding:7px 0}
+.sm-welcome .qi b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#2b88d8;color:#fff;font-size:14px}
+.tiles{display:flex;gap:16px;margin-top:22px}
+.tile{width:240px;border:1px solid #ddd}
+.tile .th{background:#2b88d8;color:#fff;padding:10px 12px;font-size:15px}
+.tile .tr{padding:6px 12px;border-bottom:1px solid #eee;font-size:14px}
+.dropm{position:absolute;z-index:40;background:#fff;border:1px solid #cfcfcf;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px 0;font-size:15px;max-height:620px;overflow:hidden}
+.dropm .mitem{padding:6px 18px;border-radius:0}
+
+/* Explorador / Conexiones de red */
+.addr{height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid #e5e5e5;font-size:14px;color:#333}
+.addr .bx{flex:1;height:30px;border:1px solid #d6d6d6;border-radius:4px;display:flex;align-items:center;padding:0 10px;gap:6px}
+.cmdbar{height:40px;display:flex;align-items:center;gap:18px;padding:0 14px;border-bottom:1px solid #e5e5e5;font-size:14px}
+.nitem{position:absolute;display:flex;gap:12px;align-items:center;padding:8px 12px;border:1px solid transparent;border-radius:3px;width:390px}
+.nitem:hover{background:#e5f3ff}
+.nitem.sel{background:#cce8ff;border-color:#99d1ff}
+.nitem .t1{font-weight:600}
+.nitem .t2{color:#5d5d5d;font-size:14px}
+.lbox{border:1px solid #bdbdbd;background:#fff;height:210px;overflow:hidden}
+.litem{display:flex;align-items:center;gap:8px;padding:3px 6px;font-size:14.5px}
+.litem.sel{background:#0067c0;color:#fff}
+.litem.sel .b{border-color:#fff}
+
+/* MMC */
+.mmc{display:flex;flex-direction:column;height:100%;background:#fff;font-size:14.5px}
+.mmc-menu{height:30px;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid #e5e5e5}
+.mmc-menu span{padding:4px 9px;border-radius:3px}
+.mmc-tool{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #e5e5e5;color:#5d5d5d}
+.mmc-tool i{width:26px;height:26px;border-radius:3px;display:grid;place-items:center;font-style:normal}
+.mmc-body{flex:1;display:flex;min-height:0}
+.mmc-tree{width:250px;flex:none;border-right:1px solid #e5e5e5;padding:6px 0;overflow:hidden}
+.tnode{display:flex;align-items:center;gap:6px;padding:4px 8px;white-space:nowrap}
+.tnode:hover{background:#e5f3ff}
+.tnode.on{background:#cce8ff}
+.mmc-list{flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.mmc-act{width:220px;flex:none;border-left:1px solid #e5e5e5;background:#fafafa;overflow:hidden}
+.mmc-act .ah{background:#e8e8e8;padding:5px 10px;font-weight:600;font-size:14px}
+.mmc-act .ai{padding:4px 10px 4px 26px;font-size:14px}
+.mmc-act .ai:hover{background:#e5f3ff}
+.lhead{display:flex;background:#fff;border-bottom:1px solid #e5e5e5;font-size:14px;color:#333;flex:none}
+.lhead div,.lrow div{padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow{display:flex;align-items:center;border-bottom:1px solid #f3f3f3;font-size:14px}
+.lrow:hover{background:#e5f3ff}
+.lrow.sel{background:#cce8ff}
+.mmc-h{padding:10px 14px;font-size:17px;font-weight:600;border-bottom:1px solid #eee}
+
+/* Configuración (Windows 11) */
+.set{display:flex;height:100%;background:#f3f3f3}
+.set-l{width:310px;flex:none;padding:12px 10px 0 14px}
+.set-user{display:flex;gap:12px;align-items:center;padding:8px 6px 16px}
+.set-user .av{width:62px;height:62px;border-radius:50%;background:#c8d6ea;display:grid;place-items:center}
+.set-search{height:36px;border-radius:5px;border:1px solid #e0e0e0;border-bottom:2px solid #8a8a8a;background:#fff;display:flex;align-items:center;padding:0 12px;color:#6a6a6a;font-size:14px;margin-bottom:10px}
+.snav{display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:5px;font-size:15px;position:relative;cursor:pointer}
+.snav:hover{background:rgba(0,0,0,.04)}
+.snav.on{background:rgba(0,0,0,.06)}
+.snav.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--w-accent)}
+.set-r{flex:1;min-width:0;padding:16px 34px 0 24px;overflow:hidden}
+.set-h{font-size:30px;font-weight:600;margin:4px 0 18px;display:flex;align-items:center;gap:12px}
+.set-h .cr{color:#5d5d5d;font-weight:400}
+.card{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #e8e8e8;border-radius:6px;padding:13px 18px;margin-bottom:4px}
+.card:hover{background:#f9f9f9}
+.card .ci{width:30px;display:grid;place-items:center;flex:none}
+.card .ct{flex:1;min-width:0}
+.card .ct small{display:block;color:#5d5d5d;font-size:13.5px}
+.card .chev{color:#5d5d5d;font-size:18px}
+.card.static:hover{background:#fff}
+.sbtn{height:32px;padding:0 16px;border-radius:5px;border:1px solid #d0d0d0;background:#fdfdfd;font:15px var(--w-font);color:#1a1a1a}
+.sbtn:hover{background:#f5f5f5}
+.sbtn.pri{background:var(--w-accent);border-color:var(--w-accent);color:#fff}
+.sbtn.pri:hover{background:var(--w-accent-hover)}
+.kvs{background:#fff;border:1px solid #e8e8e8;border-radius:6px;padding:10px 18px}
+.kvs .r{display:flex;padding:5px 0;font-size:14.5px}
+.kvs .r .k{width:330px;flex:none;color:#3a3a3a}
+.banner{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid #e8e8e8;border-radius:6px;padding:16px 18px;margin-bottom:12px}
+.mdlg{position:absolute;background:#fbfbfb;border:1px solid #d6d6d6;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.mdlg .mb{flex:1;padding:22px 26px;overflow:hidden}
+.mdlg .mf{background:#f3f3f3;border-top:1px solid #e5e5e5;padding:18px 24px;display:flex;gap:10px}
+.mdlg .mf .sbtn{flex:1;height:34px}
+.mdlg h3{margin:0 0 16px;font-size:22px;font-weight:600}
+.min{width:100%;height:34px;border:1px solid #e0e0e0;border-bottom:2px solid #8a8a8a;border-radius:4px;padding:0 10px;font:15px var(--w-font);background:#fff;color:#1a1a1a;outline:none}
+.min:focus{border-bottom-color:var(--w-accent)}
+.flab{display:block;font-size:14px;margin:12px 0 5px}
+.sel11{position:relative;width:250px;height:34px;border:1px solid #d6d6d6;border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 12px;justify-content:space-between;cursor:pointer}
+.sel11:hover{background:#f7f7f7}
+.optlist{position:absolute;left:26px;width:250px;background:#fff;border:1px solid #d6d6d6;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px;z-index:5}
+.optlist .mitem{padding:8px 14px}
+.tgl{display:inline-flex;align-items:center;gap:12px;cursor:pointer}
+.tgl .tr{width:40px;height:20px;border-radius:10px;border:1.5px solid #5d5d5d;position:relative;background:#fff}
+.tgl .tr::after{content:"";position:absolute;left:3px;top:3px;width:11px;height:11px;border-radius:50%;background:#5d5d5d;transition:left .15s}
+.tgl.on .tr{background:var(--w-accent);border-color:var(--w-accent)}
+.tgl.on .tr::after{left:23px;background:#fff}
+.ferr{color:var(--w-error);font-size:14px;margin-top:10px}
+
+/* Símbolo del sistema */
+.cmdw{position:absolute;inset:0;background:#0c0c0c;color:#cccccc;font:16px/1.32 var(--w-mono);padding:8px 10px;overflow:hidden;white-space:pre-wrap;word-break:break-all;display:flex;flex-direction:column;justify-content:flex-end}
+.cmdw .line{min-height:1.32em}
+.cmdin{display:flex}
+.cmdin input{flex:1;background:transparent;border:none;outline:none;color:#cccccc;font:16px/1.32 var(--w-mono);padding:0;caret-color:#ccc}
+
+/* Pantallas de bloqueo */
+.ls-time{position:absolute;left:0;right:0;top:150px;text-align:center;color:#fff;font-size:120px;font-weight:600;line-height:1}
+.ls-date{position:absolute;left:0;right:0;top:290px;text-align:center;color:#fff;font-size:28px}
+.ls-cad{position:absolute;left:0;right:0;bottom:120px;text-align:center;color:#fff;font-size:22px}
+.lsbtn{margin-top:18px;min-width:200px;height:48px;border-radius:6px;border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.18);color:#fff;font:20px var(--w-font)}
+.lsbtn:hover{background:rgba(255,255,255,.3)}
+.ls-dim{position:absolute;inset:0;background:rgba(10,20,60,.22)}
+.ls-center{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:560px;text-align:center;color:#fff}
+.ls-av{width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.22);margin:0 auto 20px;display:grid;place-items:center}
+.ls-name{font-size:40px;font-weight:600;margin-bottom:26px}
+.ls-pw{position:relative;width:400px;margin:12px auto}
+.ls-in{display:block;width:100%;height:50px;border:1px solid rgba(255,255,255,.5);border-bottom:2px solid rgba(0,0,0,.45);border-radius:5px;background:rgba(255,255,255,.93);padding:0 56px 0 14px;font:20px var(--w-font);color:#1a1a1a;outline:none}
+.ls-in:focus{border-bottom-color:var(--w-accent);background:#fff}
+.ls-go{position:absolute;right:4px;top:4px;width:44px;height:42px;border:none;border-radius:4px;background:var(--w-accent);color:#fff;display:grid;place-items:center}
+.ls-msg{font-size:24px;line-height:1.5;margin:60px auto 30px;max-width:520px}
+.ls-users{position:absolute;left:30px;bottom:30px;display:flex;flex-direction:column;gap:6px}
+.ls-u{display:flex;align-items:center;gap:14px;padding:9px 22px 9px 9px;border-radius:8px;color:#fff;font-size:21px;min-width:300px}
+.ls-u:hover{background:rgba(255,255,255,.16)}
+.ls-u.sel{background:rgba(255,255,255,.28)}
+.ls-u .av{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.28);display:grid;place-items:center}
+.reboot{position:absolute;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;font-size:30px;cursor:pointer}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- Guía ---------- */
+#guide{position:absolute;top:16px;right:24px;width:360px;max-height:calc(100% - 32px);overflow:auto;background:rgba(26,26,31,.96);border:1.5px solid var(--orange);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 32px rgba(0,0,0,.5);z-index:30;font-size:14px;line-height:1.45}
+#guide.left{right:auto;left:24px}
+#guide.decide{border-color:var(--blue)}
+#guide.done{border-color:var(--green)}
+#guide.min{width:auto;padding:8px 14px;cursor:pointer;font-weight:700;font-size:13px;border-radius:999px}
+.g-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.g-blk{font-weight:700;font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.chip.guided{background:#33231c;color:#ffb48f;border:1px solid #5a2f1d}
+.chip.decide{background:#1d2a3a;color:#9cc7ff;border:1px solid #2c4a6e}
+.g-ib{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:13px;line-height:1;padding:0}
+.g-ib:hover{color:var(--txt);border-color:#4a4a55}
+.g-count{font-size:12px;color:var(--muted);margin-bottom:5px}
+.g-bar{height:5px;background:#2e2e35;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+#guide.decide .g-bar i{background:var(--blue)}
+#guide.done .g-bar i{background:var(--green)}
+.g-text b{color:#fff}
+.g-lbl{margin-top:12px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--orange2)}
+.g-do{margin-top:5px;background:#121216;border:1px solid #3a2a22;border-radius:8px;padding:9px 11px;font-size:13.5px}
+.g-do code{color:#ffd27a;font-size:14px}
+.g-do .cmdl{font-family:"Ubuntu Mono",monospace;font-size:14.5px;color:#ffd27a}
+.g-do .cmdl span{color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.kv span{color:var(--muted)}
+.kv code.empty{color:var(--muted);font-family:Ubuntu,sans-serif;font-style:italic;font-size:13px}
+.g-then{margin-top:6px;color:var(--muted);font-size:12.5px}
+.g-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.gb{background:#2a2a31;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
+.gb:hover{border-color:#5a5a66}
+.gb.pri{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.gb.pri:hover{background:var(--orange2)}
+.gb.blue{background:#2563c4;border-color:#2563c4;color:#fff;font-weight:700}
+.gb:disabled{opacity:.4;cursor:default}
+.g-done-t{font-size:17px;font-weight:700;color:var(--green);margin-bottom:6px}
+.g-case{background:#14202e;border:1px solid #2c4a6e;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.g-ask{background:#1c1712;border:1px solid #5a2f1d;border-radius:8px;padding:10px 12px;margin:10px 0 8px;font-weight:700}
+.opt{display:block;width:100%;text-align:left;background:#22222a;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:9px 11px;margin-bottom:6px;cursor:pointer;font-size:13.5px;line-height:1.35}
+.opt:hover{border-color:var(--blue)}
+.g-fb{background:#15291a;border:1px solid #2f5a2a;border-radius:8px;padding:10px 12px}
+.g-fb b{color:#8fe07a}
+.objs{margin-top:10px}
+.obj{border:1px solid #2c3a4e;border-radius:8px;padding:9px 11px;margin-bottom:7px;background:#161c26}
+.obj .ot{display:flex;gap:9px;align-items:flex-start}
+.obj .cb{width:18px;height:18px;border-radius:4px;border:1.5px solid #5a6a80;flex:none;margin-top:1px;display:grid;place-items:center;font-size:12px;font-weight:700}
+.obj.ok{border-color:#2f5a2a;background:#14231a}
+.obj.ok .cb{background:var(--ok);border-color:var(--ok);color:#fff}
+.obj.ok .tx{text-decoration:line-through;color:#8fe07a}
+.obj .pista{margin:6px 0 0 27px;font-size:12.5px;color:#9cc7ff;cursor:pointer;display:inline-block}
+.obj .ptext{margin:6px 0 0 27px;font-size:12.5px;color:var(--muted)}
+
+/* ---------- Error y avisos ---------- */
+#err{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;min-width:360px;max-width:640px;background:#c62828;border:1.5px solid #ff8a80;border-radius:12px;padding:12px 44px 12px 16px;color:#fff;z-index:40;display:none;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.4}
+#err.show{display:block;animation:shake .45s}
+#err .et{font-weight:700;margin-bottom:2px}
+#err .x{position:absolute;right:8px;top:8px;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;opacity:.85}
+#err code{background:rgba(0,0,0,.2);padding:0 4px;border-radius:3px}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 9px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 6px))}}
+#toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#2a2a31;border:1px solid #4a4a55;color:var(--txt);padding:9px 16px;border-radius:999px;font-size:13.5px;z-index:39;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#toast.show{display:block;animation:fadeUp .2s}
+@keyframes fadeUp{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.ring{position:fixed;border:3px solid var(--orange);border-radius:10px;pointer-events:none;z-index:60;box-shadow:0 0 0 6px rgba(233,84,32,.25);animation:ringA .5s ease-in-out infinite alternate}
+@keyframes ringA{from{transform:scale(1)}to{transform:scale(1.08)}}
+#small{display:none;position:absolute;inset:0;z-index:100;align-items:center;justify-content:center;text-align:center;padding:40px;font-size:18px;line-height:1.5;background:var(--page)}
+body.small #small{display:flex}
+body.small #guide,body.small #err{display:none!important}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="brand">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="8.5" y="2.5" width="7" height="5" rx="1"/><rect x="2.5" y="16.5" width="7" height="5" rx="1"/><rect x="14.5" y="16.5" width="7" height="5" rx="1"/><path d="M12 7.5v4.5M6 16.5v-2.5h12v2.5"/></svg></div>
+    <div><div class="ttl">Active Directory · 2. Preparar la red</div><div class="sub">Simulador de Windows Server</div></div>
+  </div>
+  <nav id="tabs"></nav>
+  <button id="btnReset" type="button">Reiniciar apartado</button>
+</header>
+<main id="stage">
+  <div id="netView"><svg id="net" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div id="panel"></div>
+  <div id="pcView"><div id="pcBar"></div><div id="screenWrap"><div id="screen" class="win"></div></div></div>
+  <div id="guide"></div>
+  <div id="err"><button class="x" type="button" aria-label="Cerrar">✕</button><div class="et"></div><div class="em"></div></div>
+  <div id="toast"></div>
+  <div id="small">Este simulador necesita una pantalla de ordenador (mínimo 1280 px de ancho).<br>Ábrelo desde un ordenador o un portátil.</div>
+</main>
+
+<script>
+/* =====================================================================
+   Simulador de Active Directory · 2. Preparar la red
+   Contrato SIM v1 · clave de almacenamiento simWin_AD2_v1
+   ===================================================================== */
+const STORE='simWin_AD2_v1';
+const PW='Rivera.2026';
+const $=s=>document.querySelector(s);
+const strip=s=>String(s||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------------------------------------------------------------------
+   SIMHOST · adaptador al anfitrión (SCORM) o a localStorage
+   --------------------------------------------------------------------- */
+const SIMHOST=(function(){
+  const H=()=>window.SIM_HOST||null;
+  return {
+    get inLMS(){return !!H()},
+    async ready(){const h=H();if(h&&h.ready){try{await (typeof h.ready==='function'?h.ready():h.ready)}catch(e){}}},
+    async load(){
+      const h=H();
+      if(h){const fn=h.load||h.getState||h.restore;if(!fn)return null;
+        try{const v=await fn.call(h,STORE);return v==null?null:(typeof v==='string'?v:JSON.stringify(v))}catch(e){return null}}
+      try{return localStorage.getItem(STORE)}catch(e){return null}
+    },
+    save(str){
+      const h=H();
+      if(h){const fn=h.save||h.setState||h.store;if(fn){try{fn.call(h,str,STORE)}catch(e){}}return}
+      try{localStorage.setItem(STORE,str)}catch(e){}
+    },
+    progress(p){const h=H();const fn=h&&(h.progress||h.setProgress||h.reportProgress);if(fn){try{fn.call(h,p)}catch(e){}}},
+    complete(){const h=H();if(h&&h.complete){try{h.complete()}catch(e){}}}
+  };
+})();
+
+/* ---------------------------------------------------------------------
+   Red: utilidades
+   --------------------------------------------------------------------- */
+function normIP(v){
+  v=String(v==null?'':v).trim();if(!v)return '';
+  const p=v.split('.');if(p.length!==4)return null;
+  const n=p.map(x=>/^\d{1,3}$/.test(x.trim())?parseInt(x,10):NaN);
+  if(n.some(x=>isNaN(x)||x>255))return null;
+  return n.join('.');
+}
+const ipInt=ip=>ip.split('.').reduce((a,b)=>a*256+(+b),0);
+const sameNet=(a,b,mask)=>{if(!a||!b||!mask)return false;const m=ipInt(mask);return (ipInt(a)&m)===(ipInt(b)&m)};
+const MASKS=['255.255.255.0','255.255.0.0','255.0.0.0','255.255.255.128','255.255.255.192','255.255.254.0','255.255.252.0','255.255.255.224','255.255.255.240','255.255.248.0','255.255.240.0'];
+const validMask=m=>MASKS.includes(m);
+
+const MAC={SRV:'00-15-5D-32-0A-10',PC1:'00-15-5D-32-0A-65',PC2:'00-15-5D-32-0A-66'};
+const LL={SRV:'fe80::a1c3:5e2f:9b10:44d2%4',PC1:'fe80::5d2c:91aa:3e07:c18b%6',PC2:'fe80::8b41:27d3:f6a0:1e55%6'};
+const NIC='Intel(R) 82574L Gigabit Network Connection';
+
+function eff(m){
+  const n=m.net;
+  if(n.dhcp)return {dhcp:true,ip:m.dhcpIp,mask:'255.255.255.0',gw:'192.168.50.1',dns:n.dnsManual?[n.dns1,n.dns2].filter(Boolean):['192.168.50.1']};
+  return {dhcp:false,ip:n.ip,mask:n.mask,gw:n.gw,dns:[n.dns1,n.dns2].filter(Boolean)};
+}
+function isDup(w,id){const e=eff(w.m[id]);return Object.keys(w.m).some(k=>k!==id&&eff(w.m[k]).ip===e.ip)}
+
+/* ---------------------------------------------------------------------
+   Equipos y mundo
+   --------------------------------------------------------------------- */
+const MACH=['SRV','PC1','PC2'];
+function mkMachine(id){
+  const base={id,pend:null,screen:'desktop',session:true,wins:[],start:false,pwr:false,menu:null,ctx:null,seq:0,
+    net:{dhcp:true,dnsManual:false,ip:'',mask:'',gw:'',dns1:'',dns2:''}};
+  if(id==='SRV')return Object.assign(base,{kind:'srv',name:'WIN-4K2J9QX7T1B',dhcpIp:'192.168.50.137',user:'Administrador',fwIcmp:false,wins:[{id:'sm',page:'panel'}]});
+  if(id==='PC1')return Object.assign(base,{kind:'cli',name:'DESKTOP-7Q3MZ8K',dhcpIp:'192.168.50.142',user:'Usuario'});
+  return Object.assign(base,{kind:'cli',name:'PC-02',dhcpIp:'192.168.50.143',user:'Usuario'});
+}
+function setStatic(m,ip,mask,gw,dns1,dns2){m.net={dhcp:false,dnsManual:true,ip,mask,gw,dns1,dns2:dns2||''}}
+function baseWorld(b){
+  const w={view:'NET',planMode:b===1,plan:{},m:{},flags:{}};
+  MACH.forEach(id=>w.m[id]=mkMachine(id));
+  if(b>=3){w.m.SRV.name='SRV-DC01';setStatic(w.m.SRV,'192.168.50.10','255.255.255.0','192.168.50.1','192.168.50.10')}
+  if(b>=4){w.m.PC1.name='PC-01';setStatic(w.m.PC1,'192.168.50.101','255.255.255.0','192.168.50.1','192.168.50.10')}
+  if(b>=5){w.m.SRV.fwIcmp=true;setStatic(w.m.PC2,'192.168.50.102','255.255.0.0','192.168.50.1','192.168.50.10','8.8.8.8')}
+  return w;
+}
+
+/* ---------------------------------------------------------------------
+   Ventanas: geometría y apertura
+   --------------------------------------------------------------------- */
+const WDEF={
+  sm:{x:10,y:10,w:1140,h:820,title:'Administrador del servidor'},
+  sys:{x:330,y:100,w:480,h:560,title:'Propiedades del sistema',classic:1,dlg:1},
+  ren:{x:390,y:150,w:470,h:520,title:'Cambios en el dominio o el nombre del equipo',classic:1,dlg:1,modal:'sys'},
+  msg:{x:420,y:300,w:470,h:200,title:'Cambios en el dominio o el nombre del equipo',classic:1,dlg:1,modal:'sys'},
+  rst:{x:420,y:300,w:500,h:220,title:'Microsoft Windows',classic:1,dlg:1},
+  ncpa:{x:110,y:60,w:820,h:480,title:'Conexiones de red'},
+  eth:{x:500,y:80,w:470,h:640,title:'Propiedades de Ethernet',classic:1,dlg:1},
+  ip4:{x:560,y:96,w:520,h:650,title:'Propiedades: Protocolo de Internet versión 4 (TCP/IPv4)',classic:1,dlg:1,modal:'eth'},
+  fw:{x:24,y:24,w:1120,h:780,title:'Firewall de Windows Defender con seguridad avanzada'},
+  cmd:{x:70,y:70,w:1000,h:600,title:'Símbolo del sistema'},
+  set:{x:40,y:24,w:1100,h:800,title:'Configuración'},
+  ren11:{x:330,y:220,w:520,h:360,title:'',modal:'set',mdlg:1},
+  ipe:{x:330,y:40,w:540,h:780,title:'',modal:'set',mdlg:1}
+};
+function getW(m,id){return m.wins.find(w=>w.id===id)}
+function openW(m,id,props){
+  let w=getW(m,id);
+  if(w){m.wins=m.wins.filter(x=>x!==w);w.min=false;Object.assign(w,props||{});m.wins.push(w);return w}
+  w=Object.assign({id},props||{});m.wins.push(w);return w;
+}
+function closeW(m,id){
+  const kids=m.wins.filter(w=>WDEF[w.id]&&WDEF[w.id].modal===id).map(w=>w.id);
+  kids.forEach(k=>closeW(m,k));
+  m.wins=m.wins.filter(w=>w.id!==id);
+  if(m.ctx&&m.ctx.win===id)m.ctx=null;
+}
+function topW(m){for(let i=m.wins.length-1;i>=0;i--)if(!m.wins[i].min)return m.wins[i];return null}
+function hasModal(m,id){return m.wins.some(w=>WDEF[w.id]&&WDEF[w.id].modal===id)}
+function closeMenus(m){if(!m)return;m.start=false;m.pwr=false;m.menu=null;m.ctx=null;const ipe=getW(m,'ipe');if(ipe)ipe.drop=false}
+
+/* ---------------------------------------------------------------------
+   Acciones sobre el mundo
+   --------------------------------------------------------------------- */
+let LOGGING=false;              // en la tarea del Decide se registran los cambios
+let REPLAYING=false;            // reconstrucción sin animaciones
+function logOp(op){if(LOGGING){const b=S.b[S.cur];b.log.push(op)}}
+function applyNet(m,cfg,silent){m.net=Object.assign({dhcp:false,dnsManual:true,ip:'',mask:'',gw:'',dns1:'',dns2:''},cfg);if(!silent)logOp(['ip',m.id,clone(m.net)])}
+function restart(m,silent){
+  if(m.pend){m.name=m.pend;m.pend=null}
+  m.wins=[];m.session=false;m.screen=m.kind==='srv'?'lock':'login';m.lsErr=false;closeMenus(m);
+  if(!silent)logOp(['rst',m.id]);
+}
+function login(m){
+  m.session=true;m.screen='desktop';m.lsErr=false;
+  if(m.kind==='srv')m.wins=[{id:'sm',page:'panel'}];
+}
+function setFw(m,on,silent){m.fwIcmp=on;if(!silent)logOp(['fw',m.id,on])}
+function applyOp(w,op){
+  const m=w.m[op[1]];if(!m)return;
+  if(op[0]==='ip')applyNet(m,op[2],true);
+  else if(op[0]==='ren')m.pend=op[2];
+  else if(op[0]==='rst'){restart(m,true);login(m)}
+  else if(op[0]==='fw')setFw(m,op[2],true);
+}
+
+/* ---------------------------------------------------------------------
+   Símbolo del sistema
+   --------------------------------------------------------------------- */
+const promptOf=m=>`C:\\Users\\${m.user}>`;
+function cmdHeader(){return ['Microsoft Windows [Versión 10.0.26100.2314]','(c) Microsoft Corporation. Todos los derechos reservados.','']}
+function ipconfigLines(m,all,ov){
+  const e=Object.assign({},eff(m),ov||{});
+  const dup=ov&&ov.dup;
+  const L=['','Configuración IP de Windows',''];
+  if(all){
+    L.push(`   Nombre de host. . . . . . . . . : ${(ov&&ov.name)||m.name}`,'   Sufijo DNS principal  . . . . . : ','   Tipo de nodo. . . . . . . . . . : híbrido','   Enrutamiento IP habilitado. . . : no','   Proxy WINS habilitado . . . . . : no','');
+  }
+  L.push('Adaptador de Ethernet Ethernet:','');
+  if(all){
+    L.push('   Sufijo DNS específico para la conexión. . : ',`   Descripción . . . . . . . . . . . . . . . : ${NIC}`,`   Dirección física. . . . . . . . . . . . . : ${MAC[m.id]}`,
+      `   DHCP habilitado . . . . . . . . . . . . . : ${e.dhcp?'sí':'no'}`,'   Configuración automática habilitada . . . : sí',
+      `   Vínculo: dirección IPv6 local. . . : ${LL[m.id]}(Preferido)`);
+    if(dup){
+      L.push(`   Dirección IPv4. . . . . . . . . . . . . . : ${e.ip}(Duplicado)`,'   Dirección IPv4 de configuración automática: 169.254.112.36(Preferido)');
+    }else L.push(`   Dirección IPv4. . . . . . . . . . . . . . : ${e.ip}(Preferido)`);
+    L.push(`   Máscara de subred . . . . . . . . . . . . : ${e.mask}`);
+    if(e.dhcp)L.push('   Concesión obtenida. . . . . . . . . . . . : viernes, 20 de noviembre de 2026 9:58:12','   La concesión expira . . . . . . . . . . . : sábado, 21 de noviembre de 2026 9:58:12');
+    L.push(`   Puerta de enlace predeterminada . . . . . : ${e.gw||''}`);
+    if(e.dhcp)L.push('   Servidor DHCP . . . . . . . . . . . . . . : 192.168.50.1');
+    const d=e.dns.length?e.dns:[''];
+    L.push(`   Servidores DNS. . . . . . . . . . . . . . : ${d[0]}`);
+    d.slice(1).forEach(x=>L.push(`                                               ${x}`));
+    L.push('   NetBIOS sobre TCP/IP. . . . . . . . . . . : habilitado');
+  }else{
+    L.push('   Sufijo DNS específico para la conexión. . : ',`   Vínculo: dirección IPv6 local. . . : ${LL[m.id]}`,
+      `   Dirección IPv4. . . . . . . . . . . . . . : ${e.ip}`,`   Máscara de subred . . . . . . . . . . . . : ${e.mask}`,`   Puerta de enlace predeterminada . . . . . : ${e.gw||''}`);
+  }
+  return L;
+}
+function pingResult(w,m,target){
+  const src=eff(m);
+  if(/[a-z]/i.test(target))return {kind:'nohost'};
+  const ip=normIP(target);if(!ip)return {kind:'bad'};
+  if(isDup(w,m.id))return {kind:'timeout',ip};
+  const gwOk=src.gw&&validMask(src.mask)&&sameNet(src.ip,src.gw,src.mask);
+  const local=sameNet(src.ip,ip,src.mask);
+  if(ip===src.ip)return {kind:'ok',ip,ttl:128};
+  if(ip==='192.168.50.1'){return (local||gwOk)?{kind:'ok',ip,ttl:64,t:'1ms'}:{kind:'gen',ip}}
+  const tgt=MACH.map(k=>w.m[k]).find(x=>x.id!==m.id&&eff(x).ip===ip);
+  if(tgt){
+    if(!local&&!gwOk)return {kind:'gen',ip};
+    if(tgt.kind==='srv'&&tgt.fwIcmp&&tgt.session!==null)return {kind:'ok',ip,ttl:128};
+    return {kind:'timeout',ip};
+  }
+  if(ip.startsWith('192.168.50.')){return (local||gwOk)?{kind:'timeout',ip}:{kind:'gen',ip}}
+  return gwOk?{kind:'ok',ip,ttl:117,t:'14ms'}:{kind:'gen',ip};
+}
+function pingLines(w,m,target){
+  const r=pingResult(w,m,target);
+  if(r.kind==='nohost')return [`La solicitud de ping no pudo encontrar el host ${target}. Compruebe el nombre y vuelva a intentarlo.`];
+  if(r.kind==='bad')return [`La solicitud de ping no pudo encontrar el host ${target}. Compruebe el nombre y vuelva a intentarlo.`];
+  const L=['',`Haciendo ping a ${r.ip} con 32 bytes de datos:`];
+  if(r.kind==='ok'){
+    for(let i=0;i<4;i++)L.push(`Respuesta desde ${r.ip}: bytes=32 ${r.t?'tiempo='+r.t:'tiempo<1m'} TTL=${r.ttl}`);
+    const t=r.t?parseInt(r.t):0;
+    L.push('',`Estadísticas de ping para ${r.ip}:`,'    Paquetes: enviados = 4, recibidos = 4, perdidos = 0','    (0% perdidos),','Tiempos aproximados de ida y vuelta en milisegundos:',`    Mínimo = ${t}ms, Máximo = ${t}ms, Media = ${t}ms`);
+  }else if(r.kind==='gen'){
+    for(let i=0;i<4;i++)L.push('PING: error en la transmisión. Error general.');
+    L.push('',`Estadísticas de ping para ${r.ip}:`,'    Paquetes: enviados = 4, recibidos = 0, perdidos = 4','    (100% perdidos),');
+  }else{
+    for(let i=0;i<4;i++)L.push('Tiempo de espera agotado para esta solicitud.');
+    L.push('',`Estadísticas de ping para ${r.ip}:`,'    Paquetes: enviados = 4, recibidos = 0, perdidos = 4','    (100% perdidos),');
+  }
+  return L;
+}
+const normCmd=c=>String(c||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/^ipconfig\/all$/,'ipconfig /all');
+function runCmd(w,m,win,raw){
+  const c=normCmd(raw);
+  win.lines.push(promptOf(m)+raw);
+  let out=[];
+  if(c==='cls'){win.lines=[];return}
+  if(c==='')return;
+  if(c==='ipconfig')out=ipconfigLines(m,false);
+  else if(c==='ipconfig /all')out=ipconfigLines(m,true);
+  else if(/^ping \S+$/.test(c)){const t=raw.trim().split(/\s+/)[1];out=pingLines(w,m,t);
+    const r=pingResult(w,m,t);if(r.kind==='ok'&&r.ip==='192.168.50.10')w.flags['ping10_'+m.id]=true;}
+  else if(/^nslookup( \S+)?$/.test(c)){
+    const d=eff(m).dns[0]||'';
+    out=d==='192.168.50.10'?['DNS request timed out.','    timeout was 2 seconds.','Servidor:  UnKnown',`Address:  ${d}`,'','DNS request timed out.','    timeout was 2 seconds.','*** Se agotó el tiempo de espera de la solicitud a UnKnown']
+      :['Servidor:  UnKnown',`Address:  ${d}`,'',`*** UnKnown no encuentra ${raw.trim().split(/\s+/)[1]||''}: Non-existent domain`];
+  }
+  else if(c==='gpupdate /force')out=['Actualizando directiva...','','La actualización de la directiva de equipo se completó correctamente.','Se completó correctamente la actualización de la directiva de usuario.'];
+  else if(c==='gpresult /r')out=['',`INFORMACIÓN: el usuario "${m.name.toLowerCase()}\\${m.user.toLowerCase()}" no tiene datos de RSoP.`];
+  else out=[`"${raw.trim().split(/\s+/)[0]}" no se reconoce como un comando interno o externo,`,'programa o archivo por lotes ejecutable.'];
+  win.lines.push(...out,'');
+  if(win.lines.length>220)win.lines=win.lines.slice(-220);
+}
+
+/* ---------------------------------------------------------------------
+   Reglas del firewall
+   --------------------------------------------------------------------- */
+const FWR=[
+ ['remlog','Administración remota de registro de eventos (RPC)','Todo',0],
+ ['remsvc','Administración remota de servicios (RPC)','Todo',0],
+ ['winrm','Administración remota de Windows (HTTP de entrada)','Todo',1],
+ ['icmp4','Compartir archivos e impresoras (petición de eco: ICMPv4 de entrada)','Todo',0],
+ ['icmp6','Compartir archivos e impresoras (petición de eco: ICMPv6 de entrada)','Todo',0],
+ ['smb','Compartir archivos e impresoras (SMB de entrada)','Todo',0],
+ ['msdtc','Coordinador de transacciones distribuidas (TCP de entrada)','Todo',0],
+ ['nbname','Detección de redes (NB-Name de entrada)','Todo',0],
+ ['rdp','Escritorio remoto: modo de usuario (TCP de entrada)','Todo',0],
+ ['wmi','Instrumental de administración de Windows (WMI de entrada)','Todo',0],
+ ['dhcp','Redes básicas: DHCP (DHCP-entrada)','Todo',1],
+ ['dest6','Redes básicas: destino inaccesible (ICMPv6 de entrada)','Todo',1],
+ ['ipv6','Redes básicas: IPv6 (IPv6 de entrada)','Todo',1]];
+const ruleOn=(m,k)=>k==='icmp4'?m.fwIcmp:!!FWR.find(r=>r[0]===k)[3];
+
+/* ---------------------------------------------------------------------
+   Manejadores (cada data-t hace lo mismo en la parte guiada y en la libre)
+   Devuelven false si la opción no está disponible en el simulador.
+   --------------------------------------------------------------------- */
+function curM(){return W.view!=='NET'?W.m[W.view]:null}
+function nameValid(n){return /^[A-Za-z0-9-]{1,15}$/.test(n)&&!/^\d+$/.test(n)&&!/^-|-$/.test(n)}
+const H={
+  'bar.back':()=>{const m=curM();closeMenus(m);W.view='NET'},
+  /* pantalla de bloqueo */
+  'ls.cad':m=>{m.screen='login'},
+  'ls.go':(m,p)=>{if(p&&p.pass===PW)login(m);else m.lsErr=true},
+  'ls.ok':m=>{m.lsErr=false},
+  /* barra de tareas e Inicio */
+  'tb.start':m=>{const o=m.start;closeMenus(m);m.start=!o},
+  'tb.sm':m=>{closeMenus(m);openW(m,'sm',getW(m,'sm')?{}:{page:'panel'})},
+  'tb.cmd':m=>{closeMenus(m);openCmd(m)},
+  'start.settings':m=>{closeMenus(m);openW(m,'set',getW(m,'set')?{}:{page:'sistema'})},
+  'start.cmd':m=>{closeMenus(m);openCmd(m)},
+  'start.sm':m=>{closeMenus(m);openW(m,'sm',getW(m,'sm')?{}:{page:'panel'})},
+  'start.power':m=>{m.pwr=!m.pwr},
+  'start.restart':m=>{closeMenus(m);restart(m);liveReboot(m)},
+  'desk':m=>{closeMenus(m)},
+  /* Administrador del servidor */
+  'sm.nav.panel':m=>{closeMenus(m);getW(m,'sm').page='panel'},
+  'sm.nav.local':m=>{closeMenus(m);getW(m,'sm').page='local'},
+  'sm.nav.all':m=>{closeMenus(m);getW(m,'sm').page='all'},
+  'sm.tools':m=>{const o=m.menu==='tools';closeMenus(m);if(!o)m.menu='tools'},
+  'sm.manage':m=>{const o=m.menu==='manage';closeMenus(m);if(!o)m.menu='manage'},
+  'tool.fw':m=>{closeMenus(m);openW(m,'fw',getW(m,'fw')?{}:{node:'root',sel:null})},
+  'sm.local.name':m=>{closeMenus(m);if(!getW(m,'sys'))openW(m,'sys',{});else openW(m,'sys')},
+  'sm.local.eth':m=>{closeMenus(m);openW(m,'ncpa',getW(m,'ncpa')?{}:{sel:false})},
+  /* Propiedades del sistema */
+  'sys.change':m=>{openW(m,'ren',{})},
+  'sys.ok':m=>{sysClose(m)},
+  'sys.close':m=>{sysClose(m)},
+  'ren.ok':(m,p)=>{
+    const n=String((p&&p.name)!=null?p.name:m.name).trim().toUpperCase();
+    const r=getW(m,'ren');
+    if(!nameValid(n)){r.err='El nombre del equipo solo puede tener letras, números y guiones (máximo 15).';return}
+    if(n===(m.pend||m.name)){closeW(m,'ren');return}
+    m.pend=n;logOp(['ren',m.id,n]);closeW(m,'ren');openW(m,'msg',{});
+  },
+  'ren.cancel':m=>closeW(m,'ren'),
+  'msg.ok':m=>closeW(m,'msg'),
+  'rst.now':m=>{closeW(m,'rst');restart(m);liveReboot(m)},
+  'rst.later':m=>closeW(m,'rst'),
+  /* Conexiones de red */
+  'ncpa.eth':(m,p,o)=>{const w=getW(m,'ncpa');closeMenus(m);w.sel=true;
+    if(o&&o.ctx)m.ctx={win:'ncpa',kind:'ncpa',x:WDEF.ncpa.x+280,y:WDEF.ncpa.y+170}},
+  'ctx.props':m=>{m.ctx=null;openW(m,'eth',getW(m,'eth')?{}:{sel:null,changed:false})},
+  /* Propiedades de Ethernet */
+  'eth.props':m=>{const e=getW(m,'eth');if(e.sel!=='ipv4'&&e.sel!=='ipv6')return false;if(e.sel==='ipv6')return false;
+    const n=m.net;openW(m,'ip4',{mode:n.dhcp?'auto':'manual',dns:(n.dhcp&&!n.dnsManual)?'auto':'manual',draft:n.dhcp?{}:{ip:n.ip,mask:n.mask,gw:n.gw,dns1:n.dns1,dns2:n.dns2},err:''})},
+  'eth.ok':m=>{closeW(m,'eth')},
+  'eth.cancel':m=>{closeW(m,'eth')},
+  /* TCP/IPv4 */
+  'ip4.auto':m=>{const w=getW(m,'ip4');w.mode='auto'},
+  'ip4.manual':m=>{const w=getW(m,'ip4');w.mode='manual';w.dns='manual'},
+  'ip4.dnsauto':m=>{const w=getW(m,'ip4');if(w.mode==='auto')w.dns='auto'},
+  'ip4.dnsmanual':m=>{const w=getW(m,'ip4');w.dns='manual'},
+  'ip4.ok':(m,p)=>{
+    const w=getW(m,'ip4');p=p||{};
+    if(w.mode==='auto'){applyNet(m,{dhcp:true,dnsManual:w.dns==='manual',dns1:normIP(p.dns1)||'',dns2:normIP(p.dns2)||''});}
+    else{
+      const v={ip:normIP(p.ip),mask:normIP(p.mask),gw:normIP(p.gw),dns1:normIP(p.dns1),dns2:normIP(p.dns2)};
+      if(!v.ip){w.err='Escriba una dirección IP válida.';return}
+      if(!v.mask||!validMask(v.mask)){w.err='La máscara de subred no es válida.';return}
+      if(v.gw===null||v.dns1===null||v.dns2===null){w.err='Alguna de las direcciones no es válida.';return}
+      applyNet(m,{dhcp:false,dnsManual:true,ip:v.ip,mask:v.mask,gw:v.gw||'',dns1:v.dns1||'',dns2:v.dns2||''});
+    }
+    closeW(m,'ip4');const e=getW(m,'eth');if(e)e.changed=true;
+  },
+  'ip4.cancel':m=>closeW(m,'ip4'),
+  /* Firewall */
+  'fw.root':m=>{const w=getW(m,'fw');closeMenus(m);w.node='root';w.sel=null},
+  'fw.in':m=>{const w=getW(m,'fw');closeMenus(m);w.node='in';w.sel=null},
+  'fw.out':m=>{const w=getW(m,'fw');closeMenus(m);w.node='out';w.sel=null},
+  'ctx.fw.enable':m=>{const k=m.ctx&&m.ctx.rule;m.ctx=null;if(k==='icmp4')setFw(m,true);else return false},
+  'ctx.fw.disable':m=>{const k=m.ctx&&m.ctx.rule;m.ctx=null;if(k==='icmp4')setFw(m,false);else return false},
+  'fwa.enable':m=>{const w=getW(m,'fw');if(w.sel==='icmp4')setFw(m,true);else return false},
+  'fwa.disable':m=>{const w=getW(m,'fw');if(w.sel==='icmp4')setFw(m,false);else return false},
+  /* Configuración de Windows 11 */
+  'set.sys.info':m=>{getW(m,'set').page='info'},
+  'set.info.rename':m=>{openW(m,'ren11',{stage:'input',err:''})},
+  'set.sys.rename':m=>{openW(m,'ren11',{stage:'input',err:''})},
+  'ren11.next':(m,p)=>{
+    const w=getW(m,'ren11');const n=String((p&&p.name)||'').trim();
+    if(!nameValid(n)){w.err='Usa solo letras, números y guiones (sin espacios), hasta 15 caracteres.';return}
+    m.pend=n.toUpperCase();logOp(['ren',m.id,m.pend]);w.stage='restart';w.err='';
+  },
+  'ren11.cancel':m=>closeW(m,'ren11'),
+  'ren11.now':m=>{closeW(m,'ren11');restart(m);liveReboot(m)},
+  'ren11.later':m=>closeW(m,'ren11'),
+  'set.red.eth':m=>{getW(m,'set').page='eth'},
+  'set.eth.ipedit':m=>{openIpe(m,'ip')},
+  'set.eth.dnsedit':m=>{openIpe(m,'dns')},
+  'ipe.mode':m=>{const w=getW(m,'ipe');w.drop=!w.drop},
+  'ipe.opt.dhcp':m=>{const w=getW(m,'ipe');w.mode='dhcp';w.drop=false},
+  'ipe.opt.manual':m=>{const w=getW(m,'ipe');w.mode='manual';w.drop=false},
+  'ipe.v4':m=>{const w=getW(m,'ipe');w.v4=!w.v4},
+  'ipe.save':(m,p)=>{
+    const w=getW(m,'ipe');p=p||{};
+    if(w.mode==='dhcp'){if(w.kind==='dns')applyNet(m,Object.assign({},m.net,{dnsManual:false,dns1:'',dns2:''}));else applyNet(m,{dhcp:true,dnsManual:false});closeW(m,'ipe');return}
+    if(!w.v4){w.err='Activa IPv4 para escribir la configuración.';return}
+    const v={ip:normIP(p.ip),mask:normIP(p.mask),gw:normIP(p.gw),dns1:normIP(p.dns1),dns2:normIP(p.dns2)};
+    if(w.kind==='dns'){
+      if(v.dns1===null||v.dns2===null||!v.dns1){w.err='Escribe un servidor DNS válido.';return}
+      applyNet(m,Object.assign({},m.net,{dnsManual:true,dns1:v.dns1,dns2:v.dns2||''}));closeW(m,'ipe');return;
+    }
+    if(!v.ip){w.err='Escribe una dirección IP válida.';return}
+    if(!v.mask||!validMask(v.mask)){w.err='Escribe una máscara de subred válida.';return}
+    if(v.gw===null||v.dns1===null||v.dns2===null){w.err='Alguna de las direcciones no es válida.';return}
+    applyNet(m,{dhcp:false,dnsManual:true,ip:v.ip,mask:v.mask,gw:v.gw||'',dns1:v.dns1||'',dns2:v.dns2||''});closeW(m,'ipe');
+  },
+  'ipe.cancel':m=>closeW(m,'ipe'),
+  /* cmd */
+  'cmd.in':(m,p)=>{const w=getW(m,'cmd');if(!w)return;runCmd(W,m,w,(p&&p.cmd)||'')}
+};
+function sysClose(m){closeW(m,'sys');if(m.pend)openW(m,'rst',{})}
+function openCmd(m){const w=getW(m,'cmd');if(w){openW(m,'cmd');return}openW(m,'cmd',{lines:cmdHeader()})}
+function openIpe(m,kind){
+  const n=m.net;
+  openW(m,'ipe',{kind,mode:(kind==='dns'?(n.dnsManual?'manual':'dhcp'):(n.dhcp?'dhcp':'manual')),v4:kind==='dns'?n.dnsManual:!n.dhcp,drop:false,err:'',
+    draft:{ip:n.ip||'',mask:n.mask||'',gw:n.gw||'',dns1:n.dns1||'',dns2:n.dns2||''}});
+}
+/* manejadores por prefijo */
+const PH=[
+  ['dev.',(m,t)=>{const id=t.slice(4);if(W.planMode||!W.m[id])return 'noop';W.view=id}],
+  ['win.close.',(m,t)=>{const id=t.slice(10);if(id==='ren')return H['ren.cancel'](m);if(id==='ip4')return H['ip4.cancel'](m);if(id==='sys')return sysClose(m);closeW(m,id)}],
+  ['win.min.',(m,t)=>{const w=getW(m,t.slice(8));if(w)w.min=true}],
+  ['win.max.',(m,t)=>{const w=getW(m,t.slice(8));if(w)w.max=!w.max}],
+  ['tb.win.',(m,t)=>{const id=t.slice(7);const w=getW(m,id);if(!w)return;const top=topW(m);if(top===w&&!w.min)w.min=true;else openW(m,id)}],
+  ['eth.item.',(m,t)=>{const w=getW(m,'eth');w.sel=t.slice(9)}],
+  ['fw.rule.',(m,t,o)=>{const w=getW(m,'fw');closeMenus(m);w.sel=t.slice(8);
+    if(o&&o.ctx){const i=FWR.findIndex(r=>r[0]===w.sel);m.ctx={win:'fw',kind:'fw',rule:w.sel,x:WDEF.fw.x+560,y:WDEF.fw.y+196+i*29}}}],
+  ['set.nav.',(m,t)=>{const s=getW(m,'set');const k=t.slice(8);s.page=k==='sistema'?'sistema':k==='red'?'red':'other:'+k}],
+  ['fld.',()=>'noop']
+];
+function findH(t){if(H[t])return H[t];for(const [p,f] of PH)if(t.startsWith(p))return f;return null}
+/* Ejecuta una acción. Devuelve 'na' si no está disponible. */
+function dispatch(t,payload,opts){
+  const m=curM();
+  const f=findH(t);
+  if(!f)return 'na';
+  const r=H[t]?f(m,payload,opts||{}):f(m,t,opts||{});
+  if(r===false)return 'na';
+  return 'ok';
+}
+
+/* ---------------------------------------------------------------------
+   Pasos de los apartados guiados
+   --------------------------------------------------------------------- */
+const F={
+  ip:(f,label,v,extra)=>Object.assign({f,label,v,kind:'ip'},extra||{}),
+  empty:(f,label,extra)=>Object.assign({f,label,v:'',kind:'ip'},extra||{}),
+  txt:(f,label,v)=>({f,label,v,kind:'text'}),
+  pass:{f:'pass',label:'Contraseña',v:PW,kind:'pass'}
+};
+const V=(on,text,x)=>Object.assign({on,act:{type:'view'},text},x||{});
+const C=(on,t,todo,text,x)=>Object.assign({on,act:{type:'click',t},todo,text},x||{});
+const VIA=(on,via,t,todo,text)=>({on,act:{type:'click',t,via},todo,text});
+const OPEN=(id,todo,text)=>({on:'NET',act:{type:'open',t:'dev.'+id},todo,text});
+const CTX=(on,obj,t,todo,text)=>({on,act:{type:'context',obj,t},todo,text});
+const FILL=(on,fields,confirm,then,text,x)=>Object.assign({on,act:{type:'fill',fields,confirm,then},text},x||{});
+const CMD=(on,cmd,text)=>({on,act:{type:'cmd',cmd},text});
+const ASK=(text,q,opts)=>({on:'NET',act:{type:'ask'},text,q,opts});
+
+const WRONG_DNS={
+  dns1:{'8.8.8.8':'Con 8.8.8.8 los equipos preguntarían a Internet por rivera.local y no encontrarían el controlador. El DNS es el servidor: 192.168.50.10.',
+        '192.168.50.1':'El router no sabe nada del dominio. El DNS preferido es el servidor: 192.168.50.10.'},
+  dns2:{'8.8.8.8':'Deja vacío el alternativo. Con 8.8.8.8 ahí, el equipo puede acabar preguntando a Internet por rivera.local y no encontrar el controlador.',
+        '192.168.50.1':'Deja vacío el alternativo: el router no conoce el dominio.'}
+};
+
+const B1=[
+ V('NET','<b>La red de Talleres Rivera es 192.168.50.0/24.</b> Los tres primeros números (192.168.50) indican la red y el último identifica a cada equipo, del 1 al 254. Abajo tienes la red dibujada como una regla.',{pre:w=>{w.plan.show=true}}),
+ V('NET','<b>Ahora todos reciben la IP por DHCP</b>: el router se la presta y podría cambiar. Fíjate en que debajo de cada equipo pone «DHCP» en amarillo.'),
+ C('NET','dev.R1','Pulsa el router <b>R1</b>','<b>La puerta de enlace es el router.</b> Es la salida de la red hacia Internet y ocupa la primera dirección: la .1.',{apply:w=>{w.plan.gw=true}}),
+ C('NET','dev.SRV','Pulsa el servidor <b>WIN-4K2J9QX7T1B</b>','<b>El servidor irá en la .10, con IP fija.</b> El principio de la red se reserva para los equipos que dan servicio.',{apply:w=>{w.plan.srv=true}}),
+ ASK('<b>Antes de seguir, una pregunta.</b> Piensa en qué hará el servidor en el dominio.','¿Por qué el servidor necesita una IP fija?',[
+   {id:'a',t:'Porque los clientes lo buscarán siempre en la misma dirección: será su DNS.',ok:true},
+   {id:'b',t:'Porque con DHCP la red va más lenta.',why:'DHCP no hace la red más lenta: solo reparte direcciones al arrancar. El problema es que la dirección puede cambiar.'},
+   {id:'c',t:'Porque Windows Server no puede usar DHCP.',why:'Sí puede: ahora mismo lo está usando. El problema es que su dirección podría cambiar.'}]),
+ C('NET','dev.PC1','Pulsa el cliente <b>DESKTOP-7Q3MZ8K</b>','<b>Los clientes, desde la .101.</b> Este PC será PC-01, con la .101, y PC-02 llevará la .102. Así, con ver la IP ya sabes qué tipo de equipo es.',{apply:w=>{w.plan.cli=true}}),
+ ASK('<b>Siguiendo el plan…</b>','Llega un tercer PC para la Oficina. ¿Qué IP le das?',[
+   {id:'a',t:'192.168.50.103',ok:true},
+   {id:'b',t:'192.168.50.10',why:'Es la del servidor: dos equipos con la misma IP chocan.'},
+   {id:'c',t:'192.168.50.1',why:'Es la del router, la puerta de enlace.'},
+   {id:'d',t:'192.168.50.255',why:'La .255 es la dirección de difusión de la red: no se puede dar a un equipo.'}]),
+ ASK('<b>La máscara</b> indica qué parte de la IP es la red.','¿Qué máscara de subred llevan todos los equipos?',[
+   {id:'a',t:'255.255.255.0',ok:true},
+   {id:'b',t:'255.255.0.0',why:'Esa máscara es la de una red /16, mucho más grande que la de la empresa: el equipo creería que 192.168.0.0 a 192.168.255.255 es su red.'},
+   {id:'c',t:'255.255.255.255',why:'Esa máscara dejaría al equipo solo, sin red.'}]),
+ ASK('<b>El DNS será el servidor.</b> Cuando instales Active Directory, el servidor hará también de DNS del dominio.','¿Qué servidor DNS pondrán los clientes?',[
+   {id:'a',t:'192.168.50.10 (el servidor)',ok:true},
+   {id:'b',t:'8.8.8.8',why:'Un DNS de Internet no conoce el dominio rivera.local: los clientes no encontrarían el controlador.'},
+   {id:'c',t:'192.168.50.1 (el router)',why:'El router tampoco sabe nada del dominio. El DNS del dominio será el servidor.'}],),
+ V('NET','<b>El plan completo:</b> router en la .1, servidor en la .10, clientes desde la .101, máscara 255.255.255.0 y como DNS solo 192.168.50.10. En los apartados siguientes lo configurarás en cada equipo.',{pre:w=>{w.plan.dns=true;w.plan.mask=true}})
+];
+B1[7].apply=w=>{w.plan.mask=true};
+B1[8].apply=w=>{w.plan.dns=true};
+const B1_END='Ya tienes el <b>plan de direcciones</b>: puerta de enlace en la .1, servidor con IP fija en la .10, clientes desde la .101 y el servidor como único DNS. Ahora toca configurarlo en el servidor.';
+
+const B2=[
+ OPEN('SRV','Pulsa el servidor <b>WIN-4K2J9QX7T1B</b>','<b>El servidor recién instalado</b> tiene un nombre aleatorio y la IP por DHCP. Vas a dejarlo como dice el plan.'),
+ C('SRV','sm.nav.local','Pulsa <b>Servidor local</b> en el panel izquierdo','<b>Administrador del servidor</b> se abre solo al iniciar sesión. En «Servidor local» están el nombre y la red del equipo.'),
+ C('SRV','sm.local.name','Pulsa el nombre <b>WIN-4K2J9QX7T1B</b>, junto a «Nombre de equipo»','<b>Los valores en azul son enlaces.</b> El del nombre del equipo abre «Propiedades del sistema».'),
+ C('SRV','sys.change','Pulsa <b>Cambiar…</b>','<b>Propiedades del sistema</b> muestra el nombre completo del equipo y si está en un grupo de trabajo o en un dominio.'),
+ FILL('SRV',[F.txt('name','Nombre de equipo','SRV-DC01')],'ren.ok','y pulsa <b>Aceptar</b>.','<b>Un nombre que se entienda:</b> SRV indica que es un servidor y DC, que será el controlador de dominio. Deja «Grupo de trabajo» como está.'),
+ C('SRV','msg.ok','Pulsa <b>Aceptar</b>','<b>Windows avisa</b> de que el nombre nuevo no se aplicará hasta reiniciar.'),
+ C('SRV','sys.close','Pulsa <b>Cerrar</b>','<b>El botón Cancelar ahora pone Cerrar</b>, y abajo aparece el aviso del reinicio pendiente.'),
+ C('SRV','rst.now','Pulsa <b>Reiniciar ahora</b>','<b>Reinicia ya</b>, para que el servidor arranque con su nombre definitivo.'),
+ C('SRV','ls.cad','Pulsa el botón <b>Ctrl+Alt+Supr</b>','<b>En Windows Server</b> hay que pulsar Ctrl+Alt+Supr para desbloquear. Aquí es un botón, para no interferir con tu teclado.'),
+ FILL('SRV',[F.pass],'ls.go','y pulsa la flecha <b>→</b> o Enter.','<b>Inicia sesión como Administrador</b>, con la contraseña del administrador local.'),
+ C('SRV','sm.nav.local','Pulsa <b>Servidor local</b>','<b>Ya has iniciado sesión</b> y el Administrador del servidor se ha vuelto a abrir. Entra otra vez en «Servidor local».'),
+ C('SRV','sm.local.eth','Pulsa el enlace de <b>Ethernet</b> («Dirección IPv4 asignada por DHCP…»)','<b>El nombre ya es SRV-DC01.</b> Pero la red sigue por DHCP y su IP podría cambiar. El enlace de Ethernet abre las conexiones de red.'),
+ CTX('SRV','ncpa.eth','ctx.props','Clic derecho en <b>Ethernet</b> › <b>Propiedades</b>','<b>Conexiones de red</b> muestra las tarjetas de red del equipo. Este servidor tiene una: Ethernet.'),
+ C('SRV','eth.item.ipv4','Pulsa <b>Protocolo de Internet versión 4 (TCP/IPv4)</b>','<b>La lista</b> son los protocolos que usa la tarjeta. La dirección IP es cosa de IPv4.'),
+ C('SRV','eth.props','Pulsa <b>Propiedades</b>','<b>Con IPv4 seleccionado</b>, el botón Propiedades abre su configuración.'),
+ C('SRV','ip4.manual','Marca <b>Usar la siguiente dirección IP</b>','<b>Ahora está en automático (DHCP).</b> Al pasar a manual, Windows pasa también el DNS a manual.'),
+ FILL('SRV',[F.ip('ip','Dirección IP','192.168.50.10'),F.ip('mask','Máscara de subred','255.255.255.0'),F.ip('gw','Puerta de enlace predeterminada','192.168.50.1'),F.ip('dns1','Servidor DNS preferido','192.168.50.10'),F.empty('dns2','Servidor DNS alternativo')],'ip4.ok','y pulsa <b>Aceptar</b>.',
+   '<b>Fíjate en el DNS preferido:</b> es su propia IP. El servidor será el DNS del dominio, así que se pregunta a sí mismo.',{wrong:WRONG_DNS}),
+ C('SRV','eth.ok','Pulsa <b>Aceptar</b> en «Propiedades de Ethernet»','<b>El cambio se aplica a la tarjeta</b> cuando aceptas también esta ventana.'),
+ C('SRV','win.close.ncpa','Cierra <b>Conexiones de red</b> con la <b>✕</b>','<b>Ya está aplicado.</b> Cierra esta ventana para volver al Administrador del servidor.'),
+ V('SRV','<b>Comprobación.</b> En «Servidor local» ya aparecen el nombre <b>SRV-DC01</b> y la IP fija <b>192.168.50.10</b>. Arriba, la barra del equipo también muestra la IP nueva.')
+];
+const B2_END='El servidor ya se llama <b>SRV-DC01</b> y tiene IP fija <b>192.168.50.10</b>, con él mismo como DNS. Siguiente: el cliente.';
+
+const B3=[
+ OPEN('PC1','Pulsa el cliente <b>DESKTOP-7Q3MZ8K</b>','<b>El cliente recién instalado</b> también tiene un nombre aleatorio y la IP por DHCP. Ya tiene abierta una sesión con la cuenta local «Usuario».'),
+ VIA('PC1',['tb.start'],'start.settings','Pulsa <b>Inicio</b> › <b>Configuración</b>','<b>En Windows 11</b> casi todo se configura desde la aplicación Configuración.'),
+ C('PC1','set.sys.info','Pulsa <b>Información</b>, al final de la lista de Sistema','<b>Sistema › Información</b> muestra las características del equipo y su nombre.'),
+ C('PC1','set.info.rename','Pulsa <b>Cambiar el nombre de este equipo</b>','<b>«Nombre del dispositivo»</b> es el nombre del equipo en la red.'),
+ FILL('PC1',[F.txt('name','Nombre nuevo','PC-01')],'ren11.next','y pulsa <b>Siguiente</b>.','<b>El nombre sigue el plan:</b> PC-01. Puede llevar letras, números y guiones, sin espacios.'),
+ C('PC1','ren11.now','Pulsa <b>Reiniciar ahora</b>','<b>Como en el servidor</b>, el nombre nuevo se aplica al reiniciar.'),
+ FILL('PC1',[F.pass],'ls.go','y pulsa la flecha <b>→</b> o Enter.','<b>Inicia sesión con «Usuario».</b> La contraseña se escribe debajo del nombre.'),
+ VIA('PC1',['tb.start'],'start.settings','Pulsa <b>Inicio</b> › <b>Configuración</b>','<b>Ahora, la red.</b> Vuelve a abrir Configuración.'),
+ C('PC1','set.nav.red','Pulsa <b>Red e Internet</b> en el panel izquierdo','<b>El nombre ya es PC-01</b>: míralo arriba, en la barra del equipo. La red se configura en «Red e Internet».'),
+ C('PC1','set.red.eth','Pulsa <b>Ethernet</b>','<b>El PC está conectado por cable</b>, así que la tarjeta que hay que configurar es Ethernet.'),
+ C('PC1','set.eth.ipedit','Pulsa <b>Editar</b> junto a «Asignación de IP»','<b>Asignación de IP: Automático (DHCP).</b> Vas a cambiarla a manual.'),
+ VIA('PC1',['ipe.mode'],'ipe.opt.manual','Abre el desplegable y elige <b>Manual</b>','<b>Automático (DHCP) o Manual.</b> Los equipos del dominio llevan IP fija, según el plan.'),
+ C('PC1','ipe.v4','Activa el interruptor <b>IPv4</b>','<b>En manual, IPv4 e IPv6 se configuran por separado.</b> Solo usarás IPv4.'),
+ FILL('PC1',[F.ip('ip','Dirección IP','192.168.50.101'),F.ip('mask','Máscara de subred','255.255.255.0'),F.ip('gw','Puerta de enlace','192.168.50.1'),F.ip('dns1','DNS preferido','192.168.50.10'),F.empty('dns2','DNS alternativo')],'ipe.save','y pulsa <b>Guardar</b>.',
+   '<b>DNS preferido: el servidor.</b> Deja vacío el alternativo: poner 8.8.8.8 ahí es el fallo más típico al unir equipos al dominio.',{wrong:WRONG_DNS}),
+ V('PC1','<b>Comprobación.</b> La página de Ethernet muestra ahora «Asignación de IP: Manual», la IPv4 <b>192.168.50.101</b> y como servidor DNS <b>192.168.50.10</b>.')
+];
+const B3_END='PC-01 ya tiene su nombre y su IP fija <b>192.168.50.101</b>, con el servidor como único DNS. Falta comprobar que se ven.';
+
+const B4=[
+ OPEN('PC1','Pulsa <b>PC-01</b>','<b>Toca comprobar.</b> Lo primero es ver qué configuración tiene de verdad el equipo.'),
+ C('PC1','tb.cmd','Pulsa el icono del <b>Símbolo del sistema</b> en la barra de tareas','<b>El Símbolo del sistema</b> (cmd) solo lo usarás para comprobar: aquí no se configura nada.'),
+ CMD('PC1','ipconfig /all','<b>ipconfig /all</b> muestra toda la configuración IP de la tarjeta: nombre, IP, máscara, puerta de enlace, DNS y si usa DHCP.'),
+ V('PC1','<b>Repásalo:</b> «DHCP habilitado: no», la IPv4 192.168.50.101, la puerta de enlace .1 y como DNS solo 192.168.50.10. Todo según el plan.'),
+ CMD('PC1','ping 192.168.50.10','<b>ping</b> envía cuatro mensajes a otro equipo y espera respuesta. Prueba con el servidor.'),
+ C('PC1','bar.back','Pulsa <b>◀ Volver a la red</b>','<b>Tiempo de espera agotado.</b> Es normal: el firewall del servidor bloquea el ping entrante. La red está bien; hay que dejar pasar el ping.'),
+ OPEN('SRV','Pulsa <b>SRV-DC01</b>','<b>El firewall que bloquea es el del servidor</b>, así que el cambio se hace allí.'),
+ VIA('SRV',['sm.tools'],'tool.fw','Pulsa <b>Herramientas</b> › <b>Firewall de Windows Defender con seguridad avanzada</b>','<b>El menú Herramientas</b> reúne las consolas de administración del servidor.'),
+ C('SRV','fw.in','Pulsa <b>Reglas de entrada</b> en el árbol de la izquierda','<b>Por defecto se bloquea lo que entra</b> si ninguna regla lo permite. Las reglas de entrada deciden qué puede llegar al servidor.'),
+ CTX('SRV','fw.rule.icmp4','ctx.fw.enable','Clic derecho en <b>Compartir archivos e impresoras (petición de eco: ICMPv4 de entrada)</b> › <b>Habilitar regla</b>','<b>El ping usa ICMP</b> y su mensaje se llama «petición de eco». Las reglas con el icono gris están deshabilitadas.'),
+ C('SRV','bar.back','Pulsa <b>◀ Volver a la red</b>','<b>Regla habilitada:</b> ahora tiene el icono verde. Vuelve a PC-01 para repetir la prueba.'),
+ OPEN('PC1','Pulsa <b>PC-01</b>','<b>El Símbolo del sistema sigue abierto</b> donde lo dejaste.'),
+ CMD('PC1','ping 192.168.50.10','<b>Repite el ping.</b> Ahora el servidor debería contestar.'),
+ V('PC1','<b>Responde: 4 enviados, 4 recibidos.</b> PC-01 y el servidor se ven en la red. Ya está todo listo para instalar Active Directory.')
+];
+const B4_END='La red funciona: <b>ipconfig /all</b> confirma la configuración y <b>ping</b> llega al servidor después de habilitar la regla de eco ICMPv4 en su firewall.';
+
+/* ---------------------------------------------------------------------
+   Apartado 5 · Decide
+   --------------------------------------------------------------------- */
+const Q5=[
+ {type:'choice',scene:'dup',q:'Este es el <b>ipconfig /all</b> de PC-02. Sus usuarios dicen que «a veces no hay red». ¿Qué falla y cómo se arregla?',
+  opts:[{id:'a',t:'Su IP está repetida (es la de PC-01). Hay que darle la 192.168.50.102.',ok:true},
+        {id:'b',t:'La máscara está mal: hay que poner 255.255.0.0.',why:'255.255.255.0 es la máscara correcta. Fíjate en la palabra que aparece junto a la IPv4.'},
+        {id:'c',t:'Le falta la puerta de enlace.',why:'Tiene puerta de enlace (192.168.50.1). El problema está en la dirección IPv4: pone «Duplicado».'},
+        {id:'d',t:'Hay que activar DHCP.',why:'Los equipos del dominio llevan IP fija. Lo que pasa es que otro equipo ya usa esa IP.'}],
+  okText:'Windows detecta el conflicto, marca la IP como «Duplicado» y se pone una 169.254.x.x que no sirve. Cada equipo necesita su propia IP.'},
+ {type:'choice',scene:'mask',q:'Un compañero ha configurado así PC-02. ¿Qué falla?',
+  opts:[{id:'a',t:'La máscara: debe ser 255.255.255.0.',ok:true},
+        {id:'b',t:'La IP: no puede acabar en .102.',why:'La .102 es justo la que dice el plan para PC-02.'},
+        {id:'c',t:'El DNS: debe ser 8.8.8.8.',why:'El DNS de los equipos del dominio es el servidor, 192.168.50.10. Eso está bien.'},
+        {id:'d',t:'Nada, está todo bien.',why:'Compara la máscara con la del plan: 255.255.0.0 es la de una red mucho más grande.'}],
+  okText:'Con 255.255.0.0 el equipo cree que su red va de 192.168.0.0 a 192.168.255.255. Hay que poner la de la red: 255.255.255.0.'},
+ {type:'choice',scene:'gw',q:'PC-02 ve al servidor, pero <b>no puede navegar por Internet</b>. Mira su configuración: ¿qué falla?',
+  opts:[{id:'a',t:'La puerta de enlace es de otra red: debe ser 192.168.50.1.',ok:true},
+        {id:'b',t:'Falta el DNS alternativo 8.8.8.8.',why:'El alternativo va vacío. El problema es por dónde sale el equipo a Internet.'},
+        {id:'c',t:'La IP debería acabar en .1.',why:'La .1 es la del router. Un cliente no puede tenerla.'},
+        {id:'d',t:'La máscara debería ser 255.255.0.0.',why:'La máscara está bien. Compara la puerta de enlace con la IP del equipo.'}],
+  okText:'La puerta de enlace tiene que estar en la misma red que la IP: 192.168.50.1, el router R1.'},
+ {type:'choice',scene:'dnsr',q:'Cuando intentes unir este PC-01 al dominio, <b>no encontrará el controlador</b>. Mira su ipconfig /all: ¿por qué?',
+  opts:[{id:'a',t:'Su DNS es el router (192.168.50.1); debe ser el servidor, 192.168.50.10.',ok:true},
+        {id:'b',t:'Tiene DHCP habilitado.',why:'En la salida pone «DHCP habilitado: no». Fíjate en los servidores DNS.'},
+        {id:'c',t:'La puerta de enlace debería ser 192.168.50.10.',why:'La puerta de enlace es el router (.1). Lo que tiene que apuntar al servidor es el DNS.'},
+        {id:'d',t:'El nombre del equipo es incorrecto.',why:'El nombre PC-01 sigue el plan. El problema está en a quién pregunta los nombres.'}],
+  okText:'El router no sabe nada de rivera.local. El único DNS de los equipos del dominio es el servidor.'},
+ {type:'choice',scene:'srvdhcp',q:'Así está el <b>Servidor local</b> de un servidor que va a ser controlador de dominio. ¿Qué cambiarías antes de seguir?',
+  opts:[{id:'a',t:'Ponerle IP fija (192.168.50.10), con DNS 192.168.50.10.',ok:true},
+        {id:'b',t:'Nada: con DHCP también funciona.',why:'Si el router le cambia la IP, los clientes dejarán de encontrarlo. Un servidor siempre lleva IP fija.'},
+        {id:'c',t:'Cambiarle el nombre otra vez.',why:'El nombre ya es SRV-DC01. Mira la fila de Ethernet.'},
+        {id:'d',t:'Desactivar el firewall.',why:'El firewall no tiene nada que ver aquí. Fíjate en cómo obtiene la IP.'}],
+  okText:'Los clientes buscan el servidor siempre en la misma dirección; con DHCP podría cambiar.'},
+ {type:'task',title:'Tarea: arregla PC-02',
+  q:'Un compañero ha configurado la red de <b>PC-02</b> y algo ha hecho mal. Encuentra los fallos, corrígelos y compruébalo. Puedes abrir cualquier equipo.',
+  objs:[
+   {id:'o1',t:'PC-02 tiene la configuración IP del plan: IP 192.168.50.102, máscara de la red y puerta de enlace 192.168.50.1.',
+    pista:'En PC-02: Configuración › Red e Internet › Ethernet. Compara cada valor con el plan de direcciones (apartado 1).',
+    ok:w=>{const e=eff(w.m.PC2);return !e.dhcp&&e.ip==='192.168.50.102'&&e.mask==='255.255.255.0'&&e.gw==='192.168.50.1'}},
+   {id:'o2',t:'PC-02 usa como DNS solo el servidor.',
+    pista:'Revisa los dos campos de DNS. ¿A quién deben preguntar los equipos del dominio? ¿Hace falta un alternativo?',
+    ok:w=>{const e=eff(w.m.PC2);return e.dns.length===1&&e.dns[0]==='192.168.50.10'}},
+   {id:'o3',t:'Desde PC-02, el ping al servidor responde con la configuración ya corregida.',
+    pista:'Abre el Símbolo del sistema en PC-02 (barra de tareas) después de corregir lo anterior.',
+    ok:w=>!!w.flags.ping2ok}]}
+];
+const B5_END='Has diagnosticado los fallos de red más típicos y has dejado PC-02 bien configurado sin ayuda. En el siguiente archivo instalarás el controlador de dominio.';
+
+const BLOCKS=[
+ {id:1,name:'El plan de direcciones',phase:'guided',steps:B1,end:B1_END},
+ {id:2,name:'Configurar el servidor',phase:'guided',steps:B2,end:B2_END},
+ {id:3,name:'Configurar el cliente',phase:'guided',steps:B3,end:B3_END},
+ {id:4,name:'Comprobar la conectividad',phase:'guided',steps:B4,end:B4_END},
+ {id:5,name:'Decide',phase:'decide',qs:Q5,end:B5_END}
+];
+const total=b=>b.phase==='decide'?b.qs.length:b.steps.length;
+
+/* ---------------------------------------------------------------------
+   Estado
+   --------------------------------------------------------------------- */
+let S=freshState();
+let W=null, ov=null, animTok=0;
+let guideSide='right',guideMin=false,lastView=null,fb=null,completeSent=false,pistas={};
+function freshState(){const b={};BLOCKS.forEach(x=>b[x.id]=x.phase==='decide'?{step:0,max:0,log:[],done:[]}:{step:0,max:0});return {cur:1,b}}
+const blk=()=>BLOCKS[S.cur-1];
+const bs=()=>S.b[S.cur];
+function curStep(){const b=blk();if(b.phase!=='guided')return null;return b.steps[bs().step]||null}
+function curQ(){const b=blk();if(b.phase!=='decide')return null;return b.qs[bs().step]||null}
+const isTask=()=>{const q=curQ();return !!(q&&q.type==='task')};
+const freeMode=()=>isTask();
+
+function replayStep(st){
+  const a=st.act;
+  if(a.type==='click'||a.type==='open'){(a.via||[]).forEach(v=>dispatch(v));dispatch(a.t)}
+  else if(a.type==='context'){dispatch(a.obj,null,{ctx:true});dispatch(a.t)}
+  else if(a.type==='fill'){const p={};a.fields.forEach(f=>p[f.f]=f.v);dispatch(a.confirm,p)}
+  else if(a.type==='cmd'){dispatch('cmd.in',{cmd:a.cmd})}
+}
+function rebuild(){
+  const b=blk(),s=bs();
+  LOGGING=false;REPLAYING=true;
+  W=baseWorld(b.id);
+  if(b.phase==='guided'){
+    for(let i=0;i<s.step&&i<b.steps.length;i++){const st=b.steps[i];st.pre&&st.pre(W);replayStep(st);st.apply&&st.apply(W)}
+    const st=b.steps[s.step];if(st&&st.pre)st.pre(W);
+  }else{
+    const q=curQ();
+    if(q&&q.type==='task'){(s.log||[]).forEach(op=>applyOp(W,op))}
+  }
+  REPLAYING=false;LOGGING=isTask();
+}
+function save(){SIMHOST.save(JSON.stringify(S));reportProgress()}
+function reportProgress(){
+  let done=0,tot=0,all=true;
+  BLOCKS.forEach(b=>{const t=total(b),m=Math.min(S.b[b.id].max,t);done+=m;tot+=t;if(m<t)all=false});
+  SIMHOST.progress(tot?done/tot:0);
+  if(all){document.documentElement.setAttribute('data-sim-done','1');if(!completeSent){completeSent=true;SIMHOST.complete()}}
+  return {done,total:tot,all};
+}
+
+/* ---------------------------------------------------------------------
+   Iconos
+   --------------------------------------------------------------------- */
+const I={
+  srv:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" fill="#5b6b7f"/><rect x="7.5" y="5" width="9" height="2" rx="1" fill="#d6dde6"/><rect x="7.5" y="9" width="9" height="2" rx="1" fill="#d6dde6"/><circle cx="15.5" cy="18" r="1.3" fill="#4ec931"/></svg>`,
+  sm:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="15" rx="2" fill="#2b88d8"/><rect x="4" y="6" width="7" height="2" fill="#fff"/><rect x="4" y="10" width="11" height="2" fill="#fff" opacity=".8"/><path d="M8 21h8M12 18v3" stroke="#5d5d5d" stroke-width="2"/></svg>`,
+  folder:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M2 6.5Q2 5 3.5 5H9l2 2h9.5Q22 7 22 8.5V18q0 1.5-1.5 1.5h-17Q2 19.5 2 18z" fill="#f4c542"/><path d="M2 9h20v9q0 1.5-1.5 1.5h-17Q2 19.5 2 18z" fill="#ffd866"/></svg>`,
+  search:(s=20,c='#1a1a1a')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>`,
+  start:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 22 22"><rect x="1" y="1" width="9" height="9" rx="2" fill="#0067c0"/><rect x="12" y="1" width="9" height="9" rx="2" fill="#0067c0"/><rect x="1" y="12" width="9" height="9" rx="2" fill="#0067c0"/><rect x="12" y="12" width="9" height="9" rx="2" fill="#0067c0"/></svg>`,
+  cmd:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" fill="#1e1e1e"/><rect x="2" y="3" width="20" height="4" rx="2" fill="#5d5d5d"/><path d="M5 11l3 2-3 2" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M10 16h5" stroke="#fff" stroke-width="1.6"/></svg>`,
+  gear:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#5d5d5d" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
+  nic:(s=40)=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40"><rect x="4" y="8" width="32" height="20" rx="2" fill="#3b7dd8"/><rect x="8" y="12" width="24" height="12" fill="#cfe2ff"/><path d="M14 28v6M26 28v6M10 34h20" stroke="#5d5d5d" stroke-width="2.5"/></svg>`,
+  shield:(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="#c43b2c"/><path d="M12 4.2l6 2.3v4.6c0 3.9-2.6 7-6 8.7z" fill="#e8705f"/></svg>`,
+  rule:(on,s=16)=>on?`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#0f7b0f"/><path d="M4.5 8.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="1.8" fill="none"/></svg>`:`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#b5b5b5"/><path d="M4.5 8.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="1.8" fill="none" opacity=".7"/></svg>`,
+  info:(s=34)=>`<svg width="${s}" height="${s}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#0067c0"/><rect x="14.5" y="13" width="3" height="11" fill="#fff"/><circle cx="16" cy="9" r="2" fill="#fff"/></svg>`,
+  warn:(s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 2L1 21h22z" fill="#f8c33c"/><rect x="11" y="8" width="2" height="7" fill="#1a1a1a"/><circle cx="12" cy="18" r="1.2" fill="#1a1a1a"/></svg>`,
+  user:(s=26,c='#fff')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}"><circle cx="12" cy="8.5" r="4.2"/><path d="M4 20.5c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>`,
+  pcimg:(s=96)=>`<svg width="${s}" height="${s*0.7}" viewBox="0 0 96 68"><rect x="4" y="2" width="88" height="54" rx="4" fill="#1a1a1a"/><rect x="8" y="6" width="80" height="46" fill="url(#g1)"/><defs><linearGradient id="g1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#4f8ff7"/><stop offset="1" stop-color="#8e7cf0"/></linearGradient></defs><rect x="40" y="56" width="16" height="8" fill="#5d5d5d"/><rect x="28" y="63" width="40" height="4" rx="2" fill="#5d5d5d"/></svg>`,
+  arrow:`<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><path d="M2 8h11M9 4l4 4-4 4"/></svg>`,
+  close:`<svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.1"><path d="M0 0L10 10M10 0L0 10"/></svg>`,
+  minb:`<svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.1"><path d="M0 5h10"/></svg>`,
+  maxb:`<svg width="11" height="11" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.1"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg>`,
+  power:(c='#1a1a1a')=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>`,
+  net:(c='#1a1a1a')=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>`,
+  vol:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>`,
+  flag:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>`,
+  refresh:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>`
+};
+const setIc=k=>{const c={home:'#5d5d5d',sistema:'#0067c0',bt:'#0067c0',red:'#2b6cb0',pers:'#c25b00',apps:'#5d5d5d',cuentas:'#0f7b0f',hora:'#0067c0',juegos:'#5d5d5d',acc:'#0067c0',priv:'#5d5d5d',wu:'#0067c0'}[k]||'#5d5d5d';
+  return `<svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="${c}" opacity=".9"/><rect x="6" y="6" width="8" height="8" rx="2" fill="#fff" opacity=".85"/></svg>`};
+
+/* ---------------------------------------------------------------------
+   Vista de red
+   --------------------------------------------------------------------- */
+const PX={SRV:[190,245],PC1:[400,380],PC2:[680,380]};
+function pill(cx,y,text,kind){
+  const K={wg:['#2c2c33','#a6a6af','#3d3d46'],ok:['#1f3a1c','#8fe07a','#2f5a2a'],ad:['#1d2a3a','#9cc7ff','#2c4a6e']}[kind];
+  const w=Math.round(text.length*6.5+20);
+  return `<rect x="${cx-w/2}" y="${y}" width="${w}" height="19" rx="9.5" fill="${K[0]}" stroke="${K[2]}"/><text class="bdg" x="${cx}" y="${y+13.5}" text-anchor="middle" fill="${K[1]}">${text}</text>`;
+}
+function monitor(x,y){
+  return `<rect x="${x-38}" y="${y-28}" width="76" height="52" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>
+  <rect x="${x-32}" y="${y-22}" width="64" height="40" rx="2" fill="#1d3b5e"/>
+  <rect x="${x-18}" y="${y-14}" width="36" height="24" rx="2" fill="#4a90f0" opacity=".9"/><rect x="${x-18}" y="${y-14}" width="36" height="6" rx="2" fill="#9cc7ff"/>
+  <rect x="${x-6}" y="${y+24}" width="12" height="8" fill="#5a5a66"/><rect x="${x-20}" y="${y+32}" width="40" height="5" rx="2" fill="#5a5a66"/>`;
+}
+function netInteractive(){
+  const b=blk();
+  if(b.phase==='guided')return true;
+  return isTask();
+}
+function devLabel(id,x,y){
+  const m=W.m[id],e=eff(m);
+  return `<text x="${x}" y="${y}" text-anchor="middle" class="dname">${m.name}</text>
+    <text x="${x}" y="${y+17}" text-anchor="middle" class="dip ${e.dhcp?'dhcp':'fix'}">${e.dhcp?'DHCP':e.ip}</text>`;
+}
+function renderNet(){
+  const s=[],it=netInteractive(),plan=W.planMode;
+  s.push(`<line class="cable dash" x1="568" y1="140" x2="664" y2="84"/><line class="cable" x1="540" y1="162" x2="540" y2="231"/>`);
+  ['PC1','PC2'].forEach(p=>s.push(`<line class="cable" x1="540" y1="259" x2="${PX[p][0]}" y2="350"/>`));
+  s.push(`<line class="cable" x1="214" y1="245" x2="480" y2="245"/>`);
+  /* Internet */
+  const cx=712,cy=62;
+  s.push(`<path d="M${cx-56},${cy+20} C${cx-76},${cy+20} ${cx-72},${cy-6} ${cx-48},${cy-6} C${cx-46},${cy-30} ${cx-12},${cy-34} ${cx-2},${cy-14} C${cx+10},${cy-32} ${cx+46},${cy-28} ${cx+46},${cy-4} C${cx+72},${cy-4} ${cx+74},${cy+20} ${cx+52},${cy+20} Z" fill="#23232a" stroke="#4a4a55" stroke-width="2"/><text x="${cx}" y="${cy+10}" text-anchor="middle" class="dip" style="fill:#c8c8d0">Internet</text>`);
+  /* R1 */
+  const r1clk=plan&&it;
+  s.push(`<g class="${r1clk?'clk':''}" ${r1clk?'data-t="dev.R1"':''}><rect class="hl" x="494" y="128" width="92" height="46" rx="10"/>
+   <ellipse cx="540" cy="159" rx="36" ry="11" fill="#202027" stroke="#5a5a66" stroke-width="2"/><rect x="504" y="141" width="72" height="18" fill="#202027"/><path d="M504,141 v18 M576,141 v18" stroke="#5a5a66" stroke-width="2"/>
+   <ellipse cx="540" cy="141" rx="36" ry="11" fill="#2e2e36" stroke="#5a5a66" stroke-width="2"/><path d="M526,141 h28 M548,136 l6,5 -6,5 M532,146 l-6,-5" stroke="#9cc7ff" stroke-width="2" fill="none"/></g>
+   <text x="590" y="148" class="dname">R1</text><text x="590" y="165" class="dip">192.168.50.1</text>`);
+  /* SW1 */
+  let ports='';for(let i=0;i<8;i++)ports+=`<rect x="${490+i*12.5}" y="247" width="8" height="6" rx="1" fill="#4ec931" opacity="${i<4?.9:.25}"/>`;
+  s.push(`<rect x="480" y="231" width="120" height="28" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>${ports}<text x="612" y="251" class="dname">SW1</text>`);
+  /* Servidor */
+  const [sx,sy]=PX.SRV;
+  let slots='';for(let i=0;i<3;i++)slots+=`<rect x="${sx-15}" y="${sy-24+i*12}" width="30" height="6" rx="2" fill="#3c3c46"/>`;
+  s.push(`<g class="dev${it&&!plan?' open':''}${plan&&it?' clk':''}" ${it?'data-t="dev.SRV"':''}><rect class="hl" x="${sx-36}" y="${sy-44}" width="72" height="88" rx="10"/>
+    <rect x="${sx-23}" y="${sy-33}" width="46" height="66" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>${slots}<circle cx="${sx+12}" cy="${sy+22}" r="3.2" fill="#4ec931"/>
+    ${plan?'':`<text class="abrir" x="${sx}" y="${sy-52}" text-anchor="middle">Abrir pantalla</text>`}</g>${devLabel('SRV',sx,sy+56)}
+    <text x="${sx}" y="${sy+92}" text-anchor="middle" class="dip" style="font-size:12px">Windows Server 2025</text>`);
+  /* Clientes */
+  ['PC1','PC2'].forEach(p=>{const [x]=PX[p];
+    s.push(`<g class="dev${it&&!plan?' open':''}${plan&&it?' clk':''}" ${it?`data-t="dev.${p}"`:''}><rect class="hl" x="${x-48}" y="342" width="96" height="84" rx="10"/>${monitor(x,380)}
+      ${plan?'':`<text class="abrir" x="${x}" y="334" text-anchor="middle">Abrir pantalla</text>`}</g>${devLabel(p,x,442)}${pill(x,467,'Grupo de trabajo','wg')}`)});
+  if(W.planMode)s.push(planSVG());
+  $('#net').innerHTML=s.join('');
+  $('#net').setAttribute('viewBox',(guideSide==='left'&&!guideMin)?'-330 0 1200 640':'0 0 1200 640');
+  $('#netView').classList.toggle('dim',!!W.panel);
+}
+function planSVG(){
+  const p=W.plan;if(!p.show)return '';
+  const X=n=>60+n*(780/255);
+  let s=`<g class="pop"><rect x="40" y="512" width="820" height="122" rx="12" fill="#1c1c22" stroke="#2e2e35"/>
+    <text x="56" y="536" style="font-size:13px;font-weight:700;fill:#cfd6e4">Red 192.168.50.0/24 · máscara 255.255.255.0</text>
+    <rect x="${X(0)}" y="572" width="${X(255)-X(0)}" height="22" rx="5" fill="#26262c" stroke="#3a3a44"/>
+    <rect x="${X(0)}" y="572" width="${X(1)-X(0)}" height="22" fill="#5a2c2c"/><rect x="${X(255)-3}" y="572" width="3" height="22" fill="#5a2c2c"/>
+    <text x="${X(0)}" y="610" class="dip" style="font-size:11.5px">.0 red</text><text x="${X(255)}" y="610" text-anchor="end" class="dip" style="font-size:11.5px">.255 difusión</text>`;
+  if(p.gw)s+=`<g class="pop"><rect x="${X(1)}" y="572" width="6" height="22" fill="#E95420"/><text x="${X(1)+2}" y="566" style="font-size:12px;font-weight:700;fill:#ff9a6b">.1 puerta de enlace</text></g>`;
+  if(p.srv)s+=`<g class="pop"><rect x="${X(10)}" y="572" width="6" height="22" fill="#4a90f0"/><text x="${X(10)+4}" y="622" style="font-size:12px;font-weight:700;fill:#9cc7ff">.10 servidor (fija)</text></g>`;
+  if(p.cli)s+=`<g class="pop"><rect x="${X(101)}" y="572" width="${X(103)-X(101)}" height="22" fill="#4ec931"/><rect x="${X(103)}" y="572" width="${X(200)-X(103)}" height="22" fill="#4ec931" opacity=".25"/>
+    <text x="${X(101)}" y="566" style="font-size:12px;font-weight:700;fill:#8fe07a">.101 PC-01 · .102 PC-02 · clientes…</text></g>`;
+  s+='</g>';
+  /* tarjeta del plan */
+  const rows=[['Red','192.168.50.0/24',1],['Máscara','255.255.255.0',p.mask],['Puerta de enlace','192.168.50.1',p.gw],['Servidor (IP fija)','192.168.50.10',p.srv],['Clientes','192.168.50.101 →',p.cli],['DNS de todos','192.168.50.10',p.dns]];
+  s+=`<g><rect x="24" y="16" width="320" height="${40+rows.length*24}" rx="12" fill="#1c1c22" stroke="#2e2e35"/><text x="40" y="40" style="font-size:14px;font-weight:700;fill:#ffb48f">Plan de direcciones</text>`;
+  rows.forEach((r,i)=>{const y=64+i*24;
+    s+=`<text x="40" y="${y}" style="font-size:13px;fill:#9a9aa3">${r[0]}</text><text x="190" y="${y}" class="dip" style="font-size:13.5px;fill:${r[2]?'#e8e8ea':'#4a4a55'}">${r[2]?r[1]:'¿?'}</text>`});
+  return s+'</g>';
+}
+
+/* ---------------------------------------------------------------------
+   Pantalla de Windows
+   --------------------------------------------------------------------- */
+const WAVES=`<svg viewBox="0 0 1600 900" preserveAspectRatio="none"><path d="M0,610 C300,510 620,720 920,600 C1160,505 1400,640 1600,560 L1600,900 L0,900Z" fill="rgba(255,255,255,.12)"/><path d="M0,700 C360,620 660,800 1000,690 C1250,610 1450,720 1600,660 L1600,900 L0,900Z" fill="rgba(255,255,255,.10)"/></svg>`;
+function editable(m){
+  if(freeMode())return true;
+  const st=curStep();
+  return !!(st&&((st.act.type==='fill'||st.act.type==='cmd')&&st.on===m.id));
+}
+function inp(f,val,cls,extra){return `<input class="${cls}" data-t="fld.${f}" data-f="${f}" value="${(val==null?'':String(val)).replace(/"/g,'&quot;')}" ${extra||''} autocomplete="off" spellcheck="false">`}
+function ip4Box(f,val,dis,ro){
+  const o=(val||'').split('.');
+  let h=`<div class="ip4${dis?' dis':''}" data-t="fld.${f}" data-f="${f}">`;
+  for(let i=0;i<4;i++)h+=`<input maxlength="3" value="${o[i]||''}" ${dis?'disabled':''} ${ro?'readonly':''} inputmode="numeric">${i<3?'<i>.</i>':''}`;
+  return h+'</div>';
+}
+function rad(t,on,label,dis){return `<div class="rad${on?' on':''}${dis?' dis':''}" data-t="${t}"><span class="o"></span>${label}</div>`}
+function chk(on,label,t){return `<div class="chk${on?' on':''}" ${t?`data-t="${t}"`:''}><span class="b"></span>${label}</div>`}
+function frame(m,w,body,opts){
+  const d=WDEF[w.id],top=topW(m)===w;
+  const max=w.max&&!d.dlg;
+  const x=max?0:d.x,y=max?0:d.y,wd=max?1600:d.w,ht=max?852:d.h;
+  const icon=opts&&opts.icon||'';
+  const btns=d.dlg?`<div class="wbtn x" data-t="win.close.${w.id}">${I.close}</div>`:
+    `<div class="wbtn" data-t="win.min.${w.id}">${I.minb}</div><div class="wbtn" data-t="win.max.${w.id}">${I.maxb}</div><div class="wbtn x" data-t="win.close.${w.id}">${I.close}</div>`;
+  return `<div class="wwin${d.classic?' classic':''}${top?'':' inact'}${max?' max':''}" data-win="${w.id}" style="left:${x}px;top:${y}px;width:${wd}px;height:${ht}px;z-index:${10+m.wins.indexOf(w)}">
+    <div class="wtitle">${icon}<span>${d.title}</span><div class="wbtns">${btns}</div></div><div class="wbody">${body}${hasModal(m,w.id)&&!d.mdlg?'':''}</div></div>`;
+}
+
+/* --- Administrador del servidor --- */
+function smHTML(m,w){
+  const page=w.page,name=m.name,e=eff(m);
+  const crumb=page==='local'?'Servidor local':page==='all'?'Todos los servidores':'Panel';
+  let main='';
+  if(page==='panel'){
+    main=`<div class="sm-welcome"><div class="ql">INICIO RÁPIDO</div><div class="qr"><div style="font-size:20px;margin-bottom:10px">TE DAMOS LA BIENVENIDA AL ADMINISTRADOR DEL SERVIDOR</div>
+      <div class="qi"><b>1</b><span class="lnk" data-t="sm.q1">Configurar este servidor local</span></div>
+      <div class="qi"><b>2</b><span class="lnk" data-t="sm.q2">Agregar roles y características</span></div>
+      <div class="qi"><b>3</b><span class="lnk" data-t="sm.q3">Agregar otros servidores para administrar</span></div>
+      <div class="qi"><b>4</b><span class="lnk" data-t="sm.q4">Crear un grupo de servidores</span></div>
+      <div class="qi"><b>5</b><span class="lnk" data-t="sm.q5">Conectar este servidor a servicios en la nube</span></div></div></div>
+      <div class="sm-h" style="margin-top:24px">ROLES Y GRUPOS DE SERVIDORES <span class="sub">Roles: 0 | Grupos de servidores: 1 | Servidores en total: 1</span></div>
+      <div class="tiles"><div class="tile"><div class="th">Servidor local &nbsp;1</div><div class="tr">Manejabilidad</div><div class="tr">Eventos</div><div class="tr">Servicios</div><div class="tr">Rendimiento</div><div class="tr">Resultados de BPA</div></div>
+      <div class="tile"><div class="th">Todos los servidores &nbsp;1</div><div class="tr">Manejabilidad</div><div class="tr">Eventos</div><div class="tr">Servicios</div><div class="tr">Rendimiento</div><div class="tr">Resultados de BPA</div></div></div>`;
+  }else if(page==='local'){
+    const L=(k,v,t)=>`<div class="sm-row"><div class="k">${k}</div><div class="v">${t?`<span class="lnk" data-t="${t}">${v}</span>`:v}</div></div>`;
+    const ethTxt=e.dhcp?'Dirección IPv4 asignada por DHCP, IPv6 habilitado':`${e.ip}, IPv6 habilitado`;
+    main=`<div class="sm-h">PROPIEDADES <span class="sub">Para ${name}</span><span style="margin-left:auto" class="lnk" data-t="sm.tasks">TAREAS ▾</span></div>
+     <div class="sm-props"><div>
+      ${L('Nombre de equipo',name+(m.pend?'':''),'sm.local.name')}${L('Grupo de trabajo','WORKGROUP','sm.local.wg')}<div style="height:16px"></div>
+      ${L('Firewall de Windows Defender','Público: Activado','sm.local.fw')}${L('Administración remota','Habilitado','sm.local.rem')}${L('Escritorio remoto','Deshabilitado','sm.local.rdp')}
+      ${L('Formación de equipos NIC','Deshabilitado','sm.local.nic')}${L('Ethernet',ethTxt,'sm.local.eth')}
+     </div><div>
+      ${L('Últimas actualizaciones instaladas','Nunca','sm.local.upd')}${L('Windows Update','Descargar actualizaciones solo con Windows Update','sm.local.wu')}
+      ${L('Antivirus de Microsoft Defender','Protección en tiempo real: activada','sm.local.av')}${L('Comentarios y diagnósticos','Configuración','sm.local.diag')}
+      ${L('Zona horaria','(UTC+01:00) Bruselas, Copenhague, Madrid, París','sm.local.tz')}${L('Id. del producto','No activado','sm.local.pid')}
+      <div style="height:16px"></div>${L('Sistema operativo','Microsoft Windows Server 2025 Standard')}${L('Información de hardware','Máquina virtual')}
+      ${L('Procesadores','Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz')}${L('Memoria instalada (RAM)','4 GB')}${L('Espacio total en disco','59,4 GB')}
+     </div></div>
+     <div class="sm-h" style="margin-top:22px;border-top:1px solid #e3e3e3;padding-top:12px">EVENTOS <span class="sub">Todos los eventos | 0 en total</span></div>`;
+  }else{
+    main=`<div class="sm-h">SERVIDORES <span class="sub">Todos los servidores | 1 en total</span></div>
+     <div class="lhead" style="margin-top:10px"><div style="width:240px">Nombre del servidor</div><div style="width:200px">Dirección IPv4</div><div style="width:220px">Manejabilidad</div></div>
+     <div class="lrow"><div style="width:240px">${name}</div><div style="width:200px">${e.ip}</div><div style="width:220px">En línea</div></div>`;
+  }
+  const nav=(k,l,ic)=>`<div class="navi${page===k?' on':''}" data-t="sm.nav.${k}">${ic}${l}</div>`;
+  const menuOn=m.menu==='tools'||m.menu==='manage';
+  return `<div class="sm"><div class="sm-top"><div class="crumb">Administrador del servidor <b>›</b> ${crumb}</div>
+     <div class="sm-menus"><div class="sm-ico" data-t="sm.refresh">${I.refresh}</div><div class="sm-ico" data-t="sm.flag">${I.flag}</div>
+     <div class="tbtn${m.menu==='manage'?' on':''}" data-t="sm.manage">Administrar</div><div class="tbtn${m.menu==='tools'?' on':''}" data-t="sm.tools">Herramientas</div>
+     <div class="tbtn" data-t="sm.view">Ver</div><div class="tbtn" data-t="sm.help">Ayuda</div></div></div>
+     <div class="sm-body"><div class="sm-left">${nav('panel','Panel','<svg width="18" height="18" viewBox="0 0 18 18"><rect x="1" y="1" width="7" height="7" fill="#2b88d8"/><rect x="10" y="1" width="7" height="7" fill="#2b88d8"/><rect x="1" y="10" width="7" height="7" fill="#2b88d8"/><rect x="10" y="10" width="7" height="7" fill="#2b88d8"/></svg>')}
+       ${nav('local','Servidor local',I.srv(18))}${nav('all','Todos los servidores','<svg width="18" height="18" viewBox="0 0 18 18"><rect x="1" y="3" width="7" height="12" rx="1" fill="#5b6b7f"/><rect x="10" y="3" width="7" height="12" rx="1" fill="#5b6b7f"/></svg>')}</div>
+     <div class="sm-main">${main}</div></div>${menuOn?smMenu(m):''}</div>`;
+}
+const TOOLS=[['tool.cm','Administración de equipos'],['tool.cfg','Configuración del sistema'],['tool.defrag','Desfragmentar y optimizar unidades'],['tool.secpol','Directiva de seguridad local'],['tool.reg','Editor del Registro'],
+  ['tool.fw','Firewall de Windows Defender con seguridad avanzada'],['tool.msinfo','Información del sistema'],['tool.iscsi','Iniciador iSCSI'],['tool.clean','Liberador de espacio en disco'],['tool.perf','Monitor de rendimiento'],
+  ['tool.res','Monitor de recursos'],['tool.odbc','Orígenes de datos ODBC (64 bits)'],['tool.cpl','Panel de control'],['tool.task','Programador de tareas'],['tool.svc','Servicios'],['tool.rec','Unidad de recuperación'],['tool.ev','Visor de eventos']];
+function smMenu(m){
+  if(m.menu==='tools')return `<div class="dropm" style="right:150px;top:52px;width:420px">${TOOLS.map(([t,l])=>`<div class="mitem" data-t="${t}">${l}</div>`).join('')}</div>`;
+  return `<div class="dropm" style="right:260px;top:52px;width:340px"><div class="mitem" data-t="mg.add">Agregar roles y características</div><div class="mitem" data-t="mg.srv">Agregar servidores</div><div class="mitem" data-t="mg.grp">Crear grupo de servidores</div><div class="mitem dis">Quitar roles y funciones</div><div class="mitem" data-t="mg.props">Propiedades del Administrador del servidor</div></div>`;
+}
+
+/* --- Propiedades del sistema y diálogos --- */
+function sysHTML(m,w){
+  const pend=!!m.pend;
+  return `<div class="ctabs"><div class="ctab on">Nombre de equipo</div><div class="ctab" data-t="sys.tab.hw">Hardware</div><div class="ctab" data-t="sys.tab.adv">Opciones avanzadas</div><div class="ctab" data-t="sys.tab.rem">Acceso remoto</div></div>
+   <div class="cpage" style="height:420px">
+    <div style="display:flex;gap:12px;align-items:flex-start">${I.srv(36)}<div>Windows usa la siguiente información para identificar su equipo en la red.</div></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><span style="width:170px">Descripción del equipo:</span>${inp('desc','','cin','style="flex:1" readonly')}</div>
+    <div style="margin:4px 0 0 180px;color:#5d5d5d;font-size:13.5px">Por ejemplo: "Servidor de producción IIS" o "Servidor de contabilidad".</div>
+    <div style="display:flex;margin-top:14px"><span style="width:180px">Nombre completo del equipo:</span><b style="font-weight:600">${m.name}</b></div>
+    <div style="display:flex;margin-top:8px"><span style="width:180px">Grupo de trabajo:</span><span>WORKGROUP</span></div>
+    <div style="display:flex;gap:14px;align-items:center;margin-top:22px"><div style="flex:1">Para cambiar el nombre de este equipo o cambiar su dominio o grupo de trabajo, haga clic en Cambiar.</div><button class="cbtn" data-t="sys.change">Cambiar…</button></div>
+    ${pend?`<div class="warnl">${I.warn()}<span>Los cambios surtirán efecto después de reiniciar este equipo.</span></div>`:''}
+   </div>
+   <div class="cfoot"><button class="cbtn def" data-t="sys.ok">Aceptar</button><button class="cbtn" data-t="${pend?'sys.close':'sys.cancel'}">${pend?'Cerrar':'Cancelar'}</button><button class="cbtn" disabled>Aplicar</button></div>`;
+}
+function renHTML(m,w){
+  const ro=!editable(m);const d=w.draft||{};
+  return `<div style="padding:16px 18px">
+   <div>Puede cambiar el nombre y la pertenencia de este equipo. Los cambios podrían afectar al acceso a los recursos de red.</div>
+   <div style="margin-top:16px">Nombre de equipo:</div>${inp('name',d.name!=null?d.name:m.name,'cin',`style="width:100%;margin-top:4px" ${ro?'readonly':''}`)}
+   <div style="margin-top:12px">Nombre completo del equipo:</div><div style="margin-top:2px">${m.name}</div>
+   <div style="text-align:right;margin-top:6px"><button class="cbtn" data-t="ren.more">Más…</button></div>
+   <div class="grp" style="background:#fff"><span class="gl" style="background:#f0f0f0">Miembro de</span>
+    ${rad('ren.dom',false,'Dominio:')}<input class="cin dis" readonly style="width:100%;margin:2px 0 8px" value="">
+    ${rad('ren.wg',true,'Grupo de trabajo:')}<input class="cin" readonly style="width:100%;margin-top:2px" value="WORKGROUP"></div>
+   ${w.err?`<div class="ferr">${w.err}</div>`:''}
+  </div><div class="cfoot" style="position:absolute;left:0;right:0;bottom:0"><button class="cbtn def" data-t="ren.ok">Aceptar</button><button class="cbtn" data-t="ren.cancel">Cancelar</button></div>`;
+}
+function msgHTML(){
+  return `<div style="display:flex;gap:16px;padding:22px 20px 0">${I.info()}<div><div>Debe reiniciar el equipo para aplicar estos cambios.</div><div style="margin-top:10px;color:#3a3a3a">Antes de reiniciar, guarde los archivos abiertos y cierre todos los programas.</div></div></div>
+   <div class="cfoot" style="position:absolute;left:0;right:0;bottom:0"><button class="cbtn def" data-t="msg.ok">Aceptar</button></div>`;
+}
+function rstHTML(){
+  return `<div style="display:flex;gap:16px;padding:22px 20px 0">${I.info()}<div><div style="font-size:17px;color:#1c3f94">Debe reiniciar el equipo para aplicar estos cambios</div><div style="margin-top:10px;color:#3a3a3a">Antes de reiniciar, guarde los archivos abiertos y cierre todos los programas.</div></div></div>
+   <div class="cfoot" style="position:absolute;left:0;right:0;bottom:0"><button class="cbtn def" data-t="rst.now">Reiniciar ahora</button><button class="cbtn" data-t="rst.later">Reiniciar más tarde</button></div>`;
+}
+
+/* --- Conexiones de red, Ethernet, TCP/IPv4 --- */
+function ncpaHTML(m,w){
+  const e=eff(m);
+  return `<div class="addr"><span>‹ › ↑</span><div class="bx">${I.net('#5d5d5d')} › Panel de control › Redes e Internet › Conexiones de red</div></div>
+   <div class="cmdbar"><span>Organizar ▾</span>${w.sel?'<span>Deshabilitar este dispositivo de red</span><span>Diagnosticar esta conexión</span><span>Cambiar el nombre de esta conexión</span>':''}</div>
+   <div style="position:relative;height:360px;background:#fff">
+    <div class="nitem${w.sel||m.ctx?' sel':''}" data-t="ncpa.eth" data-ctx="1" style="left:24px;top:22px">${I.nic(48)}<div><div class="t1">Ethernet</div><div class="t2">${e.dhcp?'Red no identificada':'Red'}</div><div class="t2">${NIC.replace(' Network Connection','…')}</div></div></div>
+   </div>
+   <div style="position:absolute;left:0;right:0;bottom:0;height:28px;border-top:1px solid #e5e5e5;font-size:13px;color:#5d5d5d;padding:5px 12px">1 elemento${w.sel?' &nbsp; 1 elemento seleccionado':''}</div>`;
+}
+const ETH_ITEMS=[['cli','Cliente para redes Microsoft',1],['fps','Uso compartido de archivos e impresoras para redes Microsoft',1],['qos','Programador de paquetes QoS',1],['ipv4','Protocolo de Internet versión 4 (TCP/IPv4)',1],
+  ['mux','Protocolo de multiplexor de adaptador de red de Microsoft',0],['lldp','Controlador de protocolo LLDP de Microsoft',1],['ipv6','Protocolo de Internet versión 6 (TCP/IPv6)',1],['lltd','Respondedor de detección de topologías de nivel de vínculo',1]];
+const ETH_DESC={ipv4:'Protocolo TCP/IP. El protocolo de red de área extensa predeterminado que permite la comunicación entre varias redes conectadas entre sí.',
+  ipv6:'TCP/IP versión 6. La última versión del protocolo de Internet que permite la comunicación entre redes diversas interconectadas.',
+  cli:'Permite al equipo tener acceso a los recursos de una red Microsoft.',fps:'Permite que otros equipos tengan acceso a los recursos de su equipo en una red Microsoft.'};
+function ethHTML(m,w){
+  return `<div class="ctabs"><div class="ctab on">Funciones de red</div><div class="ctab" data-t="eth.tab.share">Uso compartido</div></div>
+   <div class="cpage" style="height:500px">
+    <div>Conectar con:</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><div style="flex:1;border:1px solid #d0d0d0;padding:5px 8px;display:flex;gap:8px;align-items:center;background:#fafafa">${I.nic(22)}${NIC}</div></div>
+    <div style="text-align:right;margin-top:8px"><button class="cbtn" data-t="eth.cfg">Configurar…</button></div>
+    <div style="margin:8px 0 6px">Esta conexión usa los siguientes elementos:</div>
+    <div class="lbox">${ETH_ITEMS.map(([k,l,on])=>`<div class="litem${w.sel===k?' sel':''}" data-t="eth.item.${k}"><span class="chk${on?' on':''}" style="padding:0"><span class="b"></span></span>${l}</div>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="cbtn" data-t="eth.inst">Instalar…</button><button class="cbtn" data-t="eth.uninst">Desinstalar</button><button class="cbtn" data-t="eth.props" ${(w.sel==='ipv4'||w.sel==='ipv6')?'':'disabled'}>Propiedades</button></div>
+    <div class="grp"><span class="gl">Descripción</span><div style="min-height:60px;font-size:14px">${ETH_DESC[w.sel]||''}</div></div>
+   </div>
+   <div class="cfoot"><button class="cbtn def" data-t="eth.ok">Aceptar</button><button class="cbtn" data-t="eth.cancel">${w.changed?'Cerrar':'Cancelar'}</button></div>`;
+}
+function ip4HTML(m,w){
+  const man=w.mode==='manual',dm=w.dns==='manual',d=w.draft||{},ro=!editable(m);
+  const row=(l,f,dis)=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0 4px 26px"><span class="${dis?'':''}" style="${dis?'color:#a0a0a0':''}">${l}</span>${ip4Box(f,d[f],dis,ro)}</div>`;
+  return `<div class="ctabs"><div class="ctab on">General</div>${man?'':'<div class="ctab" data-t="ip4.tab.alt">Configuración alternativa</div>'}</div>
+   <div class="cpage" style="height:510px">
+    <div style="font-size:14px">Puede hacer que la configuración IP se asigne automáticamente si la red es compatible con esta funcionalidad. De lo contrario, deberá consultar con el administrador de red cuál es la configuración IP apropiada.</div>
+    <div style="margin-top:12px">${rad('ip4.auto',!man,'Obtener una dirección IP automáticamente')}</div>
+    <div class="grp" style="margin-top:8px;padding-top:14px"><span class="gl">${rad('ip4.manual',man,'Usar la siguiente dirección IP:')}</span>
+     ${row('Dirección IP:','ip',!man)}${row('Máscara de subred:','mask',!man)}${row('Puerta de enlace predeterminada:','gw',!man)}</div>
+    <div style="margin-top:12px">${rad('ip4.dnsauto',!dm,'Obtener la dirección del servidor DNS automáticamente',man)}</div>
+    <div class="grp" style="margin-top:8px;padding-top:14px"><span class="gl">${rad('ip4.dnsmanual',dm,'Usar las siguientes direcciones de servidor DNS:')}</span>
+     ${row('Servidor DNS preferido:','dns1',!dm)}${row('Servidor DNS alternativo:','dns2',!dm)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">${chk(false,'Validar configuración al salir','ip4.val')}<button class="cbtn" data-t="ip4.adv">Opciones avanzadas…</button></div>
+    ${w.err?`<div class="ferr">${w.err}</div>`:''}
+   </div>
+   <div class="cfoot"><button class="cbtn def" data-t="ip4.ok">Aceptar</button><button class="cbtn" data-t="ip4.cancel">Cancelar</button></div>`;
+}
+
+/* --- Firewall con seguridad avanzada --- */
+function fwHTML(m,w){
+  const tn=(t,l,on,ind)=>`<div class="tnode${on?' on':''}" data-t="${t}" style="padding-left:${8+ind*18}px">${l}</div>`;
+  let list='',acts='';
+  if(w.node==='root'){
+    list=`<div class="mmc-h">Firewall de Windows Defender con seguridad avanzada en Equipo local</div><div style="padding:14px 18px;line-height:1.7">
+     <div style="font-weight:600;margin-bottom:6px">Información general</div>
+     <div style="font-weight:600;margin-top:8px">Perfil público está activo</div>
+     <div>${I.rule(true,14)} Firewall de Windows Defender está activado.</div>
+     <div>${I.rule(true,14)} Se bloquean las conexiones entrantes que no coinciden con ninguna regla.</div>
+     <div>${I.rule(true,14)} Se permiten las conexiones salientes que no coinciden con ninguna regla.</div>
+     <div style="margin-top:14px;color:#5d5d5d">Las <b>reglas de entrada</b> permiten el tráfico que llega al equipo.</div></div>`;
+    acts=`<div class="ah">Firewall de Windows Defender…</div><div class="ai" data-t="fwa.import">Importar directiva…</div><div class="ai" data-t="fwa.export">Exportar directiva…</div><div class="ai" data-t="fwa.restore">Restaurar directiva predeterminada</div><div class="ai" data-t="fwa.view">Ver</div><div class="ai" data-t="fwa.refresh">Actualizar</div><div class="ai" data-t="fwa.propsr">Propiedades</div>`;
+  }else if(w.node==='in'){
+    list=`<div class="mmc-h">Reglas de entrada</div><div class="lhead"><div style="width:450px">Nombre</div><div style="width:70px">Perfil</div><div style="width:90px">Habilitada</div><div style="width:80px">Acción</div></div>`+
+      FWR.map(([k,l,p])=>{const on=ruleOn(m,k);return `<div class="lrow${w.sel===k?' sel':''}" data-t="fw.rule.${k}" data-ctx="1" style="height:29px"><div style="width:450px;display:flex;gap:7px;align-items:center">${I.rule(on)}<span style="overflow:hidden;text-overflow:ellipsis">${l}</span></div><div style="width:70px">${p}</div><div style="width:90px">${on?'Sí':'No'}</div><div style="width:80px">Permitir</div></div>`}).join('');
+    acts=`<div class="ah">Reglas de entrada</div><div class="ai" data-t="fwa.new">Nueva regla…</div><div class="ai" data-t="fwa.fprof">Filtrar por perfil</div><div class="ai" data-t="fwa.fstate">Filtrar por estado</div><div class="ai" data-t="fwa.fgrp">Filtrar por grupo</div><div class="ai" data-t="fwa.view">Ver</div><div class="ai" data-t="fwa.refresh">Actualizar</div>`;
+    if(w.sel){const on=ruleOn(m,w.sel);acts+=`<div class="ah" style="margin-top:8px">${(FWR.find(r=>r[0]===w.sel)||[])[1].slice(0,26)}…</div><div class="ai" data-t="${on?'fwa.disable':'fwa.enable'}">${on?'Deshabilitar regla':'Habilitar regla'}</div><div class="ai" data-t="fwa.cut">Cortar</div><div class="ai" data-t="fwa.copy">Copiar</div><div class="ai" data-t="fwa.del">Eliminar</div><div class="ai" data-t="fwa.props">Propiedades</div>`}
+  }else{
+    list=`<div class="mmc-h">Reglas de salida</div><div style="padding:16px;color:#5d5d5d">En este simulador solo se usan las reglas de entrada.</div>`;
+    acts=`<div class="ah">Reglas de salida</div><div class="ai" data-t="fwa.new">Nueva regla…</div>`;
+  }
+  return `<div class="mmc"><div class="mmc-menu"><span data-t="mmc.file">Archivo</span><span data-t="mmc.act">Acción</span><span data-t="mmc.view">Ver</span><span data-t="mmc.help">Ayuda</span></div>
+   <div class="mmc-tool"><i>←</i><i>→</i><i>▦</i><i>?</i></div>
+   <div class="mmc-body"><div class="mmc-tree">
+     ${tn('fw.root',`${I.shield(18)} Firewall de Windows Defender…`,w.node==='root',0)}${tn('fw.in','▸ Reglas de entrada',w.node==='in',1)}${tn('fw.out','▸ Reglas de salida',w.node==='out',1)}
+     ${tn('fw.consec','▸ Reglas de seguridad de conexión',false,1)}${tn('fw.mon','▸ Supervisión',false,1)}</div>
+    <div class="mmc-list">${list}</div><div class="mmc-act"><div class="ah" style="background:#dcdcdc">Acciones</div>${acts}</div></div></div>`;
+}
+
+/* --- Configuración (Windows 11) --- */
+const SNAV=[['home','Inicio'],['sistema','Sistema'],['bt','Bluetooth y dispositivos'],['red','Red e Internet'],['pers','Personalización'],['apps','Aplicaciones'],['cuentas','Cuentas'],['hora','Hora e idioma'],['juegos','Juegos'],['acc','Accesibilidad'],['priv','Privacidad y seguridad'],['wu','Windows Update']];
+function setHTML(m,w){
+  const page=w.page,e=eff(m);
+  const navOn=page==='sistema'||page==='info'?'sistema':(page==='red'||page==='eth')?'red':page.startsWith('other:')?page.slice(6):'';
+  const card=(t,ti,sub,ic,chev=true)=>`<div class="card${t?'':' static'}" ${t?`data-t="${t}"`:''}><div class="ci">${ic||setIc('sistema')}</div><div class="ct">${ti}${sub?`<small>${sub}</small>`:''}</div>${chev?'<span class="chev">›</span>':''}</div>`;
+  let r='';
+  if(page==='sistema'){
+    r=`<div class="set-h">Sistema</div>
+     <div class="banner">${I.pcimg(100)}<div style="flex:1"><div style="font-size:18px;font-weight:600">${m.name}</div><div style="color:#5d5d5d">Máquina virtual</div><span class="lnk" data-t="set.sys.rename">Cambiar nombre</span></div></div>
+     ${card('set.sys.disp','Pantalla','Monitores, brillo, luz nocturna, perfil de pantalla')}${card('set.sys.snd','Sonido','Niveles de volumen, salida, entrada, dispositivos de sonido')}
+     ${card('set.sys.notif','Notificaciones','Alertas de aplicaciones y del sistema')}${card('set.sys.pwr','Energía','Suspensión, modos de energía')}
+     ${card('set.sys.stor','Almacenamiento','Espacio de almacenamiento, unidades, reglas de configuración')}${card('set.sys.info','Información','Especificaciones del dispositivo, cambiar nombre del PC, especificaciones de Windows')}`;
+  }else if(page==='info'){
+    r=`<div class="set-h">Sistema <span class="cr">›</span> Información</div>
+     <div class="banner">${I.pcimg(80)}<div style="flex:1"><div style="font-size:18px;font-weight:600">${m.name}</div><div style="color:#5d5d5d">Máquina virtual</div></div><button class="sbtn" data-t="set.info.rename">Cambiar el nombre de este equipo</button></div>
+     <div class="kvs"><div style="font-weight:600;padding:4px 0 8px">Especificaciones del dispositivo</div>
+      <div class="r"><span class="k">Nombre del dispositivo</span>${m.name}</div><div class="r"><span class="k">Procesador</span>Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz</div>
+      <div class="r"><span class="k">RAM instalada</span>4,00 GB</div><div class="r"><span class="k">Id. del dispositivo</span>3F2A9C41-7B0E-4D55-9E12-6A1C0B8E2D77</div>
+      <div class="r"><span class="k">Tipo de sistema</span>Sistema operativo de 64 bits, procesador basado en x64</div>
+      <div style="display:flex;gap:22px;padding:12px 0 4px;font-size:14.5px"><span>Vínculos relacionados</span><span class="lnk" data-t="set.info.domain">Dominio o grupo de trabajo</span><span class="lnk" data-t="set.info.prot">Protección del sistema</span><span class="lnk" data-t="set.info.adv">Configuración avanzada del sistema</span></div></div>
+     <div class="kvs" style="margin-top:10px"><div style="font-weight:600;padding:4px 0 8px">Especificaciones de Windows</div><div class="r"><span class="k">Edición</span>Windows 11 Pro</div><div class="r"><span class="k">Versión</span>24H2</div></div>`;
+  }else if(page==='red'){
+    r=`<div class="set-h">Red e Internet</div>
+     <div class="banner">${I.nic(56)}<div style="flex:1"><div style="font-size:18px;font-weight:600">Ethernet</div><div style="color:#5d5d5d">Conectado · Red pública</div></div><button class="sbtn" data-t="set.red.props">Propiedades</button></div>
+     ${card('set.red.eth','Ethernet','Autenticación, configuración de IP y DNS, redes de uso medido',I.nic(26))}${card('set.red.vpn','VPN','Agregar, conectar, administrar')}
+     ${card('set.red.proxy','Proxy','Servidor proxy para Ethernet o conexiones Wi-Fi')}${card('set.red.dial','Acceso telefónico','Configurar una conexión de acceso telefónico a Internet')}
+     ${card('set.red.adv','Configuración de red avanzada','Ver todos los adaptadores de red, restablecimiento de red')}`;
+  }else if(page==='eth'){
+    const man=!e.dhcp;
+    r=`<div class="set-h">Red e Internet <span class="cr">›</span> Ethernet</div>
+     ${card(null,'Perfil de tipo de red','Red pública (recomendado)','',false)}
+     ${card(null,'Conexión de uso medido','Desactivado','',false)}
+     <div class="card static"><div class="ci">${setIc('red')}</div><div class="ct">Asignación de IP:<small>${man?'Manual':'Automático (DHCP)'}</small></div><button class="sbtn" data-t="set.eth.ipedit">Editar</button></div>
+     <div class="card static"><div class="ci">${setIc('red')}</div><div class="ct">Asignación de servidor DNS:<small>${(e.dhcp&&!m.net.dnsManual)?'Automático (DHCP)':'Manual'}</small></div><button class="sbtn" data-t="set.eth.dnsedit">Editar</button></div>
+     <div class="kvs" style="margin-top:8px">
+      <div class="r"><span class="k">Velocidad de vínculo (recepción/transmisión):</span>1000/1000 (Mbps)</div>
+      <div class="r"><span class="k">Dirección IPv6 local de vínculo:</span>${LL[m.id]}</div>
+      <div class="r"><span class="k">Dirección IPv4:</span>${e.ip}</div>
+      ${man?`<div class="r"><span class="k">Máscara de subred IPv4:</span>${e.mask}</div><div class="r"><span class="k">Puerta de enlace IPv4:</span>${e.gw}</div>`:''}
+      <div class="r"><span class="k">Servidores DNS IPv4:</span><span>${e.dns.map(x=>x+' (sin cifrar)').join('<br>')||'—'}</span></div>
+      <div class="r"><span class="k">Fabricante:</span>Intel Corporation</div><div class="r"><span class="k">Descripción:</span>${NIC}</div>
+      <div class="r"><span class="k">Dirección física (MAC):</span>${MAC[m.id]}</div></div>`;
+  }else{
+    r=`<div class="set-h">${(SNAV.find(x=>x[0]===page.slice(6))||['',''])[1]}</div><div class="card static"><div class="ct" style="color:#5d5d5d">Esta sección no se usa en el simulador.</div></div>`;
+  }
+  return `<div class="set"><div class="set-l"><div class="set-user"><div class="av">${I.user(36,'#5d6b80')}</div><div><div style="font-weight:600">${m.user}</div><div style="color:#5d5d5d;font-size:14px">Cuenta local</div></div></div>
+    <div class="set-search" data-t="set.search">Buscar una configuración ${I.search(16,'#6a6a6a')}</div>
+    ${SNAV.map(([k,l])=>`<div class="snav${navOn===k?' on':''}" data-t="set.nav.${k}">${setIc(k)}${l}</div>`).join('')}</div>
+   <div class="set-r">${r}</div>${hasModal(m,'set')?'<div class="dim-over"></div>':''}</div>`;
+}
+function ren11HTML(m,w){
+  const ro=!editable(m),d=w.draft||{};
+  if(w.stage==='restart')return `<div class="mb"><h3>Cambiar el nombre de tu PC</h3><div>Tu PC tendrá el nombre <b>${m.pend}</b> después de reiniciarlo.</div><div style="margin-top:10px;color:#5d5d5d">Guarda tu trabajo antes de reiniciar.</div></div>
+    <div class="mf"><button class="sbtn pri" data-t="ren11.now">Reiniciar ahora</button><button class="sbtn" data-t="ren11.later">Reiniciar más tarde</button></div>`;
+  return `<div class="mb"><h3>Cambiar el nombre de tu PC</h3><div>Puedes usar una combinación de letras, guiones y números.</div>
+    <div style="margin:12px 0 6px;color:#5d5d5d">Nombre actual del PC: ${m.name}</div>${inp('name',d.name||'','min',ro?'readonly':'placeholder=""')}${w.err?`<div class="ferr">${w.err}</div>`:''}</div>
+    <div class="mf"><button class="sbtn pri" data-t="ren11.next">Siguiente</button><button class="sbtn" data-t="ren11.cancel">Cancelar</button></div>`;
+}
+function ipeHTML(m,w,stat){
+  const ro=!stat&&!editable(m),d=w.draft||{},man=w.mode==='manual';
+  const fld=(l,f)=>`<label class="flab">${l}</label>${inp(f,d[f]||'','min',ro?'readonly':'')}`;
+  const isDns=w.kind==='dns';
+  let body=`<h3>${isDns?'Editar configuración de DNS':'Editar configuración de IP'}</h3>
+    <div class="sel11" data-t="ipe.mode"><span>${man?'Manual':'Automático (DHCP)'}</span><span>⌄</span></div>
+    ${w.drop?`<div class="optlist" style="top:120px"><div class="mitem" data-t="ipe.opt.dhcp">Automático (DHCP)</div><div class="mitem" data-t="ipe.opt.manual">Manual</div></div>`:''}`;
+  if(man){
+    body+=`<div style="margin-top:20px;font-weight:600">IPv4</div><div class="tgl${w.v4?' on':''}" data-t="ipe.v4" style="margin-top:6px"><span class="tr"></span>${w.v4?'Activado':'Desactivado'}</div>`;
+    if(w.v4){
+      if(!isDns)body+=fld('Dirección IP','ip')+fld('Máscara de subred','mask')+fld('Puerta de enlace','gw');
+      body+=fld('DNS preferido','dns1')+`<label class="flab">DNS a través de HTTPS</label><div class="sel11" style="width:100%;cursor:default"><span>Desactivado</span><span>⌄</span></div>`+fld('DNS alternativo','dns2');
+    }
+    body+=`<div style="margin-top:18px;font-weight:600">IPv6</div><div class="tgl" data-t="ipe.v6" style="margin-top:6px"><span class="tr"></span>Desactivado</div>`;
+  }
+  if(w.err)body+=`<div class="ferr">${w.err}</div>`;
+  return `<div class="mb" style="position:relative">${body}</div><div class="mf"><button class="sbtn pri" data-t="ipe.save">Guardar</button><button class="sbtn" data-t="ipe.cancel">Cancelar</button></div>`;
+}
+
+/* --- cmd --- */
+function cmdHTML(m,w){
+  const ed=editable(m);
+  return `<div class="cmdw">${w.lines.map(l=>`<div class="line">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')||' '}</div>`).join('')}
+   <div class="cmdin"><span>${promptOf(m)}</span><input data-t="cmd.in" data-f="cmd" value="${((w.draft||{}).cmd||'').replace(/"/g,'&quot;')}" ${ed?'':'readonly'} autocomplete="off" spellcheck="false"></div></div>`;
+}
+
+/* --- escritorio, Inicio, bloqueo --- */
+function taskbar(m){
+  const srv=m.kind==='srv';
+  const top=topW(m);
+  const run=id=>{const w=getW(m,id);return w?(' run'+(top===w?' act':'')):''};
+  let ic=`<div class="tbi" data-t="tb.start">${I.start()}</div><div class="tbi" data-t="tb.search">${I.search()}</div><div class="tbi" data-t="tb.files">${I.folder()}</div>`;
+  if(srv)ic+=`<div class="tbi${run('sm')}" data-t="${getW(m,'sm')?'tb.win.sm':'tb.sm'}">${I.sm()}</div>`;
+  else ic+=`<div class="tbi${run('cmd')}" data-t="${getW(m,'cmd')?'tb.win.cmd':'tb.cmd'}">${I.cmd()}</div>`;
+  const extra={ncpa:I.net('#1a1a1a'),fw:I.shield(),set:I.gear(),sys:I.srv(),cmd:I.cmd()};
+  m.wins.forEach(w=>{if(srv&&w.id==='sm')return;if(!srv&&w.id==='cmd')return;const d=WDEF[w.id];if(d.modal||d.dlg)return;ic+=`<div class="tbi${run(w.id)}" data-t="tb.win.${w.id}">${extra[w.id]||I.folder()}</div>`});
+  return `<div class="taskbar${srv?'':' center'}">${ic}<div class="tb-tray"><span>ESP</span>${I.net()}${I.vol}<div class="tb-clock">10:42<br>20/11/2026</div></div></div>`;
+}
+function startMenu(m){
+  const srv=m.kind==='srv';
+  const pins=srv?[['start.sm',I.sm(30),'Administrador del servidor'],['start.cmd',I.cmd(30),'Símbolo del sistema'],['start.files',I.folder(30),'Explorador de archivos'],['start.cpl',I.gear(30),'Panel de control']]
+    :[['start.settings',I.gear(30),'Configuración'],['start.cmd',I.cmd(30),'Símbolo del sistema'],['start.files',I.folder(30),'Explorador de archivos'],['start.cpl',I.gear(30),'Panel de control']];
+  return `<div class="startm" style="${srv?'left:8px':'left:470px'}"><div class="ssearch" data-t="start.search">${I.search(16,'#5d5d5d')} Buscar aplicaciones, configuraciones y documentos</div>
+   <h4>Anclado</h4><div class="pins">${pins.map(([t,ic,l])=>`<div class="pin" data-t="${t}">${ic}<span>${l}</span></div>`).join('')}</div>
+   <div class="sfoot"><div style="width:36px;height:36px;border-radius:50%;background:#c8d6ea;display:grid;place-items:center">${I.user(22,'#5d6b80')}</div>${m.user}<div class="pwr" data-t="start.power">${I.power()}</div></div>
+   ${m.pwr?`<div class="pwrmenu"><div class="mitem" data-t="start.sleep">Suspender</div><div class="mitem" data-t="start.shutdown">Apagar</div><div class="mitem" data-t="start.restart">Reiniciar</div></div>`:''}</div>`;
+}
+function ctxMenu(m){
+  const c=m.ctx;if(!c)return '';
+  if(c.kind==='ncpa')return `<div class="ctxm" style="left:${c.x}px;top:${c.y}px"><div class="mitem" data-t="ctx.x.dis">Deshabilitar</div><div class="mitem" data-t="ctx.x.state">Estado</div><div class="mitem" data-t="ctx.x.diag">Diagnosticar</div><div class="msep"></div><div class="mitem" data-t="ctx.x.bridge">Conexiones de puente</div><div class="msep"></div><div class="mitem" data-t="ctx.x.lnk">Crear acceso directo</div><div class="mitem dis">Eliminar</div><div class="mitem" data-t="ctx.x.ren">Cambiar nombre</div><div class="msep"></div><div class="mitem b" data-t="ctx.props">Propiedades</div></div>`;
+  if(c.kind==='fw'){const on=ruleOn(m,c.rule);
+    return `<div class="ctxm" style="left:${c.x}px;top:${c.y}px"><div class="mitem" data-t="${on?'ctx.fw.disable':'ctx.fw.enable'}">${on?'Deshabilitar regla':'Habilitar regla'}</div><div class="msep"></div><div class="mitem" data-t="ctx.x.cut">Cortar</div><div class="mitem" data-t="ctx.x.copy">Copiar</div><div class="mitem" data-t="ctx.x.del">Eliminar</div><div class="msep"></div><div class="mitem" data-t="ctx.x.props">Propiedades</div><div class="msep"></div><div class="mitem" data-t="ctx.x.help">Ayuda</div></div>`}
+  return '';
+}
+const WBODY={sm:smHTML,sys:sysHTML,ren:renHTML,msg:msgHTML,rst:rstHTML,ncpa:ncpaHTML,eth:ethHTML,ip4:ip4HTML,fw:fwHTML,set:setHTML,cmd:cmdHTML};
+const WICON={sm:I.sm(16),sys:I.srv(16),ncpa:I.net('#5d5d5d'),eth:I.nic(18),ip4:I.nic(18),fw:I.shield(16),set:I.gear(16),cmd:I.cmd(16),ren:I.srv(16),msg:'',rst:''};
+function lockScreen(m){
+  const srv=m.kind==='srv';
+  const wall=`<div class="wall ${srv?'srv':'cli'} blur">${srv?'':WAVES}</div><div class="ls-dim"></div>`;
+  if(srv&&m.screen==='lock')return wall+`<div class="ls-time">10:42</div><div class="ls-date">viernes, 20 de noviembre</div><div class="ls-cad">Presione Ctrl+Alt+Supr para desbloquear.<br><button class="lsbtn" data-t="ls.cad">Ctrl+Alt+Supr</button></div>`;
+  const ro=!editable(m);
+  let c=m.lsErr?`<div class="ls-msg">La contraseña no es correcta. Inténtelo de nuevo.</div><button class="lsbtn" data-t="ls.ok">Aceptar</button>`
+    :`<div class="ls-av">${I.user(96)}</div><div class="ls-name">${m.user}</div><div class="ls-pw">${inp('pass','','ls-in',`type="password" placeholder="Contraseña" ${ro?'readonly':''}`)}<button class="ls-go" data-t="ls.go" aria-label="Iniciar sesión">${I.arrow}</button></div>`;
+  return wall+`<div class="ls-center">${c}</div><div class="ls-users"><div class="ls-u sel" data-t="ls.user"><div class="av">${I.user(28)}</div>${m.user}</div>${srv?'':`<div class="ls-u" data-t="ls.other"><div class="av">${I.user(28)}</div>Otro usuario</div>`}</div>`;
+}
+function machineHTML(m){
+  if(ov&&ov.kind==='reboot'&&ov.m===m.id)return `<div class="reboot" data-skip="1"><div class="spin"></div>Reiniciando<div style="font-size:15px;opacity:.6">Pulsa para continuar</div></div>`;
+  if(m.screen!=='desktop')return lockScreen(m);
+  const srv=m.kind==='srv';
+  let h=`<div class="wall ${srv?'srv':'cli'}" data-t="desk">${srv?`<div class="wname">${m.name}</div>`:WAVES}</div>
+   <div class="desk-ic" style="left:16px;top:14px"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><path d="M5 7h14l-1.3 13H6.3z" fill="rgba(255,255,255,.25)"/><path d="M3.5 7h17M9 7V4.5h6V7"/></svg>Papelera de reciclaje</div>`;
+  m.wins.forEach(w=>{
+    if(w.min)return;const d=WDEF[w.id];
+    if(d.mdlg){
+      const st=w.id==='ipe'?{h:w.mode==='manual'&&w.v4?(w.kind==='dns'?560:780):(w.mode==='manual'?380:280)}:{h:w.stage==='restart'?280:330};
+      const y=w.id==='ipe'?Math.max(30,(860-st.h)/2):d.y;
+      h+=`<div class="mdlg" data-win="${w.id}" style="left:${d.x}px;top:${y}px;width:${d.w}px;height:${st.h}px;z-index:${10+m.wins.indexOf(w)}">${w.id==='ipe'?ipeHTML(m,w):ren11HTML(m,w)}</div>`;
+    }else h+=frame(m,w,WBODY[w.id](m,w),{icon:WICON[w.id]});
+  });
+  h+=ctxMenu(m)+taskbar(m)+(m.start?startMenu(m):'');
+  return h;
+}
+function captureDrafts(){
+  const m=curM();if(!m)return;
+  document.querySelectorAll('#screen [data-win]').forEach(el=>{
+    const w=getW(m,el.dataset.win);if(!w)return;
+    el.querySelectorAll('[data-f]').forEach(f=>{w.draft=w.draft||{};w.draft[f.dataset.f]=readEl(f)});
+  });
+}
+function readEl(el){
+  if(el.classList.contains('ip4')){const v=[...el.querySelectorAll('input')].map(i=>i.value.trim());return v.every(x=>x==='')?'':v.join('.')}
+  return el.value;
+}
+function renderPC(){
+  const m=curM();
+  const e=eff(m);
+  const sess=m.screen==='desktop'?`${m.name}\\${m.user}`:'Sin sesión iniciada';
+  $('#pcBar').innerHTML=`<button type="button" class="back" data-t="bar.back">◀ Volver a la red</button><span class="sep"></span>
+    <span>🖥 <b>${m.name}</b></span><span class="etq ${m.kind==='srv'?'srv':'cli'}">${m.kind==='srv'?'Servidor':'Cliente'}</span>
+    <span class="mut">${m.kind==='srv'?'Windows Server 2025':'Windows 11'} · <span class="mono">${e.dhcp?'DHCP ('+e.ip+')':e.ip}</span></span>
+    <span class="sep"></span><span class="mut">Sesión: <b style="color:var(--txt)">${sess}</b></span>`;
+  $('#screen').innerHTML=machineHTML(m);
+  fitScreen();
+  const ci=document.querySelector('#screen [data-f="cmd"]');if(ci&&!ci.readOnly&&topW(m)&&topW(m).id==='cmd')setTimeout(()=>ci.focus({preventScroll:true}),0);
+}
+function fitScreen(){
+  const r=$('#screenWrap').getBoundingClientRect();if(!r.width)return;
+  const s=Math.min(r.width/1600,r.height/900);
+  $('#screen').style.transform=`translate(${(r.width-1600*s)/2}px,${(r.height-900*s)/2}px) scale(${s})`;
+}
+
+/* --- Escenas del Decide --- */
+function staticCmd(lines,title){return `<div class="wwin" style="left:0;top:0;width:980px;height:640px"><div class="wtitle">${I.cmd(16)}<span>${title||'Símbolo del sistema'}</span></div><div class="wbody"><div class="cmdw" style="justify-content:flex-start">${lines.map(l=>`<div class="line">${l||' '}</div>`).join('')}</div></div></div>`}
+function sceneHTML(scene){
+  const w=baseWorld(5),p2=w.m.PC2,p1=w.m.PC1,s=w.m.SRV;
+  let inner='',W0=980,H0=640,title='',sub='';
+  if(scene==='dup'){setStatic(p2,'192.168.50.101','255.255.255.0','192.168.50.1','192.168.50.10');
+    inner=staticCmd(['C:\\Users\\Usuario>ipconfig /all',...ipconfigLines(p2,true,{dup:true})]);title='PC-02';sub='ipconfig /all'}
+  else if(scene==='dnsr'){setStatic(p1,'192.168.50.101','255.255.255.0','192.168.50.1','192.168.50.1');
+    inner=staticCmd(['C:\\Users\\Usuario>ipconfig /all',...ipconfigLines(p1,true)]);title='PC-01';sub='ipconfig /all'}
+  else if(scene==='mask'||scene==='gw'){
+    const d={ip:'192.168.50.102',mask:scene==='mask'?'255.255.0.0':'255.255.255.0',gw:scene==='gw'?'192.168.1.1':'192.168.50.1',dns1:'192.168.50.10',dns2:''};
+    W0=540;H0=780;inner=`<div class="mdlg" style="left:0;top:0;width:540px;height:780px">${ipeHTML(p2,{kind:'ip',mode:'manual',v4:true,draft:d},true)}</div>`;title='PC-02';sub='Configuración › Red e Internet › Ethernet › Editar configuración de IP'}
+  else if(scene==='srvdhcp'){s.name='SRV-DC01';W0=1140;H0=560;
+    inner=`<div class="wwin" style="left:0;top:0;width:1140px;height:560px"><div class="wtitle">${I.sm(16)}<span>Administrador del servidor</span></div><div class="wbody">${smHTML(s,{page:'local'})}</div></div>`;title='SRV-DC01';sub='Administrador del servidor › Servidor local'}
+  inner=inner.replace(/ data-t="[^"]*"/g,'').replace(/<input /g,'<input readonly tabindex="-1" ');
+  return {html:`<div class="pz-wrap"><div class="pz-top">${title}<small>${sub}</small></div><div class="case-box"><div class="case-inner win" style="width:${W0}px;height:${H0}px">${inner}</div></div></div>`,w:W0,h:H0};
+}
+function renderPanel(){
+  const p=$('#panel');const q=curQ();
+  if(W.view!=='NET'||!q||q.type==='task'){p.style.display='none';p.innerHTML='';W.panel=false;return}
+  W.panel=true;p.style.display='block';
+  const sc=sceneHTML(q.scene);p.innerHTML=sc.html;
+  const box=p.querySelector('.case-box'),inn=p.querySelector('.case-inner');
+  const r=box.getBoundingClientRect();const k=Math.min((r.width-24)/sc.w,(r.height-24)/sc.h,1.2);
+  inn.style.transform=`translate(${(r.width-sc.w*k)/2}px,${(r.height-sc.h*k)/2}px) scale(${k})`;
+}
+
+/* ---------------------------------------------------------------------
+   Pestañas y guía
+   --------------------------------------------------------------------- */
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(b=>{
+    const s=S.b[b.id],t=total(b),done=s.max>=t;
+    return `<button type="button" class="tab${b.id===S.cur?' on':''}${done?' done':''}" data-blk="${b.id}" title="${b.id} - ${b.name}">
+      <span class="n">${done?'✓':b.id}</span><span class="nm">${b.id} - ${b.name}</span><span class="pg">${Math.min(s.max,t)}/${t}</span></button>`;
+  }).join('');
+}
+function doBox(st){
+  const a=st.act;
+  if(a.type==='fill')return `<div class="g-lbl">HAZ ESTO</div><div class="g-do">${a.fields.map(f=>`<div class="kv"><span>${f.label}</span>${f.v===''?'<code class="empty">vacío</code>':`<code>${f.v}</code>`}</div>`).join('')}<div class="g-then">${a.then}</div></div>`;
+  if(a.type==='cmd')return `<div class="g-lbl">HAZ ESTO</div><div class="g-do"><div class="cmdl"><span>C:\\&gt;</span> ${a.cmd}</div><div class="g-then">Escríbelo en el Símbolo del sistema y pulsa Enter.</div></div>`;
+  return `<div class="g-lbl">HAZ ESTO</div><div class="g-do">${st.todo}</div>`;
+}
+function renderGuide(){
+  const g=$('#guide'),b=blk(),s=bs(),t=total(b);
+  g.className='';
+  if(guideSide==='left')g.classList.add('left');
+  if(b.phase==='decide')g.classList.add('decide');
+  const doneBlk=s.step>=t;
+  if(doneBlk)g.classList.add('done');
+  $('#stage').classList.toggle('g-left',guideSide==='left'&&!guideMin);
+  $('#stage').classList.toggle('g-min',guideMin);
+  if(guideMin){g.classList.add('min');g.innerHTML=doneBlk?'✓ Apartado completado ▸':(b.phase==='decide'?`Caso ${s.step+1} de ${t} ▸`:`Paso ${s.step+1} de ${t} ▸`);return}
+  const head=`<div class="g-head"><span class="g-blk">${b.id} - ${b.name}</span><span class="chip ${b.phase==='decide'?'decide':'guided'}">${b.phase==='decide'?'Decide':'Paso a paso'}</span>
+    <button type="button" class="g-ib" data-g="side" title="Cambiar de lado">⇄</button><button type="button" class="g-ib" data-g="min" title="Minimizar">–</button></div>`;
+  const pct=Math.round(Math.min(s.step,t)/t*100);
+  if(doneBlk){
+    const last=S.cur===BLOCKS.length,allDone=BLOCKS.every(x=>S.b[x.id].max>=total(x));
+    g.innerHTML=head+(fb?`<div class="g-fb" style="margin-bottom:10px"><b>✓ Correcto.</b> ${fb}</div>`:'')+`<div class="g-bar"><i style="width:100%"></i></div>
+      <div class="g-done-t">¡Apartado completado!</div><div class="g-text">${b.end}</div>
+      <div class="g-btns">${last?(allDone?'<span style="color:#8fe07a;font-weight:700">Has terminado este simulador.</span>':'<button type="button" class="gb pri" data-g="pending">Ir al apartado pendiente ▸</button>'):'<button type="button" class="gb pri" data-g="nextblk">Ir al apartado siguiente ▸</button>'}</div>`;
+    return;
+  }
+  if(b.phase==='decide'){
+    const q=curQ();
+    let body=`<div class="g-count">Caso ${s.step+1} de ${t}</div><div class="g-bar"><i style="width:${pct}%"></i></div>`;
+    if(fb)body+=`<div class="g-fb" style="margin-bottom:10px"><b>✓ Correcto.</b> ${fb}</div>`;
+    if(q.type==='choice'){
+      body+=`<div class="g-case">${q.q}</div>`+q.opts.map(o=>`<button type="button" class="opt" data-o="${o.id}">${o.t}</button>`).join('');
+    }else{
+      const done=s.done||[];
+      body+=`<div class="g-case"><b>${q.title}.</b> ${q.q}</div><div class="objs">${q.objs.map(o=>{const ok=done.includes(o.id);
+        return `<div class="obj${ok?' ok':''}"><div class="ot"><span class="cb">${ok?'✓':''}</span><span class="tx">${o.t}</span></div>${ok?'':(pistas[o.id]?`<div class="ptext">${o.pista}</div>`:`<span class="pista" data-p="${o.id}">💡 Pista</span>`)}</div>`}).join('')}</div>`;
+    }
+    g.innerHTML=head+body;return;
+  }
+  const st=curStep();
+  let body=`<div class="g-count">Paso ${s.step+1} de ${t}</div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="g-text">${st.text}</div>`;
+  if(st.act.type==='view'){
+    body+=`<div class="g-btns"><button type="button" class="gb" data-g="prev" ${s.step===0?'disabled':''}>◀ Anterior</button><button type="button" class="gb pri" data-g="next" id="g-next">Siguiente ▶</button></div>`;
+  }else if(st.act.type==='ask'){
+    body+=`<div class="g-ask">${st.q}</div>`+st.opts.map(o=>`<button type="button" class="opt" data-a="${o.id}">${o.t}</button>`).join('');
+  }else{
+    body+=doBox(st)+`<div class="g-btns"><button type="button" class="gb" data-g="show">👁 Mostrar dónde</button></div>`;
+  }
+  g.innerHTML=head+body;
+}
+$('#guide').addEventListener('click',e=>{
+  const g=$('#guide');
+  if(g.classList.contains('min')){guideMin=false;render();return}
+  const p=e.target.closest('[data-p]');if(p){pistas[p.dataset.p]=true;renderGuide();return}
+  const a=e.target.closest('[data-a]');if(a){askAnswer(a.dataset.a);return}
+  const btn=e.target.closest('[data-g],[data-o]');if(!btn)return;
+  if(btn.dataset.o){answer(btn.dataset.o);return}
+  const k=btn.dataset.g;
+  if(k==='min'){guideMin=true;render()}
+  else if(k==='side'){guideSide=guideSide==='right'?'left':'right';render()}
+  else if(k==='next')completeStep();
+  else if(k==='prev'){const s=bs();if(s.step>0){s.step--;rebuild();save();render()}}
+  else if(k==='show')showWhere();
+  else if(k==='nextblk')enter(S.cur+1);
+  else if(k==='pending'){const x=BLOCKS.find(y=>S.b[y.id].max<total(y));if(x)enter(x.id)}
+});
+
+/* ---------------------------------------------------------------------
+   Errores y avisos
+   --------------------------------------------------------------------- */
+let errTimer=null,toastTimer=null;
+function showErr(title,msg){
+  const e=$('#err');e.querySelector('.et').textContent='✗ '+title;e.querySelector('.em').innerHTML=msg;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');
+  clearTimeout(errTimer);errTimer=setTimeout(hideErr,7000);
+}
+function hideErr(){$('#err').classList.remove('show');clearTimeout(errTimer)}
+$('#err .x').addEventListener('click',hideErr);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
+
+/* ---------------------------------------------------------------------
+   Render general
+   --------------------------------------------------------------------- */
+function render(){
+  captureDrafts();
+  const v=W.view,nv=$('#netView'),pv=$('#pcView');
+  nv.style.display=v==='NET'?'block':'none';
+  pv.style.display=v==='NET'?'none':'flex';
+  renderGuide();
+  if(v==='NET'){W.panel=false;renderPanel();renderNet()}else{renderPC();renderPanel()}
+  renderTabs();
+  if(lastView!==null&&lastView!==v){const el=v==='NET'?nv:pv;el.classList.remove('zoom');void el.offsetWidth;el.classList.add('zoom')}
+  lastView=v;
+  afterRender();
+}
+function targetEl(){
+  const st=curStep();if(!st)return null;
+  const a=st.act,q=t=>document.querySelector(`#stage [data-t="${t}"]`);
+  if(a.type==='fill'){
+    for(const f of a.fields){const el=document.querySelector(`#screen [data-f="${f.f}"]`);if(el&&f.v!==''&&readEl(el)==='')return el}
+    return q(a.confirm);
+  }
+  if(a.type==='cmd')return document.querySelector('#screen [data-f="cmd"]');
+  if(a.type==='context'){const el=q(a.t);return el||q(a.obj)}
+  if(a.t){const el=q(a.t);if(el)return el;for(const v of (a.via||[])){const e2=q(v);if(e2)return e2}}
+  return null;
+}
+function afterRender(){
+  document.querySelectorAll('.beat').forEach(e=>e.classList.remove('beat'));
+  const st=curStep();
+  if(st&&st.act.type==='open'){const el=document.querySelector(`[data-t="${st.act.t}"]`);el&&el.classList.add('beat')}
+  if(guideMin)return;
+  const el=targetEl();if(!el)return;
+  const a=el.getBoundingClientRect(),g=$('#guide').getBoundingClientRect();
+  const hit=!(a.right<g.left||a.left>g.right||a.bottom<g.top||a.top>g.bottom);
+  if(hit&&!afterRender._flip){afterRender._flip=true;guideSide=guideSide==='right'?'left':'right';render();afterRender._flip=false}
+}
+function showWhere(){
+  const el=targetEl();if(!el)return;
+  document.querySelectorAll('.ring').forEach(r=>r.remove());
+  const r=el.getBoundingClientRect(),d=document.createElement('div');
+  d.className='ring';const p=6;
+  Object.assign(d.style,{left:(r.left-p)+'px',top:(r.top-p)+'px',width:(r.width+2*p)+'px',height:(r.height+2*p)+'px'});
+  document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
+}
+
+/* ---------------------------------------------------------------------
+   Validación de acciones (parte guiada) y modo libre (tarea)
+   --------------------------------------------------------------------- */
+function hintOf(st){
+  const a=st.act;
+  if(a.type==='view')return 'En este paso solo tienes que leer. Pulsa <b>Siguiente ▶</b> en la guía.';
+  if(a.type==='ask')return 'Responde a la pregunta de la guía.';
+  if(a.type==='fill')return 'Rellena los campos que indica la guía y confirma.';
+  if(a.type==='cmd')return `Escribe <code>${a.cmd}</code> en el Símbolo del sistema y pulsa Enter.`;
+  return st.todo+'.';
+}
+function liveAfter(){render();checkObjs()}
+function onTarget(t,el,ctx){
+  const b=blk();
+  if(b.phase==='decide'){
+    if(!isTask())return false;
+    if(t.startsWith('fld.'))return false;
+    if(t==='cmd.in')return false;
+    const m=curM();
+    if(m&&modalBlocks(m,el)){return true}
+    let payload=null;
+    if(isConfirm(t))payload=collect(t);
+    const r=dispatch(t,payload,{ctx});
+    if(r==='na')toast('Esta opción no se usa en este simulador.');
+    liveAfter();return true;
+  }
+  const st=curStep();if(!st)return true;
+  const a=st.act;
+  const m=curM();
+  /* permitidos: abrir menú intermedio */
+  if(a.type==='click'&&a.via&&a.via.includes(t)&&!ctx){dispatch(t);render();return true}
+  if(a.type==='context'){
+    if(t===a.obj&&ctx){dispatch(t,null,{ctx:true});render();return true}
+    if(t===a.obj&&!ctx){showErr('Ahí no','Usa el <b>botón derecho</b> del ratón sobre ese elemento.');return true}
+    if(t===a.t&&m&&m.ctx){dispatch(t);completeStep();return true}
+  }
+  if(a.type==='fill'){
+    if(el&&el.dataset.f&&a.fields.some(f=>f.f===el.dataset.f)&&st.on===W.view)return false;
+    if(t===a.confirm&&st.on===W.view){doFill();return true}
+  }
+  if(a.type==='cmd'&&t==='cmd.in'&&st.on===W.view)return false;
+  if((a.type==='click'||a.type==='open')&&t===a.t&&!ctx){dispatch(t);completeStep();return true}
+  if(ctx&&!el.dataset.ctx)return true;
+  const where=W.view==='NET'?'':` en ${W.m[W.view].name}`;
+  if(t==='bar.back')showErr('Ahí no',`Todavía no has terminado${where}: ${hintOf(st)}`);
+  else showErr('Ahí no',hintOf(st));
+  return true;
+}
+function modalBlocks(m,el){
+  const winEl=el&&el.closest('[data-win]');if(!winEl)return false;
+  return hasModal(m,winEl.dataset.win);
+}
+const CONFIRMS={'ren.ok':'ren','ip4.ok':'ip4','ipe.save':'ipe','ren11.next':'ren11','ls.go':null};
+const isConfirm=t=>t in CONFIRMS;
+function collect(t){
+  const id=CONFIRMS[t];
+  const root=id?document.querySelector(`#screen [data-win="${id}"]`):document.querySelector('#screen');
+  const p={};if(!root)return p;
+  root.querySelectorAll('[data-f]').forEach(el=>p[el.dataset.f]=readEl(el));
+  return p;
+}
+$('#stage').addEventListener('click',e=>{
+  if(e.target.closest('#guide')||e.target.closest('#err'))return;
+  if(e.target.closest('[data-skip]')){ov=null;animTok++;render();return}
+  const el=e.target.closest('[data-t]');
+  const m=curM();
+  if(!el){
+    if(m&&(m.start||m.menu||m.ctx||(getW(m,'ipe')||{}).drop)){closeMenus(m);render();return}
+    const wEl=e.target.closest('#screen [data-win]');
+    if(m&&wEl&&isTask()&&topW(m)!==getW(m,wEl.dataset.win)&&!hasModal(m,wEl.dataset.win)){openW(m,wEl.dataset.win);render()}
+    return;
+  }
+  if(el.dataset.t==='desk'){if(m&&(m.start||m.menu||m.ctx)){closeMenus(m);render()}return}
+  const handled=onTarget(el.dataset.t,el,false);
+  if(handled){e.preventDefault();e.stopPropagation()}
+},true);
+$('#stage').addEventListener('contextmenu',e=>{
+  if(e.target.closest('#guide'))return;
+  e.preventDefault();
+  const el=e.target.closest('[data-t]');if(!el)return;
+  if(!el.dataset.ctx){if(blk().phase==='guided'){const st=curStep();if(st&&st.act.type!=='view')showErr('Ahí no',hintOf(st))}return}
+  onTarget(el.dataset.t,el,true);
+});
+$('#stage').addEventListener('dblclick',e=>{
+  const el=e.target.closest('[data-t="ncpa.eth"]');
+  if(el&&isTask()){const m=curM();dispatch('ncpa.eth');dispatch('ctx.props');liveAfter()}
+});
+/* teclado: Enter confirma; los campos de IP saltan con el punto */
+$('#stage').addEventListener('keydown',e=>{
+  const el=e.target;
+  if(el.closest&&el.closest('.ip4')&&(e.key==='.'||e.key===','||e.key===' ')){
+    e.preventDefault();const ins=[...el.closest('.ip4').querySelectorAll('input')];const i=ins.indexOf(el);if(i<3){ins[i+1].focus();ins[i+1].select()}return;
+  }
+  if(e.key!=='Enter')return;
+  const f=el.closest&&el.closest('#screen [data-f]');if(!f&&!(el.closest&&el.closest('.ip4')))return;
+  e.preventDefault();
+  if(el.dataset.f==='cmd'){runCmdLive(el.value);return}
+  const win=el.closest('[data-win]');
+  const conf=win?{ren:'ren.ok',ip4:'ip4.ok',ipe:'ipe.save',ren11:'ren11.next'}[win.dataset.win]:'ls.go';
+  if(conf){const c=document.querySelector(`#screen [data-t="${conf}"]`);onTarget(conf,c,false)}
+});
+$('#stage').addEventListener('input',e=>{
+  const el=e.target;const box=el.closest&&el.closest('.ip4');if(!box)return;
+  const ins=[...box.querySelectorAll('input')];const i=ins.indexOf(el);
+  if(el.value.includes('.')){const parts=el.value.split('.');el.value=parts[0];for(let k=1;k<parts.length&&i+k<4;k++)ins[i+k].value=parts[k].slice(0,3);const nx=Math.min(3,i+parts.length-1);ins[nx].focus();return}
+  el.value=el.value.replace(/\D/g,'');
+  if(el.value.length===3&&i<3){ins[i+1].focus();ins[i+1].select()}
+});
+$('#stage').addEventListener('focusout',e=>{
+  /* como en Windows: al salir de la IP, la máscara se rellena sola */
+  const box=e.target.closest&&e.target.closest('.ip4[data-f="ip"]');if(!box)return;
+  setTimeout(()=>{const v=readEl(box),mask=document.querySelector('#screen [data-win="ip4"] .ip4[data-f="mask"]');
+    if(mask&&normIP(v)&&readEl(mask)===''&&!mask.classList.contains('dis')){const ins=mask.querySelectorAll('input');['255','255','255','0'].forEach((x,i)=>ins[i].value=x)}},0);
+});
+function runCmdLive(raw){
+  const m=curM();
+  const clearIn=()=>{const ci=document.querySelector('#screen [data-f="cmd"]');if(ci)ci.value='';const w=getW(m,'cmd');if(w)w.draft={cmd:''}};
+  if(isTask()){dispatch('cmd.in',{cmd:raw});clearIn();
+    if(m.id==='PC2'&&normCmd(raw)==='ping 192.168.50.10'){const ok=pingResult(W,m,'192.168.50.10').kind==='ok';const q=curQ();
+      if(ok&&q.objs[0].ok(W)&&q.objs[1].ok(W))W.flags.ping2ok=true}
+    renderAfterCmd();checkObjs();return}
+  const st=curStep();
+  if(!st)return;
+  if(normCmd(raw)==='cls'){dispatch('cmd.in',{cmd:'cls'});clearIn();renderAfterCmd();return}
+  if(st.act.type!=='cmd'){showErr('Ahí no',hintOf(st));return}
+  if(normCmd(raw)!==normCmd(st.act.cmd)){showErr('Ese comando no es',`Escribe exactamente <code>${st.act.cmd}</code> y pulsa Enter.`);return}
+  dispatch('cmd.in',{cmd:raw.trim()});clearIn();completeStep();
+}
+function renderAfterCmd(){render();const ci=document.querySelector('#screen [data-f="cmd"]');ci&&ci.focus({preventScroll:true})}
+function fieldErr(f,v,st){
+  const w=st.wrong&&st.wrong[f.f];
+  if(f.kind==='pass'){if(!v)return `Escribe la <b>Contraseña</b>: <code>${f.v}</code>.`;if(v!==f.v)return `La contraseña es <code>${f.v}</code>: con <b>R</b> mayúscula y un punto antes de 2026.`;return null}
+  if(f.kind==='text'){if(!v.trim())return `Escribe <b>${f.label}</b>: <code>${f.v}</code>.`;if(v.trim().toUpperCase()!==f.v.toUpperCase())return `En <b>${f.label}</b> tienes que escribir <code>${f.v}</code>.`;return null}
+  const n=normIP(v);
+  if(f.v===''){if(v==='')return null;if(w&&n&&w[n])return w[n];return `Deja vacío <b>${f.label}</b>.`}
+  if(v==='')return `Falta <b>${f.label}</b>: <code>${f.v}</code>.`;
+  if(n===null)return `<b>${f.label}</b> no es una dirección válida: cuatro números del 0 al 255 separados por puntos.`;
+  if(n!==f.v){
+    if(w&&w[n])return w[n];
+    if(f.f==='gw'&&!sameNet(n,'192.168.50.10','255.255.255.0'))return 'La puerta de enlace tiene que estar en la misma red que la IP: es el router R1, la <code>192.168.50.1</code>.';
+    return `En <b>${f.label}</b> tienes que poner <code>${f.v}</code>.`;
+  }
+  return null;
+}
+function doFill(){
+  const st=curStep(),a=st.act,p={};
+  for(const f of a.fields){
+    const el=document.querySelector(`#screen [data-f="${f.f}"]`);
+    const v=el?readEl(el):'';
+    const er=fieldErr(f,v,st);
+    if(er){showErr('Revisa un dato',er);if(el){const i=el.tagName==='INPUT'?el:el.querySelector('input');i&&i.focus()}return}
+    p[f.f]=f.kind==='ip'?(normIP(v)||''):v;
+  }
+  dispatch(a.confirm,p);completeStep();
+}
+function askAnswer(id){
+  const st=curStep();if(!st||st.act.type!=='ask')return;
+  const o=st.opts.find(x=>x.id===id);if(!o)return;
+  if(!o.ok){showErr('Respuesta incorrecta',o.why);return}
+  completeStep();
+}
+function completeStep(){
+  const b=blk();if(b.phase!=='guided')return;
+  const s=bs(),st=curStep();if(!st)return;
+  st.apply&&st.apply(W);
+  s.step++;if(s.step>s.max)s.max=s.step;
+  const nx=curStep();if(nx&&nx.pre)nx.pre(W);
+  hideErr();document.querySelectorAll('.ring').forEach(r=>r.remove());
+  save();render();
+}
+
+/* ---------------------------------------------------------------------
+   Decide: preguntas y objetivos
+   --------------------------------------------------------------------- */
+function answer(v){
+  const q=curQ();if(!q||q.type!=='choice')return;
+  const o=q.opts.find(x=>x.id===v);if(!o)return;
+  if(!o.ok){fb=null;showErr('Respuesta incorrecta',o.why);return}
+  hideErr();const s=bs();fb=q.okText;s.step++;if(s.step>s.max)s.max=s.step;
+  rebuild();save();render();
+}
+function checkObjs(){
+  const q=curQ();if(!q||q.type!=='task')return;
+  const s=bs();let changed=false;
+  q.objs.forEach(o=>{if(!s.done.includes(o.id)&&o.ok(W)){s.done.push(o.id);changed=true}});
+  if(s.done.length>=q.objs.length){fb='Has encontrado y corregido la máscara y el DNS alternativo, y lo has comprobado con ping.';s.step++;if(s.step>s.max)s.max=s.step;changed=true}
+  if(changed){save();renderGuide();renderTabs()}else save();
+}
+
+/* ---------------------------------------------------------------------
+   Animación de reinicio
+   --------------------------------------------------------------------- */
+function liveReboot(m){
+  if(REPLAYING)return;
+  ov={kind:'reboot',m:m.id};const tok=++animTok;
+  setTimeout(()=>{if(tok!==animTok)return;ov=null;if(W.view===m.id)render()},3000);
+}
+
+/* ---------------------------------------------------------------------
+   Navegación
+   --------------------------------------------------------------------- */
+function enter(n){
+  if(n<1||n>BLOCKS.length)return;
+  S.cur=n;fb=null;ov=null;animTok++;hideErr();pistas={};
+  rebuild();save();render();
+}
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-blk]');if(t)enter(+t.dataset.blk)});
+let armT=null;
+$('#btnReset').addEventListener('click',()=>{
+  const btn=$('#btnReset');
+  if(!btn.classList.contains('armed')){btn.classList.add('armed');btn.textContent='¿Seguro? Pulsa otra vez';clearTimeout(armT);armT=setTimeout(()=>{btn.classList.remove('armed');btn.textContent='Reiniciar apartado'},3000);return}
+  clearTimeout(armT);btn.classList.remove('armed');btn.textContent='Reiniciar apartado';
+  const b=blk();S.b[S.cur]=b.phase==='decide'?{step:0,max:0,log:[],done:[]}:{step:0,max:0};enter(S.cur);
+});
+function onResize(){
+  document.body.classList.toggle('small',window.innerWidth<1280);
+  if(W){if(W.view!=='NET')fitScreen();else if(W.panel)renderPanel()}
+}
+window.addEventListener('resize',onResize);
+
+/* ---------------------------------------------------------------------
+   Pruebas automáticas
+   --------------------------------------------------------------------- */
+window.__SIM={
+  state(){
+    const b=blk(),s=bs(),st=curStep(),q=curQ();
+    const a=st?st.act:null;
+    let target=null;
+    if(a){target=a.type==='fill'?a.confirm:a.type==='cmd'?'cmd.in':(a.t||null)}
+    return {block:S.cur,step:s.step,max:s.max,total:total(b),on:st?st.on:(b.phase==='decide'?(W.view):null),
+      act:a?a.type:(q?q.type:null),target,via:a&&a.via||null,ctxOn:a&&a.type==='context'?a.obj:null,
+      values:a&&a.fields?Object.fromEntries(a.fields.map(f=>[f.f,f.v])):null,cmd:a&&a.type==='cmd'?a.cmd:null,
+      question:st&&st.act.type==='ask'?strip(st.q):(q?strip(q.q):null),
+      options:st&&st.act.type==='ask'?st.opts.map(o=>o.id):(q&&q.opts?q.opts.map(o=>o.id):null),
+      answer:st&&st.act.type==='ask'?st.opts.find(o=>o.ok).id:(q&&q.opts?q.opts.find(o=>o.ok).id:null),
+      objs:q&&q.objs?q.objs.map(o=>({id:o.id,done:(s.done||[]).includes(o.id)})):null,
+      text:st?strip(st.text):(q?strip(q.q):null)};
+  },
+  enter(n){enter(n)},
+  do(){
+    const st=curStep();
+    if(st){
+      const a=st.act;
+      if(a.type==='view')return completeStep();
+      if(a.type==='ask')return askAnswer(st.opts.find(o=>o.ok).id);
+      if(a.type==='cmd'){const m=curM();if(!getW(m,'cmd'))return;return runCmdLive(a.cmd)}
+      ov=null;REPLAYING=true;replayStep(st);REPLAYING=false;return completeStep();
+    }
+    const q=curQ();if(q&&q.type==='choice')answer(q.opts.find(o=>o.ok).id);
+  },
+  answer(v){const st=curStep();if(st&&st.act.type==='ask')askAnswer(v);else answer(v)},
+  progress(){return reportProgress()},
+  world(){return clone(W)}
+};
+
+/* ---------------------------------------------------------------------
+   Arranque
+   --------------------------------------------------------------------- */
+async function simBoot(){
+  onResize();
+  await SIMHOST.ready();
+  const raw=await SIMHOST.load();
+  if(raw){
+    try{
+      const o=JSON.parse(raw);
+      if(o&&o.b){
+        BLOCKS.forEach(b=>{const x=o.b[b.id];if(!x)return;const t=total(b);
+          const r={step:Math.max(0,Math.min(+x.step||0,t)),max:Math.max(0,Math.min(+x.max||0,t))};
+          if(b.phase==='decide'){r.log=Array.isArray(x.log)?x.log.slice(-60):[];r.done=Array.isArray(x.done)?x.done:[]}
+          S.b[b.id]=r});
+        if(o.cur>=1&&o.cur<=BLOCKS.length)S.cur=o.cur;
+      }
+    }catch(e){}
+  }
+  enter(S.cur);reportProgress();
+}
+simBoot();
+</script>
+</body>
+</html>

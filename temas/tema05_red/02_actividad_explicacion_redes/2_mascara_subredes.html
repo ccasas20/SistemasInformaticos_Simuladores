@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<title>Redes · Máscara de subred</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: aula de redes, preciso y sereno (estética de la Guía del Simulador de Redes v1)
+   IDEA: una mesa de trabajo binaria: la IP y la máscara bit a bit, como en la pizarra del aula
+   PICTURE: 32 casillas por fila, frontera red|host naranja, pizarra, resumen y regla de direcciones
+   COLOUR and TYPE: tokens de la guía (Ubuntu / Ubuntu Mono, naranja #E95420, colores por capa)
+   LAYOUT: cabecera con pestañas, ventana con escenario SVG y guía superpuesta arriba a la derecha */
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;
+  --txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;
+  --ok:#2ea043;--err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px;overflow:hidden}
+button{font-family:inherit}
+code,.mono{font-family:var(--mono)}
+
+/* Cabecera */
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{flex:none;line-height:1.25}
+.ttl b{font-size:15px;display:block}
+.ttl small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;justify-content:center;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px;flex:none}
+.tab:hover{border-color:var(--line);color:var(--txt)}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#2a2a31;border:1px solid var(--line);font-weight:700;font-size:12px;color:var(--txt)}
+.tab .pg{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.tab.on{background:#33231c;border-color:#5a2f1d;color:#ffb48f}
+.tab.on .n{background:var(--orange);border-color:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn2#reset{flex:none;white-space:nowrap}
+.btn2#reset.arm{border-color:var(--orange);color:#ffb48f}
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .nm,.tab:not(.on) .pg{display:none}}
+
+/* Ventana */
+main{flex:1;min-height:0;padding:14px 16px 16px;display:flex}
+.win{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);border:1px solid #000}
+.tbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;padding:0 90px}
+.tbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb{position:absolute;right:12px;top:11px;display:flex;gap:8px}
+.wb i{width:14px;height:14px;border-radius:50%;background:#4a4a52;display:block}
+.wb i:last-child{background:var(--orange)}
+.stagewrap{flex:1;position:relative;min-height:0}
+#stage{position:absolute;left:0;top:0;width:calc(100% - 440px);height:100%;display:block}
+.stagewrap.gmin #stage{width:100%}
+
+/* Guía superpuesta */
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 34px rgba(0,0,0,.5);z-index:5}
+.guide.q{border-color:var(--blue)}
+.guide.done{border-color:var(--ok)}
+.guide.min{width:auto;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+.gpill{background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.g-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.g-x{background:none;border:1px solid var(--line);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+.g-x:hover{color:var(--txt);border-color:#4a4a52}
+.g-m{display:flex;align-items:center;gap:10px;margin:8px 0 7px;font-size:12px;color:var(--muted)}
+.chip{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.g-bar{height:4px;background:#2a2a31;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.q .g-bar i{background:var(--blue)}
+.guide.done .g-bar i{background:var(--ok)}
+.g-t{font-size:14px;line-height:1.55;color:#dcdce0}
+.g-t b{color:#fff}
+.g-t code,.g-done code,.objs code{background:#2a2a31;border:1px solid #3a3a42;padding:0 5px;border-radius:4px;font-size:13.5px;color:#ffd2bd;white-space:nowrap}
+.g-q{margin-top:12px;padding-top:12px;border-top:1px dashed #2c4a6e}
+.g-r{font-size:11px;font-weight:700;letter-spacing:.12em;color:#9cc7ff;margin-bottom:8px}
+.g-i{margin:0 0 9px;font-size:13px;color:#cfd3dc;line-height:1.45}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{background:#1d2a3a;border:1px solid #2c4a6e;color:#cfe3ff;padding:9px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;text-align:left}
+.opt.mono{font-family:var(--mono);font-size:14.5px}
+.opt:hover:not(:disabled){border-color:var(--blue);background:#22344c}
+.opt.sel{background:#24406a;border-color:var(--blue)}
+.opt:disabled{opacity:.5;cursor:default}
+.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vrow input,.ff input,.ff select{flex:1;min-width:140px;background:#0c0c0c;border:1px solid #2c4a6e;color:#e8e8ea;font-family:var(--mono);font-size:16px;padding:8px 10px;border-radius:8px;outline:none}
+.vrow input:focus,.ff input:focus,.ff select:focus,.qt input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}
+.live{flex:1;font-size:16px;color:#cfe3ff;background:#0c0c0c;border:1px dashed #2c4a6e;border-radius:8px;padding:8px 10px;min-width:150px}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--orange2)}
+.btn:disabled,.btn2:disabled{opacity:.45;cursor:default}
+.btn2{background:#2a2a31;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:13.5px;cursor:pointer}
+.btn2:hover:not(:disabled){border-color:#4a4a52}
+.g-n{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.g-n .btn{margin-left:auto}
+.g-hint{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.g-hint b{color:#cfcfd6}
+.g-done{margin-top:14px;padding:12px 13px;border-radius:10px;background:#15291b;border:1px solid #2e6b3a}
+.g-done b{color:#9be39b;font-size:15px}
+.g-done p{margin:6px 0 10px;font-size:13.5px;line-height:1.5;color:#cfe9d2}
+.g-t sup,.g-done sup,.objs sup{font-size:.72em;line-height:0}
+.qt{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+.qt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:4px;font-weight:500}
+.qt td{padding:3px 4px;font-family:var(--mono);color:#d3d7cf;font-size:13.5px;white-space:nowrap}
+.qt td.lk{color:#9be39b}
+.qt input{width:100%;min-width:0;background:#0c0c0c;border:1px solid #2c4a6e;color:#fff;font-family:var(--mono);font-size:14px;padding:6px;border-radius:6px;outline:none}
+.qt input.bad{border-color:var(--red)}
+.objs{list-style:none;padding:0;margin:12px 0}
+.objs li{display:flex;gap:9px;padding:7px 0;font-size:13.5px;line-height:1.4;border-bottom:1px dashed #2e2e35}
+.objs li i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #4a4a52;display:grid;place-items:center;font-style:normal;font-size:11px;margin-top:1px}
+.objs li.ok i{background:var(--ok);border-color:var(--ok);color:#fff}
+.objs li.ok span>b,.objs li.ok span{color:#9be39b}
+.objs li.ok .ot{text-decoration:line-through}
+.objs small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.ff{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.ff label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.ff label:first-child{flex:1;min-width:160px}
+.ff select{min-width:86px}
+
+/* Error */
+.err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:#c62828;border:1px solid #ff8a80;border-radius:10px;padding:12px 44px 12px 16px;color:#fff;display:none;z-index:20;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
+.err.show{display:block;animation:shake .45s}
+.err b{display:block;margin-bottom:2px}
+.err code{font-family:var(--mono);background:rgba(0,0,0,.2);padding:0 4px;border-radius:4px}
+.err .ex{position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;width:30px;height:30px;line-height:1}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+
+/* Escenario SVG */
+#stage text{font-family:Ubuntu,system-ui,sans-serif}
+#stage .mono{font-family:var(--mono)}
+.cell rect{fill:#202027;stroke:#3a3a42;stroke-width:1}
+.cell text{font-size:15px;text-anchor:middle;dominant-baseline:central;fill:#e8e8ea}
+.cell.b0 text{fill:#8a8a94}
+.cell.b1 text{font-weight:700}
+.cell.net rect{fill:#1d2a3a;stroke:#2c4a6e}.cell.net.b1 text{fill:#d6e8ff}.cell.net.b0 text{fill:#7095c0}
+.cell.host rect{fill:#15301e;stroke:#2e6b3a}.cell.host.b1 text{fill:#cdf5c8}.cell.host.b0 text{fill:#73ad7a}
+.cell.sub rect{fill:#3a2418;stroke:#9a4a24}.cell.sub.b1 text{fill:#ffd9c7}.cell.sub.b0 text{fill:#d29274}
+.cell.unk rect{fill:#121216;stroke:#3a3a42;stroke-dasharray:3 3}.cell.unk text{fill:#55555e;font-weight:400}
+.cell.hl rect{stroke:#ff7a45;stroke-width:2.4}
+.cell.bad rect{stroke:#ef4444;stroke-width:2.8}
+.cell.ed{cursor:pointer}
+.cell.ed rect{stroke:#4a90f0;stroke-width:1.6;animation:edp 1.6s ease-in-out infinite}
+.cell.ed:hover rect{fill:#24344a}
+@keyframes edp{50%{stroke:#b5d3ff}}
+.rl{fill:#9a9aa3;font-size:10.5px;letter-spacing:.08em;font-weight:500}
+.rd{fill:#e8e8ea;font-size:15px}
+.cap{fill:#7d7d87;font-size:12px;text-anchor:middle}
+.cap.f{fill:#ffb48f;font-weight:700}
+.wt{fill:#62626c;font-size:9.5px;text-anchor:middle}
+.wt.f{fill:#ffb48f;font-weight:700}
+.focus{fill:rgba(233,84,32,.07);stroke:#ff7a45;stroke-dasharray:4 4;stroke-width:1.2}
+.opl{stroke:#6b6b75;stroke-width:1.5}
+.opk{fill:#ffb48f;font-size:10px;font-weight:700;text-anchor:end;letter-spacing:.06em}
+.brk path{fill:none;stroke-width:1.6}
+.brk text{text-anchor:middle;font-weight:700;letter-spacing:.05em}
+.brk.n path{stroke:#4a90f0}.brk.n text{fill:#9cc7ff}
+.brk.h path{stroke:#2ea043}.brk.h text{fill:#a6e3a1}
+.brk.s path{stroke:#E95420}.brk.s text{fill:#ffb48f}
+.dv line{stroke:#ff7a45;stroke-width:2;stroke-dasharray:6 4}
+.dv rect{fill:#33231c;stroke:#E95420}
+.dv text{fill:#ffb48f;font-size:12.5px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.dv.old line{stroke:#55555e}.dv.old rect{fill:#202027;stroke:#55555e}.dv.old text{fill:#9a9aa3}
+.st text{font-size:13px;text-anchor:middle;dominant-baseline:central;font-weight:500}
+.st.info rect{fill:#1d2a3a;stroke:#4a90f0}.st.info text{fill:#9cc7ff}
+.st.warn rect{fill:#33231c;stroke:#E95420}.st.warn text{fill:#ffb48f}
+.st.ok rect{fill:#15301e;stroke:#2ea043}.st.ok text{fill:#a6e3a1}
+.pnl>rect{fill:#121216;stroke:#3a3a42}
+.pt{fill:#9a9aa3;font-size:10.5px;letter-spacing:.08em;font-weight:500}
+.sep{stroke:#2a2a31}
+.pzl{fill:#d3d7cf;font-size:14px;white-space:pre}
+.t-n{fill:#9cc7ff}.t-h{fill:#a6e3a1}.t-s{fill:#ffb48f}.t-o{fill:#ff8f5e;font-weight:700}.t-r{fill:#ff6b6b;font-weight:700}.t-g{fill:#7ee07e;font-weight:700}.t-y{fill:#f0d58c}
+.sl{fill:#b8b8c0;font-size:13px}
+.sv{fill:#e8e8ea;font-size:15px;text-anchor:end}
+.sv.none{fill:#4a4a52}
+.frow{fill:rgba(233,84,32,.22);animation:frowFade 3.4s ease-out both}
+@keyframes frowFade{0%,60%{opacity:1}100%{opacity:0}}
+.seg text{text-anchor:middle}
+.sgl{font-size:12px;font-weight:500}
+.sgs{font-size:11.5px;fill:#9a9aa3}
+.seg.net rect{fill:#1d2a3a;stroke:#4a90f0}.seg.net .sgl{fill:#9cc7ff}
+.seg.hosts rect{fill:#15301e;stroke:#2ea043}.seg.hosts .sgl{fill:#a6e3a1}
+.seg.bc rect{fill:#33231c;stroke:#E95420}.seg.bc .sgl{fill:#ffb48f}
+.seg.block rect{fill:#202027;stroke:#5a5a64}.seg.block .sgl{fill:#d3d7cf}
+.seg.s0 rect{fill:#1d2a3a;stroke:#2c4a6e}.seg.s0 .sgl{fill:#9cc7ff}
+.seg.s1 rect{fill:#2a1d33;stroke:#4a2c5a}.seg.s1 .sgl{fill:#e0b3f0}
+.seg.s2 rect{fill:#332b16;stroke:#5a4a1d}.seg.s2 .sgl{fill:#f0d58c}
+.seg.s3 rect{fill:#15301e;stroke:#2e6b3a}.seg.s3 .sgl{fill:#a6e3a1}
+.seg.pend rect{fill:none;stroke:#3a3a42;stroke-dasharray:4 4}.seg.pend .sgl{fill:#55555e}
+.tk{stroke:#fff;stroke-width:2}
+.tkl{fill:#e8e8ea;font-size:11.5px}
+.empty{fill:#62626c;font-size:15px;text-anchor:middle}
+
+/* Animaciones del escenario */
+[data-fx]{animation-duration:.5s;animation-fill-mode:both;animation-timing-function:ease-out}
+[data-fx="in"]{animation-name:fxIn}
+[data-fx="pop"]{animation-name:fxPop;animation-duration:.35s;transform-box:fill-box;transform-origin:center}
+[data-fx="flash"]{animation-name:fxFlash;animation-duration:.8s}
+@keyframes fxIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes fxPop{from{opacity:0;transform:scale(.35)}to{opacity:1;transform:none}}
+@keyframes fxFlash{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){[data-fx]{animation-duration:.01s!important}.err.show{animation:none}.cell.ed rect{animation:none}.frow{animation:none}}
+
+/* Responsive */
+@media (max-width:820px){
+  html,body{height:auto}
+  body{overflow:auto}
+  header{flex-wrap:wrap;gap:10px 14px}
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .nm,.tab .pg{display:none}
+  main{padding:10px}
+  .tbar{padding:0 70px}
+  .stagewrap{display:flex;flex-direction:column}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:12px 12px 0;order:-1}
+  .guide.min{margin:10px 12px 0}
+  #stage,.stagewrap.gmin #stage{position:relative;width:100%;height:auto;aspect-ratio:900/640}
+  .err{position:fixed}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></div>
+  <div class="ttl"><b id="hTitle"></b><small id="hSub"></small></div>
+  <nav class="tabs" id="tabs" aria-label="Bloques"></nav>
+  <button class="btn2" id="reset">Reiniciar bloque</button>
+</header>
+<main>
+  <div class="win">
+    <div class="tbar"><span id="winTitle">Direccionamiento IPv4</span><div class="wb" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="stagewrap" id="stagewrap">
+      <svg id="stage" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Escenario: dirección IP y máscara en binario"></svg>
+      <div class="guide" id="guide"></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </div>
+</main>
+<script>
+{
+/* ======================================================================
+   CONTENIDO DE LA ACTIVIDAD: TITLE / STORE / BLOCKS
+   (sin topología: el escenario es una mesa de trabajo binaria)
+   ====================================================================== */
+const TITLE='Redes · Máscara de subred';
+const SUBTITLE='Simulador de red · Direccionamiento IPv4';
+const STORE='simRed_MascaraSubred_v1';
+
+/* ---------- Contrato SIM v1 ---------- */
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){
+  const st=state&&state.b?state.b[B.id]:null;
+  if(B.free){const t=B.objs.length;return{n:Math.min(st?st.done.length:0,t),total:t};}
+  const total=B.steps.length-1;
+  return{n:Math.min(st?st.max:0,total),total};
+}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+
+/* ---------- Utilidades IPv4 ---------- */
+const ip2n=s=>s.split('.').reduce((a,o)=>a*256+Number(o),0);
+const n2ip=n=>[Math.floor(n/16777216)%256,Math.floor(n/65536)%256,Math.floor(n/256)%256,n%256].join('.');
+const maskN=p=>p<=0?0:(p>=32?4294967295:4294967296-2**(32-p));
+const netN=(n,p)=>(n&maskN(p))>>>0;
+const bcN=(n,p)=>netN(n,p)+2**(32-p)-1;
+const bin32=n=>(n>>>0).toString(2).padStart(32,'0');
+const prefixOf=n=>{const b=bin32(n),i=b.indexOf('0');if(i<0)return 32;return b.slice(i).includes('1')?-1:i;};
+const fmtN=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- Ayudas para escribir los pasos ---------- */
+const P1='Cálculo guiado', PR='Comprueba';
+const H=(a,b)=>Array.from({length:b-a},(_,i)=>a+i);
+const ALL=H(0,32), OCT=k=>H(8*k,8*k+8);
+const R=(id,label,ip,o={})=>Object.assign({id,label,ip,hide:[],decHide:[],caps:false,op:null,plain:false},o);
+const T=x=>'Direccionamiento IPv4 · '+x;
+const W=[128,64,32,16,8,4,2,1];
+const wl=a=>a.map(x=>String(x).padStart(3)).join(' ');
+const PESOS='pesos '+wl(W);
+const BITS=b=>'bits  '+wl(b.split(''));
+const subLine=(n,bits,red,bc)=>`${n}  {s:${bits}}${' '.repeat(6-bits.length)}${red.padEnd(18)}${bc}`;
+const SUBHEAD='N  bits  '+'red'.padEnd(18)+'broadcast';
+
+/* ======================================================================
+   BLOQUES
+   ====================================================================== */
+const BLOCKS=[
+/* ---------------------------------------------------------------- 1 */
+{id:1,name:'La IP en binario',
+ doneMsg:'Ya sabes pasar un octeto de decimal a binario y al revés. Es la base para entender la máscara de subred.',
+ init:{title:T('172.20.45.130'),rows:[R('ip','Dirección IP','172.20.45.130',{hide:ALL})]},
+ steps:[
+  {ph:P1,start:true,text:'Una <b>dirección IPv4</b> identifica a un equipo dentro de una red. Se escribe como cuatro números separados por puntos, por ejemplo <code>172.20.45.130</code>. Pulsa <b>Iniciar</b> para ver qué hay detrás de esos números.',seq:[]},
+  {ph:P1,text:'<b>Octetos:</b> cada uno de los cuatro números es un <b>octeto</b>, es decir, un grupo de <b>8 bits</b>. El equipo no ve «172.20.45.130»: ve 4 grupos de 8 ceros y unos. Las casillas con <code>?</code> son esos bits.',
+   seq:[{caps:'ip'}]},
+  {ph:P1,text:'<b>Pesos:</b> dentro de un octeto, cada posición vale el doble que la de su derecha: <code>128 64 32 16 8 4 2 1</code>. Fíjate en la fila de números pequeños que acaba de aparecer encima de los bits.',
+   seq:[{weights:true},{focus:3}]},
+  {ph:P1,text:'<b>Decimal → binario:</b> toma el último octeto, <code>130</code>, y recorre los pesos de izquierda a derecha. ¿Cabe 128? Sí: escribe <b>1</b> y quedan 2. ¿Caben 64, 32, 16, 8 o 4? No: <b>0</b>. ¿Cabe 2? Sí: <b>1</b> y quedan 0. ¿Cabe 1? No: <b>0</b>.',
+   seq:[{focus:3},{pz:{title:'Pizarra',lines:['130 ≥ 128        → {o:1}  (quedan 2)','  2 < 64 32 16 8 4 → 0 0 0 0 0','  2 ≥ 2          → {o:1}  (quedan 0)','  0 < 1          → 0','','130 = {o:10000010}']},wait:0},{reveal:{row:'ip',from:24,to:32,stag:230}}]},
+  {ph:P1,text:'<b>El resto de octetos:</b> se hace igual con 172, 20 y 45. Escribe siempre los <b>8 bits</b>, también los ceros de la izquierda: 20 es <code>00010100</code>, no <code>10100</code>.',
+   seq:[{pz:{title:'Pizarra',lines:['172 = 128+32+8+4  → 10101100',' 20 = 16+4        → 00010100',' 45 = 32+8+4+1    → 00101101','130 = 128+2       → 10000010']},wait:0},{reveal:{row:'ip',from:0,to:24,stag:45}}]},
+  {ph:P1,text:'<b>Binario → decimal:</b> al revés, se suman los pesos de las posiciones que tienen un 1. En el tercer octeto, <code>00101101</code> = 32 + 8 + 4 + 1 = <b>45</b>.',
+   seq:[{focus:2},{hl:{row:'ip',bits:[18,20,21,23]}},{pz:{title:'Binario → decimal',lines:[PESOS,BITS('00101101'),'','suma  32 + 8 + 4 + 1 = {o:45}']}}]},
+  {ph:P1,text:'<b>32 bits:</b> una IPv4 tiene 4 × 8 = 32 bits. Por eso existen 2<sup>32</sup> ≈ 4.300 millones de direcciones, y cada octeto va de <code>00000000</code> (0) a <code>11111111</code> (255).',
+   seq:[{pz:{title:'Pizarra',lines:['4 octetos × 8 bits = {o:32 bits}','2^32 = 4.294.967.296 direcciones','','00000000 =   0  (mínimo)','11111111 = 255  (máximo)']}},{status:{k:'ok',t:'172.20.45.130 = 32 bits'}}]},
+  {ph:PR,text:'Ahora otra dirección: <code>192.168.77.200</code>. Escribe en binario su último octeto, <code>200</code>. Tienes los pesos encima de los bits.',
+   seq:[{clear:true},{title:T('192.168.77.200')},{weights:true},{rows:[R('ip','Dirección IP','192.168.77.200',{hide:OCT(3),caps:true})]},{focus:3},{pz:{title:'Pizarra',lines:[PESOS,'','200 = ?']},wait:0}],
+   q:{type:'value',kind:'bin8',answer:'11001000',
+      wrong:{'00010011':'Has escrito los bits al revés: el de más peso (128) va a la izquierda.',
+             '11001':'Has escrito solo 5 bits, y eso equivale a 00011001 = 25. Escribe los 8 bits, también los ceros del final.',
+             _:'No es correcto. Recorre los pesos de izquierda a derecha: si el peso cabe en lo que te queda, escribe 1 y réstalo; si no cabe, escribe 0.'},
+      hint:'¿Cabe 128 en 200? ¿Y 64 en lo que queda?'}},
+  {ph:P1,text:'<b>200 = 128 + 64 + 8</b> → <code>11001000</code>. El 128 cabe (quedan 72), el 64 también (quedan 8), el 32 y el 16 no, el 8 sí (quedan 0) y el resto son ceros.',
+   seq:[{focus:3},{pz:{title:'Pizarra',lines:['200 ≥ 128  → {o:1}  (quedan 72)',' 72 ≥ 64   → {o:1}  (quedan 8)','  8 < 32 16 → 0 0','  8 ≥ 8    → {o:1}  (quedan 0)','  0 < 4 2 1 → 0 0 0','200 = {o:11001000}']},wait:0},{reveal:{row:'ip',from:24,to:32,stag:200}}]},
+  {ph:PR,text:'Ahora al revés. El tercer octeto de esta IP es <code>01001101</code>. ¿Qué número decimal es?',
+   seq:[{upd:{row:'ip',decHide:[2]}},{focus:2},{pz:{title:'Pizarra',lines:[PESOS,BITS('01001101'),'','01001101 = ?']},wait:0}],
+   q:{type:'value',kind:'int',answer:'77',
+      wrong:{'178':'Lo has leído al revés: el bit de la izquierda es el que vale 128.',
+             '1001101':'Ese es el mismo número en binario. Pásalo a decimal sumando los pesos de los bits que valen 1.',
+             _:'No es correcto. Mira qué pesos tienen un 1 debajo y súmalos.'},
+      hint:'Suma solo los pesos de las posiciones donde hay un 1.'}},
+  {ph:P1,text:'<code>01001101</code> = 64 + 8 + 4 + 1 = <b>77</b>. La IP completa es <code>192.168.77.200</code>.',
+   seq:[{focus:2},{hl:{row:'ip',bits:[17,20,21,23]}},{pz:{title:'Pizarra',lines:[PESOS,BITS('01001101'),'','64 + 8 + 4 + 1 = {o:77}']},wait:0},{decShow:{row:'ip'}}]},
+  {ph:PR,text:'Una pregunta rápida: ¿cuál es el número <b>más alto</b> que puede tener un octeto?',seq:[],
+   q:{type:'choice',options:[{id:'255',label:'255'},{id:'256',label:'256'},{id:'128',label:'128'},{id:'999',label:'999'}],answer:'255',
+      wrong:{'256':'Con 8 bits hay 256 combinaciones, pero la primera es el 0: van del 0 al 255.',
+             '128':'128 es el peso del primer bit, pero si los 8 bits valen 1 se suman todos los pesos.',
+             '999':'Un octeto tiene solo 8 bits: no puede pasar de 11111111.'}}},
+  {ph:P1,text:'<b>255</b> = <code>11111111</code>: todos los pesos sumados. Con 8 bits hay 256 combinaciones, del 0 al 255. Acuérdate de este número: es el que más vas a ver en las máscaras.',
+   seq:[{pz:{title:'Un octeto',lines:['00000000 = 0','11111111 = 128+64+32+16+8+4+2+1 = {o:255}','','→ 256 valores posibles: del 0 al 255']}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 2 */
+{id:2,name:'La máscara de subred',
+ doneMsg:'La máscara separa la parte de red de la parte de host: unos para la red, ceros para el host, siempre seguidos. Se escribe en decimal (255.255.255.192) o como prefijo (/26).',
+ init:{title:T('172.20.45.130'),weights:true,rows:[R('ip','Dirección IP','172.20.45.130',{caps:true})]},
+ steps:[
+  {ph:P1,start:true,text:'Esta es la IP del bloque anterior, <code>172.20.45.130</code>, ya en binario. Toda IP tiene dos partes: la <b>parte de red</b> (a qué red pertenece) y la <b>parte de host</b> (qué equipo es dentro de esa red). ¿Dónde está la frontera? La IP sola no lo dice.',
+   seq:[{status:{k:'warn',t:'¿Qué bits son de red y cuáles de host?'}}]},
+  {ph:P1,text:'<b>Máscara de subred:</b> es otro número de 32 bits que acompaña siempre a la IP. Aparece debajo, de momento vacía.',
+   seq:[{addRow:R('mask','Máscara','255.255.255.192',{hide:ALL,decHide:[0,1,2,3]})}]},
+  {ph:P1,text:'<b>Unos = red, ceros = host:</b> donde la máscara tiene un <b>1</b>, el bit de la IP que está encima es de red; donde tiene un <b>0</b>, es de host. Esta máscara tiene 26 unos y 6 ceros.',
+   seq:[{reveal:{row:'mask',from:0,to:32,stag:35}}]},
+  {ph:P1,text:'<b>Frontera red | host:</b> la línea naranja marca dónde acaban los unos. A la izquierda, en azul, la <b>parte de red</b>: 26 bits. A la derecha, en verde, la <b>parte de host</b>: 6 bits.',
+   seq:[{prefix:{p:26}},{color:true},{brackets:true}]},
+  {ph:P1,text:'<b>Los unos van seguidos:</b> en una máscara, los unos están siempre juntos a la izquierda y los ceros a la derecha. Nunca hay un 0 entre dos 1: la frontera es una sola.',
+   seq:[{pz:{title:'Pizarra',lines:['{n:11111111.11111111.11111111.11}{h:000000}','{n:26 unos → red}                {h:6 ceros → host}','','✔ primero todos los 1, después todos los 0','✘ 11111111.11111111.11111111.1{r:0}100000','  un 0 entre dos 1: no es una máscara']}}]},
+  {ph:P1,text:'<b>Notación decimal:</b> la máscara se escribe como una IP, octeto a octeto. <code>11111111</code> = 255 y <code>11000000</code> = 128 + 64 = 192. Queda <code>255.255.255.192</code>.',
+   seq:[{pz:{title:'Pizarra',lines:['11111111 = 255','11111111 = 255','11111111 = 255','11000000 = 128 + 64 = 192','','máscara = {o:255.255.255.192}']},wait:0},{decShow:{row:'mask'}}]},
+  {ph:P1,text:'<b>Notación de prefijo (CIDR):</b> como los unos van seguidos, basta con decir <b>cuántos</b> hay: <code>/26</code>. Escribir <code>172.20.45.130/26</code> es lo mismo que decir IP 172.20.45.130 con máscara 255.255.255.192.',
+   seq:[{pz:{title:'Pizarra',lines:['/26 = 26 unos seguidos','    = 8 + 8 + 8 + 2','    = 255.255.255.{o:192}']}},{status:{k:'ok',t:'255.255.255.192 = /26'}}]},
+  {ph:P1,text:'<b>Solo 9 valores posibles:</b> como los unos van seguidos, un octeto de máscara solo puede valer uno de estos 9 números: 0, 128, 192, 224, 240, 248, 252, 254 y 255. Te conviene aprendértelos.',
+   seq:[{pz:{title:'Valores de un octeto de máscara',lines:['00000000 =   0    11111000 = 248','10000000 = 128    11111100 = 252','11000000 = 192    11111110 = 254','11100000 = 224    11111111 = 255','11110000 = 240']}}]},
+  {ph:P1,text:'<b>Máscaras «redondas»:</b> en <code>/8</code>, <code>/16</code> y <code>/24</code> la frontera cae justo entre dos octetos. En las demás, como /26, cae <b>dentro</b> de un octeto, y ahí hay que trabajar en binario.',
+   seq:[{pz:{title:'¿Dónde cae la frontera?',lines:['/8  = 255.0.0.0','/16 = 255.255.0.0','/24 = 255.255.255.0','','/26 = 255.255.255.{o:192}  ← dentro del 4.º octeto']}}]},
+  {ph:PR,text:'Otra IP: <code>10.64.150.9</code> con máscara <code>/20</code>. <b>Construye la máscara</b>: pulsa los bits de la fila <b>Máscara</b> para cambiarlos entre 0 y 1. Después pulsa <b>Comprobar</b>.',
+   seq:[{clear:true},{title:T('10.64.150.9/20')},{weights:true},{rows:[R('ip','Dirección IP','10.64.150.9',{caps:true}),R('mask','Máscara','0.0.0.0',{caps:true})]}],
+   q:{type:'bits',row:'mask',start:'0.0.0.0',answer:'255.255.240.0',diag:'mask',p:20,
+      hint:'El prefijo dice cuántos unos hay, contando desde la izquierda.'}},
+  {ph:P1,text:'<b>/20</b> = 20 unos: 8 + 8 + 4. El tercer octeto queda <code>11110000</code> = 128 + 64 + 32 + 16 = <b>240</b>, así que la máscara es <code>255.255.240.0</code>. La frontera cae dentro del tercer octeto.',
+   seq:[{upd:{row:'mask',ip:'255.255.240.0',fx:true}},{prefix:{p:20}},{color:true},{brackets:true},{pz:{title:'Pizarra',lines:['/20 = 8 + 8 + 4 unos','11111111.11111111.{o:1111}0000.00000000','= 255.255.{o:240}.0']}}]},
+  {ph:PR,text:'Ahora al revés: ¿qué prefijo corresponde a la máscara <code>255.255.248.0</code>? Escríbelo con la barra, por ejemplo <code>/16</code>.',
+   seq:[{clear:true},{title:T('máscara 255.255.248.0')},{weights:true},{rows:[R('mask','Máscara','255.255.248.0',{hide:ALL,caps:true})]}],
+   q:{type:'value',kind:'prefix',answer:'/21',
+      wrong:{'/24':'El tercer octeto no es 255, así que no son 24 unos. ¿Cuántos unos tiene 248 en binario?',
+             '/16':'Solo has contado los dos 255. El tercer octeto, 248, también tiene unos.',
+             '/20':'248 tiene 5 unos, no 4: 11111000. (240 = 11110000 sería /20).',
+             '/22':'248 tiene 5 unos, no 6: 11111000. (252 = 11111100 sería /22).',
+             '/19':'Te has quedado corto: 248 = 11111000 tiene 5 unos.',
+             _:'Cuenta los unos: cada 255 son 8. Después pasa 248 a binario y cuenta sus unos.'},
+      hint:'248 = 128 + 64 + 32 + 16 + 8'}},
+  {ph:P1,text:'<code>248</code> = <code>11111000</code>: 5 unos. En total, 8 + 8 + 5 = <b>/21</b>.',
+   seq:[{reveal:{row:'mask',from:0,to:32,stag:30}},{prefix:{p:21}},{color:true},{brackets:true},{pz:{title:'Pizarra',lines:['255 = 11111111 → 8 unos','255 = 11111111 → 8 unos','248 = 11111000 → 5 unos','  0 = 00000000 → 0 unos','','8 + 8 + 5 = {o:/21}']}}]},
+  {ph:PR,text:'¿Cuál de estas <b>no</b> es una máscara válida? Pasa a binario el octeto que no es ni 255 ni 0.',
+   seq:[{clear:true},{title:'Direccionamiento IPv4 · ¿máscara válida?'},{weights:true},{pz:{title:'Pasa a binario el octeto «raro»',lines:['255.255.255.224 → 224 = ?','255.255.192.0   → 192 = ?','255.255.255.160 → 160 = ?','255.240.0.0     → 240 = ?']},wait:0}],
+   q:{type:'choice',mono:true,options:[{id:'a',label:'255.255.255.224'},{id:'b',label:'255.255.192.0'},{id:'c',label:'255.255.255.160'},{id:'d',label:'255.240.0.0'}],answer:'c',
+      wrong:{a:'224 = 11100000: los unos van seguidos. Es válida (/27).',
+             b:'192 = 11000000: los unos van seguidos. Es válida (/18).',
+             d:'240 = 11110000: los unos van seguidos. Es válida (/12).'}}},
+  {ph:P1,text:'<code>160</code> = <code>10100000</code>: hay un <b>0 entre dos 1</b>. Eso daría dos fronteras, así que no es una máscara. Las otras tres sí son válidas: 224 (/27), 192 (/18) y 240 (/12).',
+   seq:[{rows:[R('mask','No es máscara','255.255.255.160',{caps:true})]},{hl:{row:'mask',bits:[25],cls:'bad'}},{pz:{title:'Pizarra',lines:['255.255.255.224 → 224 = 11100000 ✔ /27','255.255.192.0   → 192 = 11000000 ✔ /18','255.255.255.160 → 160 = 1{r:0}100000 ✘','255.240.0.0     → 240 = 11110000 ✔ /12']},wait:0},{status:{k:'warn',t:'160 = 10100000: los unos no van seguidos'}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 3 */
+{id:3,name:'La dirección de red',
+ doneMsg:'La dirección de red se obtiene con un AND entre la IP y la máscara: la parte de red se copia y la de host queda a 0. Con ella, un equipo sabe si el destino está en su misma red.',
+ init:{title:T('172.20.45.130/26'),weights:true,prefix:26,colorize:true,brackets:true,
+       rows:[R('ip','Dirección IP','172.20.45.130',{caps:true}),R('mask','Máscara','255.255.255.192',{caps:true})],
+       panel:{title:'Resumen · 172.20.45.130/26',rows:['mask','red']},sum:{mask:'255.255.255.192 (/26)'}},
+ steps:[
+  {ph:P1,start:true,text:'Ya tienes la IP y su máscara <code>/26</code>. Ahora vas a calcular la <b>dirección de red</b>: el número que identifica a la red entera. El equipo la obtiene con una operación lógica, el <b>AND bit a bit</b>.',
+   seq:[{addRow:R('red','Red (AND)','172.20.45.128',{hide:ALL,decHide:[0,1,2,3],op:'AND'})}]},
+  {ph:P1,text:'<b>AND:</b> compara dos bits y da 1 solo si <b>los dos</b> son 1. Piensa en la máscara como un <b>filtro</b>: donde tiene 1 deja pasar el bit de la IP; donde tiene 0, lo apaga.',
+   seq:[{pz:{title:'Tabla del AND',lines:['1 AND 1 = {o:1}','1 AND 0 = 0','0 AND 1 = 0','0 AND 0 = 0']}}]},
+  {ph:P1,text:'<b>Parte de red:</b> en los 26 primeros bits la máscara vale 1, así que el resultado es <b>igual que la IP</b>: los bits bajan tal cual.',
+   seq:[{reveal:{row:'red',from:0,to:26,stag:35}}]},
+  {ph:P1,text:'<b>Parte de host:</b> en los 6 últimos bits la máscara vale 0, así que el resultado es <b>0</b>, valga lo que valga la IP.',
+   seq:[{hl:{row:'mask',bits:H(26,32)}},{reveal:{row:'red',from:26,to:32,stag:150}}]},
+  {ph:P1,text:'<b>En decimal:</b> los octetos con máscara 255 se copian (172, 20 y 45). Solo hay que calcular el octeto donde cae la frontera: <code>10000010</code> AND <code>11000000</code> = <code>10000000</code> = <b>128</b>.',
+   seq:[{focus:3},{pz:{title:'Pizarra',lines:['IP       130 = 10000010','máscara  192 = 11000000','AND          = {o:10000000} = 128','','172 . 20 . 45 se copian (máscara 255)']},wait:0},{decShow:{row:'red'}}]},
+  {ph:P1,text:'<b>Dirección de red:</b> <code>172.20.45.128/26</code>. Es la <b>primera</b> dirección de la red y la representa entera: no se puede asignar a ningún equipo.',
+   seq:[{sum:{red:'172.20.45.128'}},{status:{k:'ok',t:'Red: 172.20.45.128/26'}}]},
+  {ph:P1,text:'<b>¿Misma red?</b> Antes de enviar algo, un equipo hace este AND con su IP y con la IP de destino. Prueba con <code>172.20.45.70</code>: el AND con /26 da <code>172.20.45.64</code>.',
+   seq:[{pz:{title:'¿Está 172.20.45.70 en mi red?',lines:[' 70 = 01000110','192 = 11000000  (máscara)','AND = {o:01000000} = 64','','172.20.45.70  → red 172.20.45.64']}}]},
+  {ph:P1,text:'<b>Redes distintas:</b> <code>172.20.45.128</code> ≠ <code>172.20.45.64</code>. Aunque los tres primeros octetos coinciden, con /26 están en redes diferentes: el equipo no enviaría directamente, sino a su puerta de enlace.',
+   seq:[{pzAdd:['172.20.45.130 → red 172.20.45.128','{r:64 ≠ 128 → redes distintas}']},{status:{k:'warn',t:'172.20.45.70 está en otra red'}}]},
+  {ph:PR,text:'Otra IP: <code>192.168.77.200/27</code>. Tienes la IP y la máscara en binario. <b>Calcula la dirección de red</b> y escríbela en decimal.',
+   seq:[{clear:true},{title:T('192.168.77.200/27')},{weights:true},{prefix:{p:27}},{color:true},{brackets:true},
+        {rows:[R('ip','Dirección IP','192.168.77.200',{caps:true}),R('mask','Máscara','255.255.255.224',{caps:true}),R('red','Red (AND)','192.168.77.192',{hide:ALL,decHide:[0,1,2,3],op:'AND'})]},
+        {panel:{title:'Resumen · 192.168.77.200/27',rows:['mask','red']}},{sum:{mask:'255.255.255.224 (/27)'},wait:0}],
+   q:{type:'value',kind:'ip',answer:'192.168.77.192',
+      wrong:{'192.168.77.200':'Esa es la propia IP: falta poner a 0 los bits de host.',
+             '192.168.77.0':'Has puesto a 0 todo el último octeto, pero /27 tiene 3 bits de red en ese octeto (224 = 11100000): esos bits se conservan.',
+             '192.168.77.224':'Has copiado la máscara. Haz el AND bit a bit: 11001000 AND 11100000.',
+             '192.168.77.223':'Esa es la dirección de broadcast. La de red tiene los bits de host a 0.',
+             _:'Haz el AND del último octeto: 200 = 11001000 y 224 = 11100000. Los otros tres octetos se copian.'},
+      hint:'Los tres primeros octetos tienen máscara 255: se copian.'}},
+  {ph:P1,text:'<code>11001000</code> AND <code>11100000</code> = <code>11000000</code> = <b>192</b>. La red es <code>192.168.77.192/27</code>: los 5 bits de host han quedado a 0.',
+   seq:[{focus:3},{pz:{title:'Pizarra',lines:['IP       200 = 11001000','máscara  224 = 11100000','AND          = {o:11000000} = 192']},wait:0},{reveal:{row:'red',from:0,to:32,stag:30}},{decShow:{row:'red'}},{sum:{red:'192.168.77.192'}}]},
+  {ph:PR,text:'Con máscara <code>/22</code>, ¿están <code>10.4.13.20</code> y <code>10.4.14.9</code> en la <b>misma red</b>? Fíjate en los bits que quedan a la <b>izquierda</b> de la frontera.',
+   seq:[{clear:true},{title:T('10.4.13.20 y 10.4.14.9 con /22')},{weights:true},{prefix:{p:22}},{color:true},{brackets:true},
+        {rows:[R('ipA','IP equipo 1','10.4.13.20',{caps:true}),R('ipB','IP equipo 2','10.4.14.9',{caps:true}),R('mask','Máscara','255.255.252.0',{caps:true})]}],
+   q:{type:'choice',options:[{id:'si',label:'Sí, están en la misma red'},{id:'no',label:'No, están en redes distintas'}],answer:'si',
+      wrong:{no:'El tercer octeto es distinto (13 y 14), pero esas diferencias están en bits de host, a la derecha de la frontera. Haz el AND con 252: los dos dan 12.'}}},
+  {ph:P1,text:'<b>Sí, misma red.</b> 13 AND 252 = 12 y 14 AND 252 = 12: las dos IP dan la red <code>10.4.12.0/22</code>. Los bits que cambian (los dos últimos del tercer octeto) son de host.',
+   seq:[{hl:[{row:'ipA',bits:[22,23]},{row:'ipB',bits:[22,23]}]},{addRow:R('red','Red de las dos','10.4.12.0',{op:'AND',caps:true})},{pz:{title:'Pizarra',lines:['13 = 00001101 AND 11111100 = 00001100 = 12','14 = 00001110 AND 11111100 = 00001100 = 12','','→ las dos IP: red {o:10.4.12.0/22}']}},{status:{k:'ok',t:'Misma red: 10.4.12.0/22'}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 4 */
+{id:4,name:'Broadcast y rango de hosts',
+ doneMsg:'Broadcast: la parte de red con todos los bits de host a 1. Primera IP útil = red + 1; última IP útil = broadcast − 1. La red y el broadcast nunca se asignan a un equipo.',
+ init:{title:T('172.20.45.130/26'),weights:true,prefix:26,colorize:true,brackets:true,
+       rows:[R('ip','Dirección IP','172.20.45.130',{caps:true}),R('mask','Máscara','255.255.255.192',{caps:true}),R('red','Red (AND)','172.20.45.128',{op:'AND',caps:true})],
+       panel:{title:'Resumen · 172.20.45.130/26',rows:['red','first','last','bc']},sum:{red:'172.20.45.128'}},
+ steps:[
+  {ph:P1,start:true,text:'Partimos de la red <code>172.20.45.128/26</code> del bloque anterior: sus bits de host valen todos 0. ¿Qué pasa si los pones todos a <b>1</b>?',
+   seq:[{addRow:R('bc','Broadcast','172.20.45.191',{hide:ALL,decHide:[0,1,2,3]})}]},
+  {ph:P1,text:'<b>Broadcast:</b> se copia la parte de red y <b>todos los bits de host se ponen a 1</b>.',
+   seq:[{reveal:{row:'bc',from:0,to:26,stag:25},wait:700},{reveal:{row:'bc',from:26,to:32,stag:150}}]},
+  {ph:P1,text:'<b>En decimal:</b> el último octeto queda <code>10111111</code> = 128 + 32 + 16 + 8 + 4 + 2 + 1 = <b>191</b>. La dirección de broadcast es <code>172.20.45.191</code>: un paquete enviado a ella lo reciben <b>todos</b> los equipos de la red.',
+   seq:[{focus:3},{pz:{title:'Pizarra',lines:['red        128 = 10{h:000000}','host a 1       → 10{h:111111}','broadcast      = {o:191}']},wait:0},{decShow:{row:'bc'}},{sum:{bc:'172.20.45.191'}}]},
+  {ph:P1,text:'<b>Truco del bloque:</b> con 6 bits de host, la red tiene 2<sup>6</sup> = <b>64</b> direcciones. La última es la red + 63: 128 + 63 = 191. Así calculas el broadcast sin pasar a binario. Mira la regla de abajo.',
+   seq:[{pz:{title:'Pizarra',lines:['bits de host: 6','tamaño del bloque: 2^6 = 64','broadcast = 128 + 64 − 1 = {o:191}']},wait:0},
+        {ruler:{title:'Bloque 172.20.45.128/26 · 64 direcciones',size:64,segs:[{start:0,size:1,kind:'net',label:'red',sub:'.128'},{start:1,size:62,kind:'hosts',label:'62 IP para equipos',sub:'.129 – .190'},{start:63,size:1,kind:'bc',label:'broadcast',sub:'.191'}],shown:[0,2],tick:{at:2,label:'.130 = IP del ejemplo'}}}]},
+  {ph:P1,text:'<b>Primera IP útil:</b> la siguiente a la de red: <code>172.20.45.129</code> (bits de host <code>000001</code>).',
+   seq:[{pz:{title:'Pizarra',lines:['red           .128 → 10{h:000000}','primera útil  .129 → 10{h:000001}  red + 1']},wait:0},{sum:{first:'172.20.45.129'}}]},
+  {ph:P1,text:'<b>Última IP útil:</b> la anterior al broadcast: <code>172.20.45.190</code> (bits de host <code>111110</code>).',
+   seq:[{pzAdd:['broadcast     .191 → 10{h:111111}','última útil   .190 → 10{h:111110}  bc − 1'],wait:0},{sum:{last:'172.20.45.190'}}]},
+  {ph:P1,text:'<b>Rango de hosts:</b> de la .129 a la .190 se pueden asignar a equipos (ordenadores, servidores, impresoras, la puerta de enlace…). La dirección de red y la de broadcast están <b>reservadas</b>.',
+   seq:[{seg:1},{status:{k:'ok',t:'Rango útil: .129 – .190'}}]},
+  {ph:PR,text:'Otra red: <code>192.168.77.200/27</code>, con dirección de red <code>192.168.77.192</code>. En la fila <b>Broadcast</b> tienes copiada la dirección de red. <b>Cambia los bits necesarios</b> para obtener el broadcast y pulsa <b>Comprobar</b>.',
+   seq:[{clear:true},{title:T('192.168.77.200/27')},{weights:true},{prefix:{p:27}},{color:true},{brackets:true},
+        {rows:[R('ip','Dirección IP','192.168.77.200',{caps:true}),R('mask','Máscara','255.255.255.224',{caps:true}),R('red','Red (AND)','192.168.77.192',{op:'AND',caps:true}),R('bc','Broadcast','192.168.77.192',{caps:true})]},
+        {panel:{title:'Resumen · 192.168.77.200/27',rows:['red','first','last','bc']}},{sum:{red:'192.168.77.192'},wait:0}],
+   q:{type:'bits',row:'bc',start:'192.168.77.192',answer:'192.168.77.223',diag:'bc',p:27,
+      hint:'La parte de red no se toca. ¿Qué valor tienen que tener todos los bits de host?'}},
+  {ph:P1,text:'Con los 5 bits de host a 1, el último octeto es <code>11011111</code> = <b>223</b>. Broadcast: <code>192.168.77.223</code>. Con el truco: bloque de 2<sup>5</sup> = 32 → 192 + 31 = 223.',
+   seq:[{upd:{row:'bc',ip:'192.168.77.223',fx:true}},{pz:{title:'Pizarra',lines:['red        192 = 110{h:00000}','host a 1       → 110{h:11111} = {o:223}','bloque 2^5 = 32 → 192 + 31 = 223']},wait:0},{sum:{bc:'192.168.77.223'}}]},
+  {ph:PR,text:'¿Cuál es la <b>primera IP útil</b> de la red <code>192.168.77.192/27</code>?',seq:[],
+   q:{type:'value',kind:'ip',answer:'192.168.77.193',
+      wrong:{'192.168.77.192':'Esa es la dirección de red: está reservada. La primera útil es la siguiente.',
+             '192.168.77.201':'Esa es la siguiente a la IP del equipo (.200), no a la dirección de red.',
+             '192.168.77.1':'Esa sería la primera de una red /24. Con /27, esta red empieza en la .192.',
+             '192.168.77.194':'Te has pasado una: la primera útil es la red + 1.',
+             _:'La primera IP útil es la dirección de red + 1.'}}},
+  {ph:P1,text:'Red + 1 = <code>192.168.77.193</code> (bits de host <code>00001</code>).',
+   seq:[{pz:{title:'Pizarra',lines:['red           .192 → 110{h:00000}','primera útil  .193 → 110{h:00001}  red + 1']},wait:0},{sum:{first:'192.168.77.193'}}]},
+  {ph:PR,text:'¿Y la <b>última IP útil</b>?',seq:[],
+   q:{type:'value',kind:'ip',answer:'192.168.77.222',
+      wrong:{'192.168.77.223':'Esa es la de broadcast: está reservada. La última útil es la anterior.',
+             '192.168.77.254':'Esa sería la última de una red /24. Esta red termina en la .223.',
+             '192.168.77.224':'La .224 ya pertenece a la red siguiente: esta termina en la .223.',
+             '192.168.77.221':'Te has quedado una corta: la última útil es el broadcast − 1.',
+             _:'La última IP útil es el broadcast − 1.'}}},
+  {ph:P1,text:'Broadcast − 1 = <code>192.168.77.222</code>. El rango útil de esta red va de la <b>.193</b> a la <b>.222</b>: 30 direcciones para equipos.',
+   seq:[{pzAdd:['broadcast     .223 → 110{h:11111}','última útil   .222 → 110{h:11110}  bc − 1'],wait:0},{sum:{last:'192.168.77.222'}},
+        {ruler:{title:'Bloque 192.168.77.192/27 · 32 direcciones',size:32,segs:[{start:0,size:1,kind:'net',label:'red',sub:'.192'},{start:1,size:30,kind:'hosts',label:'30 IP para equipos',sub:'.193 – .222'},{start:31,size:1,kind:'bc',label:'broadcast',sub:'.223'}],shown:[0,1,2],tick:{at:8,label:'.200 = IP del equipo'}}},
+        {status:{k:'ok',t:'Rango útil: .193 – .222'}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 5 */
+{id:5,name:'Hosts por red',
+ doneMsg:'Hosts útiles = 2^h − 2, con h = 32 − prefijo. Para dimensionar una red, busca el menor h que dé hosts suficientes.',
+ init:{title:T('172.20.45.128/26'),weights:true,prefix:26,colorize:true,brackets:true,
+       rows:[R('red','Red','172.20.45.128',{caps:true}),R('mask','Máscara','255.255.255.192',{caps:true})],
+       panel:{title:'Resumen · 172.20.45.128/26',rows:['h','comb','hosts']}},
+ steps:[
+  {ph:P1,start:true,text:'¿Cuántos equipos caben en la red <code>172.20.45.128/26</code>? La respuesta depende solo de cuántos <b>bits de host</b> hay: los que están a la derecha de la frontera, en verde.',
+   seq:[{hl:{row:'mask',bits:H(26,32)}}]},
+  {ph:P1,text:'<b>Bits de host:</b> h = 32 − prefijo = 32 − 26 = <b>6</b>.',
+   seq:[{hl:{row:'mask',bits:H(26,32)}},{pz:{title:'Pizarra',lines:['h = 32 − 26 = {o:6}']},wait:0},{sum:{h:'6'}}]},
+  {ph:P1,text:'<b>Combinaciones:</b> cada bit puede valer 0 o 1, así que con 6 bits hay 2 × 2 × 2 × 2 × 2 × 2 = 2<sup>6</sup> = <b>64</b> combinaciones, de <code>000000</code> a <code>111111</code>.',
+   seq:[{pzAdd:['2^6 = 2·2·2·2·2·2 = {o:64}','000000, 000001, … , 111110, 111111'],wait:0},{sum:{comb:'2^6 = 64'}}]},
+  {ph:P1,text:'<b>Menos 2:</b> la combinación <code>000000</code> es la dirección de red y <code>111111</code>, la de broadcast. No se pueden usar, así que quedan 64 − 2 = <b>62 hosts</b>.',
+   seq:[{pzAdd:['{h:000000} → red        (reservada)','{h:111111} → broadcast  (reservada)','64 − 2 = {o:62} hosts útiles'],wait:0},{sum:{hosts:'62'}}]},
+  {ph:P1,text:'<b>Fórmula:</b> hosts útiles = 2<sup>h</sup> − 2. En la pizarra tienes los prefijos más usados: cada bit de host de más <b>duplica</b> el tamaño de la red.',
+   seq:[{pz:{title:'hosts = 2^h − 2',lines:['/24  h=8   2^8 − 2 = 254','/25  h=7   2^7 − 2 = 126','/26  h=6   2^6 − 2 =  62','/27  h=5   2^5 − 2 =  30','/28  h=4   2^4 − 2 =  14','/29  h=3   2^3 − 2 =   6','/30  h=2   2^2 − 2 =   2']}}]},
+  {ph:P1,text:'<b>Al revés:</b> si te piden una red para N equipos, busca el <b>menor h</b> que cumpla 2<sup>h</sup> − 2 ≥ N. Para 50 equipos: h = 5 da 30 (no llega) y h = 6 da 62 (sí). Prefijo: 32 − 6 = <b>/26</b>.',
+   seq:[{pz:{title:'¿Qué prefijo para 50 equipos?',lines:['h=5 → 2^5 − 2 = 30   ✘ no llega','h=6 → 2^6 − 2 = 62   ✔','','prefijo = 32 − 6 = {o:/26}']}}]},
+  {ph:PR,text:'¿Cuántos <b>hosts útiles</b> tiene la red <code>10.64.144.0/21</code>?',
+   seq:[{clear:true},{title:T('10.64.144.0/21')},{weights:true},{prefix:{p:21}},{color:true},{brackets:true},
+        {rows:[R('red','Red','10.64.144.0',{caps:true}),R('mask','Máscara','255.255.248.0',{caps:true})]},
+        {panel:{title:'Resumen · 10.64.144.0/21',rows:['h','comb','hosts']}}],
+   q:{type:'value',kind:'int',answer:'2046',
+      wrong:{'2048':'Casi: te has olvidado de restar la dirección de red y la de broadcast.',
+             '11':'11 es el número de bits de host. Ahora calcula 2^11 − 2.',
+             '2097150':'Has usado los bits de red (21). Los hosts dependen de los bits de host: 32 − 21 = 11.',
+             '2097152':'Has usado los bits de red (21). Los hosts dependen de los bits de host: 32 − 21 = 11.',
+             '19':'Los bits de host no son 21 − 2, sino 32 − 21.',
+             '1022':'Eso corresponde a 10 bits de host (/22). Con /21 son 11.',
+             '4094':'Eso corresponde a 12 bits de host (/20). Con /21 son 11.',
+             _:'Calcula h = 32 − 21 y después 2^h − 2.'},
+      hint:'2<sup>10</sup> = 1024. Cada bit más, el doble.'}},
+  {ph:P1,text:'h = 32 − 21 = 11 → 2<sup>11</sup> − 2 = 2048 − 2 = <b>2046</b> hosts útiles.',
+   seq:[{pz:{title:'Pizarra',lines:['h = 32 − 21 = 11','2^11 = 2048','2048 − 2 = {o:2046}']},wait:0},{sum:{h:'11',comb:'2^11 = 2048',hosts:'2.046'}}]},
+  {ph:PR,text:'Necesitas una red para <b>100 equipos</b> y no quieres desperdiciar direcciones. ¿Qué máscara es la más ajustada? Puedes escribirla como prefijo o en decimal.',
+   seq:[{clear:true},{title:'Direccionamiento IPv4 · red para 100 equipos'},{weights:true},{pz:{title:'Pizarra',lines:['2^h − 2 ≥ 100','h = ?   →   prefijo = 32 − h']},wait:0}],
+   q:{type:'value',kind:'mask',answer:'/25',
+      wrong:{'/24':'Con /24 caben 254 equipos: funciona, pero desperdicias más de la mitad. Hay una más ajustada.',
+             '/26':'Con /26 solo caben 62 equipos: no llegan a 100.',
+             '/27':'Con /27 solo caben 30 equipos: no llegan a 100.',
+             '/7':'7 son los bits de host (h). El prefijo es 32 − 7.',
+             _:'Busca el menor h con 2^h − 2 ≥ 100 y calcula 32 − h.'}}},
+  {ph:P1,text:'h = 6 da 62 (no llega); h = 7 da 2<sup>7</sup> − 2 = 126 (sí). Prefijo: 32 − 7 = <b>/25</b>, es decir, <code>255.255.255.128</code>.',
+   seq:[{rows:[R('mask','Máscara','255.255.255.128',{caps:true})]},{prefix:{p:25}},{color:true},{brackets:true},{pz:{title:'Pizarra',lines:['h=6 → 62    ✘','h=7 → 126   ✔','','prefijo = 32 − 7 = {o:/25} = 255.255.255.128']}}]},
+  {ph:PR,text:'¿Cuántos hosts útiles tiene una red <code>/30</code>?',seq:[],
+   q:{type:'choice',options:[{id:'2',label:'2'},{id:'4',label:'4'},{id:'0',label:'0'},{id:'30',label:'30'}],answer:'2',
+      wrong:{'4':'2^2 = 4 direcciones, pero dos están reservadas: la de red y la de broadcast.',
+             '30':'30 es el prefijo. Los bits de host son 32 − 30 = 2.',
+             '0':'2^2 − 2 = 2: todavía quedan dos.'}}},
+  {ph:P1,text:'<code>/30</code>: h = 2 → 2<sup>2</sup> − 2 = <b>2 hosts</b>. Es la red más pequeña que sirve para algo: perfecta para unir dos routers entre sí, una IP para cada extremo.',
+   seq:[{rows:[R('mask','Máscara','255.255.255.252',{caps:true})]},{prefix:{p:30}},{color:true},{brackets:true},{pz:{title:'Pizarra',lines:['h = 32 − 30 = 2','2^2 − 2 = {o:2}','→ una IP para cada extremo del enlace']}},{status:{k:'ok',t:'/30 → 2 hosts útiles'}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 6 */
+{id:6,name:'Subredes',
+ doneMsg:'Para hacer subredes: n bits prestados dan 2^n subredes; la nueva máscara es el prefijo + n; el salto es 256 − el octeto de la máscara; cada subred va de un múltiplo del salto hasta el siguiente − 1.',
+ init:{title:T('172.20.45.0/24'),weights:true,prefix:24,colorize:true,brackets:true,
+       rows:[R('red','Red','172.20.45.0',{caps:true}),R('mask','Máscara','255.255.255.0',{caps:true})],
+       panel:{title:'Resumen · 172.20.45.0/24 → 4 subredes',rows:['nsub','mask','salto','hosts']},
+       ruler:{title:'Red 172.20.45.0/24 · 256 direcciones',size:256,segs:[{start:0,size:256,kind:'block',label:'172.20.45.0/24 · 254 hosts',sub:'.0 – .255'}],shown:[0]}},
+ steps:[
+  {ph:P1,start:true,text:'Tienes la red <code>172.20.45.0/24</code> (254 hosts) y hay que repartirla entre <b>4 departamentos</b>, cada uno con su propia red. La solución es <b>dividirla en subredes</b>.',seq:[]},
+  {ph:P1,text:'<b>Bits prestados:</b> para crear subredes se toman bits de la parte de host y se pasan a la parte de red. Con <b>n</b> bits prestados salen 2<sup>n</sup> subredes. Para 4 subredes: 2<sup>2</sup> = 4 → <b>n = 2</b>.',
+   seq:[{pz:{title:'Pizarra',lines:['subredes = 2^n','2^1 = 2   ✘','2^2 = 4   ✔ → n = {o:2} bits prestados']},wait:0},{sum:{nsub:'2^2 = 4'}}]},
+  {ph:P1,text:'<b>Nueva máscara:</b> 24 + 2 = <code>/26</code> → <code>255.255.255.192</code>. Los 2 bits prestados, en naranja, son los que distinguen una subred de otra. A cada subred le quedan 6 bits de host.',
+   seq:[{upd:{row:'mask',ip:'255.255.255.192',fxBits:[24,25]}},{prefix:{p:26,old:24}},{borrow:[24,26]},{sum:{mask:'255.255.255.192 (/26)',hosts:'2^6 − 2 = 62'}}]},
+  {ph:P1,text:'<b>Salto:</b> cada subred ocupa un bloque de 2<sup>6</sup> = 64 direcciones. Atajo: salto = 256 − 192 = <b>64</b>. Las subredes empiezan en múltiplos de 64.',
+   seq:[{pzAdd:['salto = 256 − 192 = {o:64} = 2^6'],wait:0},{sum:{salto:'256 − 192 = 64'}},
+        {ruler:{title:'172.20.45.0/24 en 4 subredes de 64 direcciones',size:256,segs:[0,1,2,3].map(i=>({start:i*64,size:64,kind:'s'+i,label:'Subred '+(i+1),sub:`.${i*64} – .${i*64+63}`})),shown:[]}}]},
+  {ph:P1,text:'<b>Subred 1</b> (bits prestados <code>00</code>): red <code>172.20.45.0/26</code>, broadcast <code>172.20.45.63</code>.',
+   seq:[{upd:{row:'red',label:'Subred 1',ip:'172.20.45.0',fxBits:[24,25]}},{pz:{title:'Subredes de 172.20.45.0/24',lines:[SUBHEAD,subLine(1,'00','172.20.45.0/26','172.20.45.63')]},wait:0},{seg:0}]},
+  {ph:P1,text:'<b>Subred 2</b> (<code>01</code>): red <code>172.20.45.64/26</code>, broadcast <code>.127</code>. Fíjate en la fila de arriba: solo cambian los bits naranjas.',
+   seq:[{upd:{row:'red',label:'Subred 2',ip:'172.20.45.64',fxBits:[24,25]}},{pzAdd:[subLine(2,'01','172.20.45.64/26','172.20.45.127')],wait:0},{seg:1}]},
+  {ph:P1,text:'<b>Subred 3</b> (<code>10</code>): red <code>172.20.45.128/26</code>, broadcast <code>.191</code>. ¡Es la red de los bloques anteriores! La IP 172.20.45.130 está en esta subred.',
+   seq:[{upd:{row:'red',label:'Subred 3',ip:'172.20.45.128',fxBits:[24,25]}},{pzAdd:[subLine(3,'10','172.20.45.128/26','172.20.45.191')],wait:0},{seg:2},{status:{k:'info',t:'172.20.45.130 está en la subred 3'}}]},
+  {ph:P1,text:'<b>Subred 4</b> (<code>11</code>): red <code>172.20.45.192/26</code>, broadcast <code>.255</code>. Con 2 bits no hay más combinaciones: 00, 01, 10 y 11.',
+   seq:[{upd:{row:'red',label:'Subred 4',ip:'172.20.45.192',fxBits:[24,25]}},{pzAdd:[subLine(4,'11','172.20.45.192/26','172.20.45.255')],wait:0},{seg:3}]},
+  {ph:P1,text:'<b>Balance:</b> has cambiado 1 red de 254 hosts por 4 subredes de 62. Fíjate: 4 × 62 = 248, no 254, porque cada subred gasta 2 direcciones en su red y su broadcast.',
+   seq:[{pzAdd:['','4 × 62 = {o:248} hosts (antes 254)']},{status:{k:'ok',t:'4 subredes /26 de 62 hosts'}}]},
+  {ph:PR,text:'Ahora divide <code>192.168.40.0/24</code> en <b>8 subredes</b>. ¿Cuál es la <b>nueva máscara</b>? Puedes escribirla en decimal o como prefijo.',
+   seq:[{clear:true},{title:T('192.168.40.0/24 → 8 subredes')},{weights:true},{prefix:{p:24}},{color:true},{brackets:true},
+        {rows:[R('red','Red','192.168.40.0',{caps:true}),R('mask','Máscara','255.255.255.0',{caps:true})]},
+        {panel:{title:'Resumen · 192.168.40.0/24 → 8 subredes',rows:['nsub','mask','salto','hosts']}},{sum:{nsub:'8'},wait:0},
+        {ruler:{title:'Red 192.168.40.0/24 · 256 direcciones',size:256,segs:[{start:0,size:256,kind:'block',label:'192.168.40.0/24 · 254 hosts',sub:'.0 – .255'}],shown:[0]}}],
+   q:{type:'value',kind:'mask',answer:'/27',
+      wrong:{'/32':'No se suman 8 bits: se piden los n bits que cumplen 2^n ≥ 8.',
+             '/21':'Los bits prestados se suman al prefijo, no se restan: la parte de red crece.',
+             '/25':'Con 1 bit prestado solo salen 2 subredes.',
+             '/26':'Con 2 bits prestados salen 4 subredes; necesitas 8.',
+             '/28':'Con 4 bits salen 16 subredes: más de las que necesitas, y cada una con menos hosts. Busca el mínimo.',
+             _:'Busca n con 2^n ≥ 8 y súmalo a 24.'},
+      hint:'2<sup>n</sup> ≥ 8 → n = ?'}},
+  {ph:P1,text:'2<sup>3</sup> = 8 → n = 3 bits prestados. Nueva máscara: 24 + 3 = <b>/27</b> = <code>255.255.255.224</code>. Quedan 5 bits de host: 2<sup>5</sup> − 2 = 30 hosts por subred.',
+   seq:[{upd:{row:'mask',ip:'255.255.255.224',fxBits:[24,25,26]}},{prefix:{p:27,old:24}},{borrow:[24,27]},{pz:{title:'Pizarra',lines:['2^3 = 8 → n = 3','/24 + 3 = {o:/27}','11100000 = 224 → 255.255.255.224']},wait:0},{sum:{mask:'255.255.255.224 (/27)',hosts:'2^5 − 2 = 30'}}]},
+  {ph:PR,text:'¿Cuál es el <b>salto</b> entre una subred y la siguiente?',seq:[],
+   q:{type:'value',kind:'int',answer:'32',
+      wrong:{'224':'224 es el valor del último octeto de la máscara. El salto es 256 − 224.',
+             '30':'30 son los hosts útiles de cada subred. El salto cuenta todas las direcciones del bloque, también la red y el broadcast.',
+             '8':'8 es el número de subredes. El salto es el tamaño de cada una: 256 − 224.',
+             '64':'64 sería el salto con /26. Con /27 el bloque es la mitad.',
+             '27':'27 es el prefijo. El salto es 256 − 224.',
+             _:'Salto = 256 − (valor del octeto de la máscara donde cae la frontera).'}}},
+  {ph:P1,text:'Salto = 256 − 224 = <b>32</b> = 2<sup>5</sup>. Las subredes empiezan en .0, .32, .64, .96… En la regla de abajo están las 8; de momento solo ves la primera.',
+   seq:[{pzAdd:['salto = 256 − 224 = {o:32}'],wait:0},{sum:{salto:'256 − 224 = 32'}},
+        {ruler:{title:'192.168.40.0/24 en 8 subredes de 32 direcciones',size:256,segs:H(0,8).map(i=>({start:i*32,size:32,kind:'s'+(i%4),label:'S'+(i+1),sub:`.${i*32}–.${i*32+31}`})),shown:[0]}}]},
+  {ph:PR,text:'Completa la <b>dirección de red</b> y el <b>broadcast</b> de las subredes 2, 3 y 4. La subred 1 te sirve de ejemplo.',seq:[],
+   q:{type:'table',diag:'subnets',base:'192.168.40.0',salto:32,cols:['N.º','Bits','Dirección de red','Broadcast'],
+      rows:[['1','000','192.168.40.0','192.168.40.31'],['2','001',null,null],['3','010',null,null],['4','011',null,null]],
+      answer:[['1','000','192.168.40.0','192.168.40.31'],['2','001','192.168.40.32','192.168.40.63'],['3','010','192.168.40.64','192.168.40.95'],['4','011','192.168.40.96','192.168.40.127']],
+      hint:'Cada red es la anterior + 32. Cada broadcast es la red siguiente − 1.'}},
+  {ph:P1,text:'Cada subred empieza donde acaba la anterior: la <b>red</b> es un múltiplo de 32 y el <b>broadcast</b>, la red siguiente − 1. Las 8 subredes empiezan en .0, .32, .64, .96, .128, .160, .192 y .224.',
+   seq:[{pz:{title:'Subredes de 192.168.40.0/24',lines:[SUBHEAD,subLine(1,'000','192.168.40.0/27','.31'),subLine(2,'001','192.168.40.32/27','.63'),subLine(3,'010','192.168.40.64/27','.95'),subLine(4,'011','192.168.40.96/27','.127'),'…',subLine(8,'111','192.168.40.224/27','.255')]},wait:0},{seg:[1,2,3,4,5,6,7]},{status:{k:'ok',t:'8 subredes /27 de 30 hosts'}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 7 */
+{id:7,name:'Exploración libre',free:true,
+ intro:'Escribe cualquier IP, elige un prefijo y pulsa <b>Calcular</b>. Verás la máscara, la red, el broadcast y el rango de hosts. Consigue estos objetivos:',
+ objs:[
+  {id:'h14',text:'Encuentra el prefijo que da exactamente <b>14 hosts útiles</b>.',hint:'2<sup>h</sup> − 2 = 14 → ¿cuánto vale h?',test:e=>e.p===28},
+  {id:'net',text:'Escribe una IP que sea la <b>dirección de red</b> de su propia red.',hint:'Todos sus bits de host tienen que valer 0.',test:e=>e.n===e.net},
+  {id:'bc',text:'Escribe una IP que sea la <b>dirección de broadcast</b> de su red.',hint:'Todos sus bits de host tienen que valer 1.',test:e=>e.n===e.bc},
+  {id:'big',text:'Consigue una red con <b>más de 1.000 hosts</b> útiles.',hint:'Cada bit de host duplica el tamaño: 2<sup>10</sup> = 1024.',test:e=>2**(32-e.p)-2>1000},
+  {id:'mid',text:'Usa una máscara cuya frontera caiga <b>dentro de un octeto</b> (ni /8, ni /16, ni /24) y fíjate en el salto.',hint:'Vale cualquier prefijo que no sea múltiplo de 8.',test:e=>e.p%8!==0},
+ ]},
+];
+
+/* ======================================================================
+   MOTOR
+   ====================================================================== */
+const NET_LABEL='Direccionamiento IPv4';
+const $=s=>document.querySelector(s);
+const G={x0:170,cw:20,ch:28,og:16,y0:70,rh:56,X1:858};
+const bitX=i=>G.x0+i*G.cw+Math.floor(i/8)*G.og;
+const octC=k=>bitX(8*k)+80;
+const GAP=800;
+const SUMLAB={ip:'IP',mask:'Máscara',red:'Dirección de red',first:'Primera IP útil',last:'Última IP útil',bc:'Broadcast',h:'Bits de host',comb:'Combinaciones',hosts:'Hosts útiles',nsub:'Subredes',salto:'Salto'};
+const SUP={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','h':'ʰ','n':'ⁿ'};
+const supify=s=>s.replace(/\^([0-9hn]+)/g,(m,d)=>d.split('').map(c=>SUP[c]).join(''));
+
+function blankScene(){return{title:'',rows:[],prefix:null,oldPrefix:null,borrow:null,colorize:false,brackets:false,weights:false,
+  focus:null,hl:[],pz:null,panel:null,sum:{},ruler:null,status:null,fresh:{},animEnd:0};}
+const rowOf=(s,id)=>s.rows.find(r=>r.id===id);
+const fx=(s,k,t)=>{s.fresh[k]=t;};
+
+/* Acciones de paso: cada una cambia la escena (versión instantánea) y registra
+   qué elementos son nuevos y cuándo deben aparecer (versión animada). */
+const ACT={
+  clear(s){const f=s.fresh;Object.assign(s,blankScene());s.fresh=f;},
+  title(s,v){s.title=v;},
+  weights(s,v,t){s.weights=v;if(v)fx(s,'w',t);},
+  brackets(s,v,t){s.brackets=v;if(v)fx(s,'br',t);},
+  color(s,v,t){s.colorize=v;fx(s,'color',t);},
+  prefix(s,v,t){s.prefix=v.p;s.oldPrefix=v.old==null?null:v.old;fx(s,'div',t);},
+  borrow(s,v,t){s.borrow=v;fx(s,'color',t);fx(s,'br',t);},
+  focus(s,v){s.focus=v;},
+  hl(s,v){[].concat(v).forEach(h=>s.hl.push({row:h.row,bits:h.bits,cls:h.cls||'hl'}));},
+  rows(s,v,t){s.rows=clone(v);s.rows.forEach((r,i)=>fx(s,'row:'+r.id,t+i*140));},
+  addRow(s,v,t){s.rows.push(clone(v));fx(s,'row:'+v.id,t);},
+  upd(s,v,t){const r=rowOf(s,v.row);Object.keys(v).forEach(k=>{if(!['row','fx','fxBits'].includes(k))r[k]=clone(v[k]);});
+    if(v.fx)fx(s,'row:'+r.id,t);if(v.fxBits){v.fxBits.forEach((b,i)=>fx(s,`b:${r.id}:${b}`,t+i*120));fx(s,'dec:'+r.id,t);}
+    return v.fxBits?v.fxBits.length*120:0;},
+  reveal(s,v,t){const r=rowOf(s,v.row),st=v.stag==null?40:v.stag;
+    for(let i=v.from;i<v.to;i++){r.hide=r.hide.filter(x=>x!==i);fx(s,`b:${r.id}:${i}`,t+(i-v.from)*st);}
+    return (v.to-v.from)*st;},
+  decShow(s,v,t){const r=rowOf(s,v.row);r.decHide=[];r.caps=true;fx(s,'dec:'+r.id,t);fx(s,'caps:'+r.id,t);},
+  caps(s,v,t){const r=rowOf(s,v);r.caps=true;fx(s,'caps:'+r.id,t);},
+  pz(s,v,t){s.pz={title:v.title||'Pizarra',lines:v.lines.slice()};v.lines.forEach((l,i)=>fx(s,'pz:'+i,t+i*200));return v.lines.length*200;},
+  pzAdd(s,v,t){if(!s.pz)s.pz={title:'Pizarra',lines:[]};const n=s.pz.lines.length;s.pz.lines.push(...v);v.forEach((l,i)=>fx(s,'pz:'+(n+i),t+i*200));return v.length*200;},
+  panel(s,v,t){s.panel=clone(v);s.sum={};fx(s,'panel',t);},
+  sum(s,v,t){Object.keys(v).forEach((k,i)=>{s.sum[k]=v[k];fx(s,'sum:'+k,t+i*220);});return Object.keys(v).length*220;},
+  ruler(s,v,t){s.ruler=clone(v);fx(s,'ruler',t);},
+  seg(s,v,t){[].concat(v).forEach((i,j)=>{if(!s.ruler.shown.includes(i))s.ruler.shown.push(i);fx(s,'seg:'+i,t+j*160);});return [].concat(v).length*160;},
+  status(s,v,t){s.status=v;fx(s,'st',t);},
+};
+const TIMED=new Set(['reveal','pz','pzAdd','sum','seg','addRow','decShow','caps']);
+
+function applyStep(s,step){
+  s.fresh={};s.status=null;s.focus=null;s.hl=[];
+  let t=0,end=0;
+  for(const a of (step.seq||[])){
+    const k=Object.keys(a).find(x=>x!=='wait');
+    const ret=ACT[k](s,a[k],t)||0;
+    end=Math.max(end,t+ret);
+    const timed=TIMED.has(k)||(k==='upd'&&(a.upd.fx||a.upd.fxBits));
+    t+=a.wait!=null?a.wait:(timed?ret+GAP:0);
+  }
+  const fv=Object.values(s.fresh);
+  s.animEnd=Math.max(end,fv.length?Math.max(...fv):0)+650;
+}
+function sceneAt(B,idx){const s=Object.assign(blankScene(),clone(B.init||{}));for(let i=0;i<=idx;i++)applyStep(s,B.steps[i]);return s;}
+
+/* ---------- Dibujo del escenario ---------- */
+function pzMarkup(l){return supify(esc(l)).replace(/\{([nhsorgy]):([^}]*)\}/g,'<tspan class="t-$1">$2</tspan>');}
+function divX(p){if(p<=0)return G.x0-5;if(p>=32)return bitX(31)+G.cw+5;return p%8===0?bitX(p)-G.og/2:bitX(p);}
+function zone(s,i){if(s.borrow&&i>=s.borrow[0]&&i<s.borrow[1])return 'sub';return i<s.prefix?'net':'host';}
+
+function renderStage(anim){
+  const s=scene,F=anim?s.fresh:{},o=[];
+  const fa=(k,c)=>(k in F)?` data-fx="${c||'in'}" style="animation-delay:${F[k]}ms"`:'';
+  $('#winTitle').textContent=s.title||NET_LABEL;
+  const n=s.rows.length,lastB=n?G.y0+(n-1)*G.rh+G.ch:60;
+  const q=curQ(),free=blk().free;
+
+  if(s.focus!=null&&n){const x=bitX(8*s.focus)-4;o.push(`<rect class="focus" x="${x}" y="49" width="168" height="${lastB+22-49}" rx="7"/>`);}
+  if(s.oldPrefix!=null)o.push(divSVG(s.oldPrefix,lastB,'old',''));
+  if(s.prefix!=null&&n)o.push(divSVG(s.prefix,lastB,'',fa('div')));
+  if(s.brackets&&s.prefix!=null&&n)o.push(`<g${fa('br')}>${bracketsSVG(s)}</g>`);
+  if(s.weights){let w='';for(let i=0;i<32;i++){const f=s.focus!=null&&Math.floor(i/8)===s.focus;w+=`<text class="wt mono${f?' f':''}" x="${bitX(i)+10}" y="60">${2**(7-i%8)}</text>`;}o.push(`<g${fa('w')}>${w}</g>`);}
+
+  s.rows.forEach((r,ri)=>{
+    const y=G.y0+ri*G.rh;
+    const ed=!free&&q&&q.type==='bits'&&q.row===r.id;
+    const bits=ed?qs.bits:bin32(ip2n(r.ip));
+    const dec=ed?n2ip(parseInt(qs.bits,2)):r.ip;
+    const octs=dec.split('.');
+    const decStr=octs.map((x,k)=>r.decHide.includes(k)?'?':x).join('.');
+    const hls={};s.hl.filter(h=>h.row===r.id).forEach(h=>h.bits.forEach(b=>hls[b]=h.cls));
+    let g=`<g${fa('row:'+r.id)}>`;
+    if(r.op)g+=`<line class="opl" x1="${G.x0-6}" y1="${y-7}" x2="${G.X1}" y2="${y-7}"/><text class="opk" x="${G.x0-12}" y="${y-3}">${esc(r.op)}</text>`;
+    g+=`<text class="rl" x="22" y="${y+9}">${esc(r.label.toUpperCase())}</text>`;
+    g+=`<text class="rd mono" x="22" y="${y+27}"${fa('dec:'+r.id)}>${esc(decStr)}</text>`;
+    for(let i=0;i<32;i++){
+      const hid=!ed&&r.hide.includes(i),b=bits[i];
+      let cls=hid?'unk':'b'+b;
+      if(!hid&&s.colorize&&s.prefix!=null&&!r.plain)cls+=' '+zone(s,i);
+      if(hls[i])cls+=' '+hls[i];
+      if(ed)cls+=' ed';
+      const k=`b:${r.id}:${i}`;
+      const f=(k in F)?fa(k,'pop'):(('color' in F)&&!hid&&s.colorize?fa('color','flash'):'');
+      const x=bitX(i);
+      g+=`<g class="cell ${cls}"${f}${ed?` data-bit="${i}"`:''}><rect x="${x+1}" y="${y}" width="${G.cw-2}" height="${G.ch}" rx="3"/><text class="mono" x="${x+G.cw/2}" y="${y+G.ch/2}">${hid?'?':b}</text></g>`;
+    }
+    if(r.caps){let c='';for(let k=0;k<4;k++){const f=s.focus===k;c+=`<text class="cap mono${f?' f':''}" x="${octC(k)}" y="${y+44}">${r.decHide.includes(k)?'?':octs[k]}</text>`;}g+=`<g${fa('caps:'+r.id)}>${c}</g>`;}
+    g+='</g>';o.push(g);
+  });
+
+  if(s.status){
+    const y=n?Math.min(lastB+34,300):170,t=s.status.t,w=Math.round(t.length*6.9+34);
+    o.push(`<g class="st ${s.status.k}"${fa('st')}><rect x="${514-w/2}" y="${y-13}" width="${w}" height="26" rx="13"/><text x="514" y="${y}">${esc(t)}</text></g>`);
+  }
+  if(!n&&free)o.push(`<text class="empty" x="450" y="130">Escribe una IP, elige un prefijo y pulsa «Calcular»</text>`);
+  if(s.pz&&s.pz.lines.length){
+    let g=`<g class="pnl"><rect x="20" y="324" width="420" height="210" rx="8"/><text class="pt" x="34" y="344">${esc(supify(s.pz.title).toUpperCase())}</text><line class="sep" x1="21" y1="354" x2="439" y2="354"/>`;
+    s.pz.lines.slice(0,8).forEach((l,i)=>{g+=`<text class="pzl mono" x="36" y="${377+i*22}"${fa('pz:'+i)}>${pzMarkup(l)}</text>`;});
+    o.push(g+'</g>');
+  }
+  if(s.panel){
+    let g=`<g class="pnl"${fa('panel')}><rect x="460" y="324" width="420" height="210" rx="8"/><text class="pt" x="474" y="344">${esc(s.panel.title.toUpperCase())}</text><line class="sep" x1="461" y1="354" x2="879" y2="354"/>`;
+    s.panel.rows.forEach((k,i)=>{const y=360+i*24,v=s.sum[k],isF=('sum:'+k) in F;
+      g+=`<g${fa('sum:'+k)}>${isF?`<rect class="frow" x="464" y="${y}" width="412" height="22" rx="4" style="animation-delay:${F['sum:'+k]}ms"/>`:''}<text class="sl" x="476" y="${y+15}">${SUMLAB[k]}</text><text class="sv mono${v==null?' none':''}" x="864" y="${y+16}">${v==null?'—':esc(supify(v))}</text></g>`;});
+    o.push(g+'</g>');
+  }
+  if(s.ruler)o.push(rulerSVG(s.ruler,fa));
+  $('#stage').innerHTML=o.join('');
+}
+function divSVG(p,lastB,cls,f){const x=divX(p);
+  return `<g class="dv ${cls}"${f}><line x1="${x}" y1="22" x2="${x}" y2="${lastB+22}"/><rect x="${x-19}" y="3" width="38" height="18" rx="5"/><text class="mono" x="${x}" y="12">/${p}</text></g>`;}
+function bracketsSVG(s){
+  const p=s.prefix;
+  const parts=s.borrow?[[0,s.borrow[0],'RED','n'],[s.borrow[0],s.borrow[1],'SUBRED','s'],[s.borrow[1],32,'HOST','h']]:[[0,p,'RED','n'],[p,32,'HOST','h']];
+  return parts.filter(a=>a[1]>a[0]).map(([a,b,nm,c])=>{
+    const x1=bitX(a)+2,x2=bitX(b-1)+G.cw-2,w=x2-x1,cnt=b-a;
+    const lab=w>=120?`${nm} · ${cnt} bits`:w>=70?`${nm} · ${cnt}`:nm;
+    return `<g class="brk ${c}"><path d="M${x1} 46V40H${x2}V46"/><text x="${(x1+x2)/2}" y="34" style="font-size:${w<50?9:10.5}px">${lab}</text></g>`;
+  }).join('');
+}
+function rulerSVG(Rr,fa){
+  const X0=36,Wd=828,Y=546,by=Y+40,bh=24;
+  let g=`<g class="pnl"${fa('ruler')}><rect x="20" y="${Y}" width="860" height="88" rx="8"/><text class="pt" x="34" y="${Y+18}">${esc(Rr.title.toUpperCase())}</text>`;
+  if(Rr.tick)g+=`<text class="tkl" x="866" y="${Y+18}" text-anchor="end">│ ${esc(Rr.tick.label)}</text>`;
+  Rr.segs.forEach((sg,i)=>{
+    let x1=X0+sg.start/Rr.size*Wd,x2=X0+(sg.start+sg.size)/Rr.size*Wd;
+    if(x2-x1<8){if(sg.start===0)x2=x1+8;else if(sg.start+sg.size===Rr.size)x1=x2-8;else{const c=(x1+x2)/2;x1=c-4;x2=c+4;}}
+    else if(sg.kind==='hosts'){x1=Math.max(x1,X0+8);x2=Math.min(x2,X0+Wd-8);}
+    const shown=Rr.shown.includes(i),w=x2-x1;
+    g+=`<g class="seg ${shown?sg.kind:'pend'}"${shown?fa('seg:'+i):''}><rect x="${(x1+.5).toFixed(1)}" y="${by}" width="${(w-1).toFixed(1)}" height="${bh}" rx="3"/>`;
+    if(w>=70){
+      g+=`<text class="sgl" x="${(x1+x2)/2}" y="${by+16}">${shown?esc(sg.label):'?'}</text>`;
+      if(shown)g+=`<text class="sgs mono" x="${(x1+x2)/2}" y="${by+bh+14}">${esc(sg.sub)}</text>`;
+    }else if(shown){
+      const an=sg.start===0?'start':(sg.start+sg.size===Rr.size?'end':'middle');
+      const ax=an==='start'?x1:an==='end'?x2:(x1+x2)/2;
+      g+=`<text class="sgl" x="${ax}" y="${by-6}" style="text-anchor:${an}">${esc(sg.label)}</text><text class="sgs mono" x="${ax}" y="${by+bh+14}" style="text-anchor:${an}">${esc(sg.sub)}</text>`;
+    }
+    g+='</g>';
+  });
+  if(Rr.tick){const x=X0+(Rr.tick.at+.5)/Rr.size*Wd;g+=`<line class="tk" x1="${x}" y1="${by-4}" x2="${x}" y2="${by+bh+4}"/>`;}
+  return g+'</g>';
+}
+
+/* ---------- Normalización y validación ---------- */
+const NORM={
+  ip(s){s=String(s).trim();const m=s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if(!m)return{err:'Eso no es una IP válida: tiene que tener cuatro números del 0 al 255 separados por puntos, por ejemplo <code>10.0.0.1</code>.'};
+    const o=m.slice(1).map(Number);if(o.some(x=>x>255))return{err:'Eso no es una IP válida: cada uno de los cuatro números tiene que estar entre 0 y 255.'};
+    return{v:o.join('.')};},
+  mask(s){s=String(s).trim().replace(/\s+/g,'');let m=s.match(/^\/?(\d{1,2})$/);
+    if(m){const p=+m[1];if(p>32)return{err:'Un prefijo va de /0 a /32.'};return{v:'/'+p};}
+    const r=NORM.ip(s);if(r.err)return{err:'Escribe la máscara en decimal (por ejemplo <code>255.255.255.0</code>) o como prefijo (<code>/24</code>).'};
+    const p=prefixOf(ip2n(r.v));if(p<0)return{v:'!'+r.v,msg:'Esa no es una máscara válida: los unos tienen que ir seguidos desde la izquierda.'};
+    return{v:'/'+p};},
+  prefix(s){s=String(s).trim().replace(/\s+/g,'');const m=s.match(/^\/?(\d{1,2})$/);
+    if(!m)return{err:'Escribe el prefijo: una barra y un número del 0 al 32, por ejemplo <code>/16</code>.'};
+    const p=+m[1];if(p>32)return{err:'Un prefijo va de /0 a /32.'};return{v:'/'+p};},
+  int(s){s=String(s).trim().replace(/[.\s]/g,'');if(!/^\d+$/.test(s))return{err:'Escribe un número entero, sin letras ni otros signos.'};return{v:String(Number(s))};},
+  bin8(s){s=String(s).replace(/\s+/g,'');if(!/^[01]{1,8}$/.test(s))return{err:'Eso no es un octeto en binario: escribe 8 bits, solo ceros y unos (por ejemplo <code>00010100</code>).'};return{v:s.padStart(8,'0')};},
+};
+const DIAG={
+  mask(got,exp,q){
+    if(/01/.test(got))return 'Los unos de una máscara tienen que ir seguidos desde la izquierda: no puede haber un 0 entre dos 1.';
+    const k=(got.match(/1/g)||[]).length;
+    if(k<q.p)return `Has puesto ${k} unos y /${q.p} significa ${q.p} unos seguidos: te faltan ${q.p-k}.`;
+    return `Has puesto ${k} unos y /${q.p} significa ${q.p} unos seguidos: te sobran ${k-q.p}.`;},
+  bc(got,exp,q){
+    const st=bin32(ip2n(q.start));
+    if(got.slice(0,q.p)!==st.slice(0,q.p))return 'Has cambiado bits de la parte de red (a la izquierda de la frontera). En el broadcast la parte de red no cambia: solo los bits de host.';
+    const z=(got.slice(q.p).match(/0/g)||[]).length;
+    return `Todavía quedan ${z} bit${z>1?'s':''} de host a 0: en el broadcast todos los bits de host valen 1.`;},
+  subnets(q,r,c,v){
+    const base=ip2n(q.base),S=q.salto,N=r+1,en=base+r*S,eb=en+S-1,vn=ip2n(v),lab=`Subred ${N}`;
+    if(c===2){
+      if(vn<base||vn>=base+256||(vn-base)%S!==0)return `${lab}: <code>${v}</code> no puede ser una dirección de red; tiene que ser un múltiplo del salto (${S}).`;
+      return `${lab}: <code>${v}</code> es la red de la subred ${(vn-base)/S+1}, no de la ${N}.`;}
+    if(vn===eb+1)return `${lab}: <code>${v}</code> ya es la red de la subred siguiente; el broadcast es una menos.`;
+    if(vn===eb-1)return `${lab}: <code>${v}</code> es la última IP útil; el broadcast es la siguiente.`;
+    if(vn===en)return `${lab}: <code>${v}</code> es la dirección de red; el broadcast es la última del bloque.`;
+    return `${lab}: el broadcast es la última dirección del bloque, es decir, la red de la subred siguiente − 1.`;},
+};
+function wrongMsg(q,v){
+  if(!q.wrong)return null;
+  for(const k of Object.keys(q.wrong)){if(k==='_')continue;
+    const nk=q.type==='value'?(NORM[q.kind](k).v||k):k;if(nk===v)return q.wrong[k];}
+  return null;
+}
+function check(q,raw){
+  if(q.type==='choice'){
+    if(q.multi){const a=[].concat(raw).sort().join(','),b=q.answer.slice().sort().join(',');
+      return a===b?{ok:true}:{bad:(q.wrong&&q.wrong._)||'No es la combinación correcta.'};}
+    return raw===q.answer?{ok:true}:{bad:(q.wrong&&(q.wrong[raw]||q.wrong._))||'No es la respuesta correcta.'};
+  }
+  if(q.type==='value'){
+    const N=NORM[q.kind](raw);if(N.err)return{fmt:N.err};
+    const ans=[].concat(q.answer).map(a=>NORM[q.kind](a).v);
+    if(ans.includes(N.v))return{ok:true};
+    return{bad:wrongMsg(q,N.v)||N.msg||(q.wrong&&q.wrong._)||'No es correcto.'};
+  }
+  if(q.type==='bits'){
+    const exp=bin32(ip2n(q.answer));
+    if(qs.bits===exp)return{ok:true};
+    return{bad:(DIAG[q.diag]&&DIAG[q.diag](qs.bits,exp,q))||'Hay bits que no son correctos.'};
+  }
+  if(q.type==='table'){
+    const fmts=[],bads=[];qs.bad={};
+    q.rows.forEach((row,r)=>row.forEach((cell,c)=>{
+      if(cell!==null)return;const key=r+','+c;if(qs.locked[key])return;
+      const raw=(qs.cells[key]||'').trim(),lab=`Subred ${row[0]} · ${q.cols[c].toLowerCase()}`;
+      if(!raw){fmts.push(`${lab}: está vacía.`);qs.bad[key]=1;return;}
+      const N=NORM.ip(raw);if(N.err){fmts.push(`${lab}: <code>${esc(raw)}</code> no es una IP válida.`);qs.bad[key]=1;return;}
+      if(N.v===q.answer[r][c])qs.locked[key]=N.v;else{qs.bad[key]=1;bads.push(DIAG[q.diag](q,r,c,N.v));}
+    }));
+    if(fmts.length)return{fmt:'Completa la tabla con direcciones IP válidas.<br>'+fmts.slice(0,3).join('<br>')+(fmts.length>3?'<br>…':'')};
+    if(bads.length)return{bad:bads.slice(0,3).join('<br>')+(bads.length>3?'<br>…':'')};
+    return{ok:true};
+  }
+  return{bad:'Tipo de pregunta desconocido.'};
+}
+
+/* ---------- Estado y persistencia ---------- */
+function blankState(){const b={};BLOCKS.forEach(B=>{b[B.id]=B.free?{log:[],done:[]}:{step:0,max:0,ans:{}};});return{cur:1,b};}
+const FREE=BLOCKS.find(B=>B.free);
+function freeEntry(e){const n=ip2n(e.ip);return{ip:e.ip,p:e.p,n,net:netN(n,e.p),bc:bcN(n,e.p)};}
+function freeDone(log,prev){const d=new Set(prev||[]);log.forEach(e=>{const E=freeEntry(e);FREE.objs.forEach(o=>{if(o.test(E))d.add(o.id);});});return FREE.objs.map(o=>o.id).filter(id=>d.has(id));}
+function loadState(){
+  let raw=null;
+  try{if(SIMHOST){raw=typeof SIMHOST.state==='function'?SIMHOST.state():SIMHOST.state;}else raw=localStorage.getItem(STORE);}catch(e){}
+  let o=null;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){o=null;}
+  const s=blankState();
+  if(!o||typeof o!=='object'||!o.b||typeof o.b!=='object')return s;
+  if(BLOCKS.some(B=>B.id===o.cur))s.cur=o.cur;
+  BLOCKS.forEach(B=>{const v=o.b[B.id];if(!v||typeof v!=='object')return;
+    if(B.free){
+      const log=(Array.isArray(v.log)?v.log:[]).filter(e=>e&&typeof e.ip==='string'&&!NORM.ip(e.ip).err&&Number.isInteger(e.p)&&e.p>=8&&e.p<=30).map(e=>({ip:NORM.ip(e.ip).v,p:e.p})).slice(-60);
+      const ids=B.objs.map(x=>x.id);
+      s.b[B.id]={log,done:freeDone(log,(Array.isArray(v.done)?v.done:[]).filter(d=>ids.includes(d)))};
+    }else{
+      const L=B.steps.length-1,cl=x=>Math.max(0,Math.min(L,Number.isInteger(x)?x:0));
+      const max=cl(v.max),step=Math.min(cl(v.step),max);
+      s.b[B.id]={step,max,ans:(v.ans&&typeof v.ans==='object'&&!Array.isArray(v.ans))?v.ans:{}};
+    }});
+  return s;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+/* ---------- Navegación ---------- */
+let scene=blankScene(),animating=false,animT=null,gmin=false,qs={};
+const blk=()=>BLOCKS.find(B=>B.id===state.cur);
+const bst=()=>state.b[state.cur];
+function curQ(){const B=blk();if(!B||B.free)return null;const S=B.steps[bst().step];return S&&S.q||null;}
+function initQS(B,idx){const q=B.steps[idx].q;const st=state.b[B.id];
+  const a=st.ans&&st.ans[idx]||{};
+  return{sel:[],bits:q&&q.type==='bits'?bin32(ip2n(q.start)):'',cells:Object.assign({},a.cells||{}),locked:Object.assign({},a.locked||{}),bad:{}};}
+function draw(anim){
+  clearTimeout(animT);renderStage(anim);
+  if(anim){animating=true;renderGuide();animT=setTimeout(()=>{animating=false;renderGuide();},scene.animEnd);}
+  else{animating=false;renderGuide();}
+  renderTabs();
+}
+function go(idx,anim){const B=blk(),st=bst();st.step=idx;st.max=Math.max(st.max,idx);qs=initQS(B,idx);scene=sceneAt(B,idx);hideErr();draw(anim);save();}
+function enterBlock(n){state.cur=n;hideErr();const B=blk();if(B.free){freeDraw(false);save();}else go(bst().step,false);}
+function next(){if(animating)return;const B=blk();if(B.free)return;const st=bst(),S=B.steps[st.step];if(S.q||st.step>=B.steps.length-1)return;go(st.step+1,true);}
+function prev(){if(animating)return;const B=blk();if(B.free)return;const st=bst();if(st.step<=0)return;go(st.step-1,false);}
+function submit(raw){
+  if(animating)return{busy:true};
+  const B=blk(),st=bst(),q=curQ();if(!q)return{noq:true};
+  const r=check(q,raw);
+  if(r.ok){hideErr();go(st.step+1,true);return r;}
+  if(q.type==='table'){st.ans[st.step]={cells:qs.cells,locked:qs.locked};save();renderGuide();}
+  showErr(r.fmt||r.bad,!!r.fmt);
+  const i=$('#qin');if(i){i.focus();i.select();}
+  return r;
+}
+
+/* ---------- Exploración libre ---------- */
+function freeSeq(ip,p){
+  const n=ip2n(ip),net=netN(n,p),bc=bcN(n,p),h=32-p,size=2**h,hosts=size-2;
+  const M=n2ip(maskN(p)),NET=n2ip(net),BC=n2ip(bc);
+  const sh=size<=256?(x=>'.'+(x%256)):n2ip;
+  const st=n===net?{k:'warn',t:'Es la dirección de red: no se puede asignar a un equipo'}:n===bc?{k:'warn',t:'Es la dirección de broadcast: no se puede asignar a un equipo'}:{k:'ok',t:`IP de host válida: es el host n.º ${fmtN(n-net)} de su red`};
+  const lines=[`h = 32 − ${p} = ${h} bits de host`,`hosts = 2^${h} − 2 = {o:${fmtN(hosts)}}`];
+  if(p%8){const k=Math.floor(p/8),mo=Number(M.split('.')[k]);lines.push(`frontera dentro del ${k+1}.º octeto (máscara ${mo})`,`salto = 256 − ${mo} = {o:${256-mo}}`);}
+  else lines.push('frontera entre dos octetos (múltiplo de 8)');
+  lines.push('','red       = IP AND máscara','broadcast = red con los bits de host a 1');
+  return [{title:T(`${ip}/${p}`)},{weights:true},{prefix:{p}},{color:true},{brackets:true},
+    {rows:[R('ip','Dirección IP',ip,{caps:true}),R('mask','Máscara',M,{caps:true}),R('red','Red (AND)',NET,{op:'AND',caps:true}),R('bc','Broadcast',BC,{caps:true})]},
+    {panel:{title:`Resumen · ${ip}/${p}`,rows:['mask','red','first','last','bc','hosts']}},
+    {status:st},
+    {sum:{mask:`${M} (/${p})`,red:NET,first:n2ip(net+1),last:n2ip(bc-1),bc:BC,hosts:fmtN(hosts)},wait:0},
+    {pz:{title:'Cálculo',lines},wait:0},
+    {ruler:{title:`Bloque ${NET}/${p} · ${fmtN(size)} direcciones`,size,segs:[{start:0,size:1,kind:'net',label:'red',sub:sh(net)},{start:1,size:size-2,kind:'hosts',label:`${fmtN(hosts)} IP para equipos`,sub:`${sh(net+1)} – ${sh(bc-1)}`},{start:size-1,size:1,kind:'bc',label:'broadcast',sub:sh(bc)}],shown:[0,1,2],tick:{at:n-net,label:`${sh(n)} = tu IP`}}}];
+}
+function freeDraw(anim){
+  const st=bst(),last=st.log[st.log.length-1];
+  const s=blankScene();
+  if(last)applyStep(s,{seq:freeSeq(last.ip,last.p)});
+  else{s.title=T('exploración libre');s.weights=true;applyStep(s,{seq:[{pz:{title:'Qué verás aquí',lines:['· la IP y la máscara en binario','· la frontera red | host','· la dirección de red (AND) y el broadcast','· el rango de hosts y cuántos caben']}}]});}
+  scene=s;draw(anim);
+}
+function freeCalc(ipRaw,p){
+  const N=NORM.ip(ipRaw);if(N.err){showErr(N.err,true);return{fmt:N.err};}
+  p=Number(p);if(!Number.isInteger(p)||p<8||p>30){showErr('Elige un prefijo entre /8 y /30.',true);return{fmt:'prefijo'};}
+  const st=bst();st.log.push({ip:N.v,p});st.log=st.log.slice(-60);
+  st.done=freeDone(st.log,st.done);hideErr();freeDraw(true);save();
+  return{ok:true,done:st.done.slice()};
+}
+
+/* ---------- Guía ---------- */
+function renderGuide(){
+  const g=$('#guide'),B=blk(),st=bst();
+  $('#stagewrap').classList.toggle('gmin',gmin);
+  if(B.free)return renderFreeGuide(g,B,st);
+  const i=st.step,N=B.steps.length,S=B.steps[i],q=S.q,last=i===N-1;
+  g.className='guide'+(q?' q':'')+(last?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · ${last?'¡Completado!':`Paso ${i+1} de ${N}`} ▸</button>`;return;}
+  const dis=animating?' disabled':'';
+  let h=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip ${S.ph===PR?'pr':'p1'}">${S.ph}</span><span>Paso ${i+1} de ${N}</span></div>
+  <div class="g-bar"><i style="width:${(i/(N-1)*100).toFixed(1)}%"></i></div>
+  <div class="g-t">${S.text}</div>`;
+  if(q){
+    h+=`<div class="g-q"><div class="g-r">RESPONDE</div>`;
+    if(q.type==='choice'){
+      h+=`<div class="opts">${q.options.map(o=>`<button class="opt${q.mono?' mono':''}${qs.sel.includes(o.id)?' sel':''}" data-a="opt" data-v="${esc(o.id)}"${dis}>${esc(o.label)}</button>`).join('')}</div>`;
+      if(q.multi)h+=`<div class="vrow" style="margin-top:10px"><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }else if(q.type==='value'){
+      const ph={ip:'p. ej. 10.0.0.0',mask:'/n o 255.255.x.x',prefix:'p. ej. /16',int:'un número',bin8:'8 bits, p. ej. 00010100'}[q.kind]||'';
+      h+=`<div class="vrow"><input id="qin" class="mono" placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tu respuesta"${dis}><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }else if(q.type==='bits'){
+      const lab=(scene.rows.find(r=>r.id===q.row)||{label:''}).label;
+      h+=`<p class="g-i">Pulsa las casillas de la fila <b>${esc(lab)}</b> (las de borde azul) para cambiar cada bit entre 0 y 1.</p>
+      <div class="vrow"><span class="live mono" id="live">${n2ip(parseInt(qs.bits,2))}</span><button class="btn2" data-a="bitsreset"${dis}>Deshacer</button><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }else if(q.type==='table'){
+      h+=`<table class="qt"><thead><tr>${q.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${q.rows.map((row,r)=>`<tr>${row.map((cell,c)=>{
+        const key=r+','+c;
+        if(cell!==null)return `<td>${esc(cell)}</td>`;
+        if(qs.locked[key])return `<td class="lk">${esc(qs.locked[key])} ✓</td>`;
+        return `<td><input class="mono${qs.bad[key]?' bad':''}" data-cell="${key}" value="${esc(qs.cells[key]||'')}" autocomplete="off" spellcheck="false" aria-label="Subred ${row[0]}, ${esc(q.cols[c])}"${dis}></td>`;}).join('')}</tr>`).join('')}</tbody></table>
+      <div class="vrow"><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }
+    h+=`</div>`;
+    if(q.hint)h+=`<div class="g-hint"><b>Pista:</b> ${q.hint}</div>`;
+    h+=`<div class="g-hint">Puedes volver atrás con <b>◀ Anterior</b> para repasar los pasos guiados.</div>`;
+  }
+  if(last){
+    const nb=BLOCKS.find(x=>x.id===B.id+1);
+    h+=`<div class="g-done"><b>¡Bloque completado!</b><p>${supify(B.doneMsg).replace(/\^/g,'')}</p>${B.ex?`<p>Ahora resuelve el ejercicio <b>${esc(B.ex)}</b> del enunciado.</p>`:''}${nb?`<button class="btn" data-a="nextblk">Ir al bloque siguiente ▸</button>`:''}</div>`;
+  }
+  h+=`<div class="g-n">${i>0?`<button class="btn2" data-a="prev"${dis}>◀ Anterior</button>`:'<span></span>'}${(!q&&!last)?`<button class="btn" data-a="next"${dis}>${S.start?'Iniciar ▶':'Siguiente ▶'}</button>`:''}</div>`;
+  g.innerHTML=h;
+  if(!animating&&q&&q.type==='value'&&window.innerWidth>820){const inp=$('#qin');if(inp)setTimeout(()=>inp.focus({preventScroll:true}),30);}
+}
+function renderFreeGuide(g,B,st){
+  const p=progress(B),all=p.n>=p.total;
+  g.className='guide'+(all?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · Objetivos ${p.n} de ${p.total} ▸</button>`;return;}
+  const last=st.log[st.log.length-1]||{ip:'192.168.1.10',p:24};
+  let opts='';for(let k=8;k<=30;k++)opts+=`<option value="${k}"${k===last.p?' selected':''}>/${k}</option>`;
+  g.innerHTML=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip p1">Exploración libre</span><span>Objetivos ${p.n} de ${p.total}</span></div>
+  <div class="g-bar"><i style="width:${(p.n/p.total*100).toFixed(1)}%"></i></div>
+  <div class="g-t">${B.intro}</div>
+  <ul class="objs">${B.objs.map(o=>{const ok=st.done.includes(o.id);return `<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i><span><span class="ot">${o.text}</span>${ok?'':`<small>Pista: ${o.hint}</small>`}</span></li>`;}).join('')}</ul>
+  <div class="ff"><label>Dirección IP<input id="fip" class="mono" value="${esc(last.ip)}" autocomplete="off" spellcheck="false"></label><label>Prefijo<select id="fp">${opts}</select></label><button class="btn" data-a="calc">Calcular ▶</button></div>
+  ${all?`<div class="g-done"><b>¡Bloque completado!</b><p>Has conseguido todos los objetivos. Puedes seguir probando direcciones y máscaras todo lo que quieras.</p></div>`:''}`;
+}
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),on=B.id===state.cur,dn=p.n>=p.total;
+    return `<button class="tab${on?' on':''}${dn?' done':''}" data-b="${B.id}" title="${B.id} - ${esc(B.name)}"><span class="n">${dn?'✓':B.id}</span><span class="nm">${B.id} - ${esc(B.name)}</span><span class="pg">${p.n}/${p.total}</span></button>`;}).join('');
+}
+
+/* ---------- Error ---------- */
+let errT=null;
+function showErr(msg,fmt){const e=$('#err');clearTimeout(errT);
+  e.innerHTML=`<button class="ex" data-a="xerr" aria-label="Cerrar">×</button><b>✗ ${fmt?'Formato no válido':'Respuesta incorrecta'}</b><div>${supify(msg)}</div>`;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');errT=setTimeout(hideErr,7000);}
+function hideErr(){clearTimeout(errT);const e=$('#err');if(e)e.classList.remove('show');}
+
+/* ---------- Eventos ---------- */
+$('#hTitle').textContent=TITLE;$('#hSub').textContent=SUBTITLE;
+$('#err').addEventListener('click',e=>{if(e.target.closest('[data-a="xerr"]'))hideErr();});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b)enterBlock(+b.dataset.b);});
+$('#guide').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,q=curQ();
+  if(a==='next')next();else if(a==='prev')prev();
+  else if(a==='min'){gmin=true;renderGuide();}else if(a==='max'){gmin=false;renderGuide();}
+  else if(a==='nextblk')enterBlock(blk().id+1);
+  else if(a==='opt'&&q){const v=b.dataset.v;if(q.multi){qs.sel=qs.sel.includes(v)?qs.sel.filter(x=>x!==v):qs.sel.concat(v);renderGuide();}else submit(v);}
+  else if(a==='check'&&q){if(q.type==='value')submit($('#qin').value);else if(q.type==='choice')submit(qs.sel);else submit();}
+  else if(a==='bitsreset'&&q){qs.bits=bin32(ip2n(q.start));renderStage(false);const l=$('#live');if(l)l.textContent=n2ip(parseInt(qs.bits,2));}
+  else if(a==='calc')freeCalc($('#fip').value,$('#fp').value);
+});
+$('#guide').addEventListener('input',e=>{const c=e.target.closest('[data-cell]');if(c){qs.cells[c.dataset.cell]=c.value;c.classList.remove('bad');}});
+$('#stage').addEventListener('click',e=>{
+  const c=e.target.closest('[data-bit]');if(!c||animating)return;const q=curQ();if(!q||q.type!=='bits')return;
+  const i=+c.dataset.bit;qs.bits=qs.bits.slice(0,i)+(qs.bits[i]==='1'?'0':'1')+qs.bits.slice(i+1);
+  renderStage(false);const l=$('#live');if(l)l.textContent=n2ip(parseInt(qs.bits,2));
+});
+document.addEventListener('keydown',e=>{
+  const tg=e.target.tagName;
+  if(e.key==='Escape'){hideErr();return;}
+  if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA'){
+    if(e.key==='Enter'){e.preventDefault();
+      if(e.target.id==='qin')submit(e.target.value);
+      else if(e.target.dataset.cell!=null)submit();
+      else if(e.target.id==='fip'||e.target.id==='fp')freeCalc($('#fip').value,$('#fp').value);}
+    return;}
+  if(tg==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();next();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();prev();}
+});
+let resetArm=null;
+$('#reset').addEventListener('click',()=>{
+  const btn=$('#reset');
+  if(!resetArm){btn.textContent='¿Seguro? Pulsa otra vez';btn.classList.add('arm');
+    resetArm=setTimeout(()=>{resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');
+  const B=blk();state.b[B.id]=B.free?{log:[],done:[]}:{step:0,max:0,ans:{}};enterBlock(B.id);
+});
+
+/* ---------- API de pruebas ---------- */
+window.__SIM={
+  state(){const B=blk(),st=bst();
+    if(B.free)return{block:B.id,free:true,step:st.done.length,max:st.done.length,total:B.objs.length,animating,question:false,objs:B.objs.map(o=>o.id),done:st.done.slice()};
+    const S=B.steps[st.step],q=S.q;
+    return{block:B.id,step:st.step,max:st.max,total:B.steps.length-1,animating,question:!!q,qtype:q?q.type:null,kind:q&&q.kind||null,
+      options:q&&q.options?q.options.map(o=>o.id):null,answer:q?(q.type==='value'?[].concat(q.answer)[0]:q.answer):null,text:S.text};},
+  enter(n){enterBlock(n);},
+  next(){next();},
+  prev(){prev();},
+  answer(v){const B=blk();if(B.free)return freeCalc(v.ip,v.p);
+    const q=curQ();if(!q)return{noq:true};if(animating)return{busy:true};
+    if(q.type==='bits'){qs.bits=/^[01]{32}$/.test(v)?v:bin32(ip2n(v));renderStage(false);}
+    if(q.type==='table'){v.forEach((row,r)=>row.forEach((val,c)=>{if(q.rows[r][c]===null&&!qs.locked[r+','+c])qs.cells[r+','+c]=val;}));}
+    if(q.type==='value'){const i=$('#qin');if(i)i.value=v;}
+    return submit(v);},
+  progress(){return reportProgress();},
+};
+
+/* ---------- Arranque (contrato SIM v1) ---------- */
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();reportProgress();enterBlock(state.cur||1);
+})();
+}
+</script>
+</body>
+</html>

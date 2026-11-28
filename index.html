@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simuladores para Sistemas Informáticos · Carlos Casas</title>
+<meta name="description" content="Temario de Sistemas Informáticos con simuladores guiados de Linux, redes, Active Directory y cableado estructurado.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23E95420'/%3E%3Ctext x='16' y='22' font-family='monospace' font-weight='700' font-size='15' fill='white' text-anchor='middle'%3E%3E_%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#inicio" aria-label="Inicio">
+    <span class="logo">&gt;_</span>
+    <span><span class="t1" id="tTitulo">Simuladores para Sistemas Informáticos</span><span class="t2" id="tAutor">de Carlos Casas</span></span>
+  </a>
+  <nav class="topnav">
+    <a class="btn" href="#temas">Temas</a>
+    <button class="btn" type="button" data-open-moodle>Usar en Moodle</button>
+  </nav>
+</header>
+
+<main id="inicio">
+  <section class="hero">
+    <p class="eyebrow">Temario interactivo</p>
+    <h1 id="hTitulo">Simuladores para Sistemas Informáticos</h1>
+    <p class="sub">de <b id="hAutor">Carlos Casas</b> · <span id="hStats"></span></p>
+
+    <div class="search" role="search">
+      <label class="sr" for="q">Buscar actividad por palabra clave</label>
+      <div class="sbox">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar: iptables, RAID, DNS, chmod, rack…" aria-controls="results">
+        <kbd>/</kbd>
+      </div>
+      <div class="results" id="results" hidden></div>
+    </div>
+  </section>
+
+  <section class="carousel" id="carousel" aria-roledescription="carrusel" aria-label="Simuladores destacados">
+    <div class="c-track" id="cTrack"></div>
+    <button class="c-nav prev" type="button" aria-label="Anterior">‹</button>
+    <button class="c-nav next" type="button" aria-label="Siguiente">›</button>
+    <div class="c-dots" id="cDots" role="tablist" aria-label="Elegir destacado"></div>
+  </section>
+
+  <section class="temas" id="temas">
+    <div class="temas-h">
+      <h2>Temas</h2>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw teoria"></i>Teoría</span>
+        <span><i class="sw actividad"></i>Actividad</span>
+        <span><i class="sw visto"></i>Visto</span>
+      </div>
+      <div class="temas-tools">
+        <button class="btn" type="button" id="bOpenAll">Desplegar todo</button>
+        <button class="btn" type="button" id="bCloseAll">Plegar todo</button>
+      </div>
+    </div>
+    <div id="temaList"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Simuladores para Sistemas Informáticos · Carlos Casas</span>
+  <button class="link" type="button" id="bResetVistos">Borrar marcas de «visto»</button>
+</footer>
+
+<!-- Ayuda breve del botón «?» (se coloca junto al botón al pulsarlo) -->
+<div class="pop" id="pop" role="dialog" aria-label="Qué es el paquete para Moodle" hidden>
+  <b>Paquete SCORM para Moodle</b>
+  <p>En tu curso de Moodle, activa la edición y pulsa <i>Añadir una actividad o un recurso</i> → <b>Paquete SCORM</b>. Sube el <code>.zip</code> que se descarga y guarda.</p>
+  <p>Tendrás la actividad en Moodle: cada simulador aparece como una pestaña y <b>se autocorrige</b> cuando el alumno lo completa. Con todos completados, la nota es 100.</p>
+  <button class="link" type="button" data-open-moodle>Ajustes recomendados →</button>
+</div>
+
+<!-- Ventana con los ajustes recomendados de la actividad SCORM -->
+<dialog class="modal" id="moodle" aria-labelledby="mTitle">
+  <form method="dialog"><button class="x" aria-label="Cerrar">×</button></form>
+  <h2 id="mTitle">Usar las actividades en Moodle</h2>
+  <ol class="steps">
+    <li>Pulsa <b>Descargar para Moodle</b> en la actividad que quieras. Se descarga un <code>.zip</code> (paquete SCORM 1.2).</li>
+    <li>En el curso: <i>Activar edición</i> → <i>Añadir una actividad o un recurso</i> → <b>Paquete SCORM</b>.</li>
+    <li>Arrastra el <code>.zip</code> a «Paquete», pon un nombre y revisa los ajustes de abajo.</li>
+    <li>Cada simulador queda como una pestaña. Al terminar todos sus bloques, la pestaña se marca como completada y suma su parte de la nota. El progreso se guarda en Moodle, así que el alumno puede seguir desde otro ordenador.</li>
+  </ol>
+  <h3>Ajustes recomendados</h3>
+  <table>
+    <tr><th>Calificación → Método de calificación</th><td><b>Objetos de aprendizaje</b> o <b>Suma de calificaciones</b> (calificación máxima 100). No uses «Promedio» ni «Más alta».</td></tr>
+    <tr><th>Intentos → Forzar nuevo intento</th><td><b>No</b> (si no, se pierde lo guardado).</td></tr>
+    <tr><th>Intentos → Número de intentos</th><td>Ilimitados (o 1).</td></tr>
+    <tr><th>Apariencia → Mostrar la estructura del curso</th><td><b>A un lado</b> o en un menú desplegable.</td></tr>
+    <tr><th>Apariencia → Mostrar navegación</th><td>Sí.</td></tr>
+    <tr><th>Compatibilidad → Continuación automática</th><td>No.</td></tr>
+    <tr><th>Finalización de actividad</th><td>«Requerir estado: completado» para todos los objetos (o calificación mínima 100).</td></tr>
+  </table>
+  <p class="note">Los resultados de cada alumno están en <i>Informes</i> de la actividad: estado y puntuación por pestaña, y el detalle de bloques completados.</p>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/catalogo.js"></script>
+<script src="js/scorm.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

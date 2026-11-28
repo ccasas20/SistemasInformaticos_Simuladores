@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entorno de bash · Simulador de terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;
+  --ok:#2ea043;--err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);color:#fff;font-family:var(--mono);font-weight:700;font-size:18px;display:grid;place-items:center}
+.t1{font-weight:500;font-size:15px}.t2{font-size:12px;color:var(--muted)}
+#tabs{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--txt);cursor:pointer;font:inherit;font-size:13px}
+.tab:hover{border-color:#4a4a55}
+.tab .n{width:24px;height:24px;border-radius:50%;background:#2e2e35;display:grid;place-items:center;font-weight:700;font-size:12px}
+.tab .p{color:var(--muted);font-size:12px}
+.tab.on{border-color:var(--orange);background:rgba(233,84,32,.12)}
+.tab.on .n{background:var(--orange);color:#fff}
+.tab.ok .n{background:var(--ok);color:#fff}
+.actions{display:flex;gap:8px}
+.actions button{background:#2a2a31;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.actions button:hover{border-color:var(--orange)}
+.actions button.warn{background:#5a1d1d;border-color:#c62828}
+main{flex:1;min-height:0;padding:16px 18px 18px;display:flex}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:0}
+.titlebar{height:36px;background:#2b2b2b;color:#ddd;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.wbtns{position:absolute;right:12px;display:flex;gap:8px}
+.wbtns i{width:14px;height:14px;border-radius:50%;background:#4a4a4a;display:block}
+.wbtns i.o{background:var(--orange)}
+.body{flex:1;position:relative;min-height:0;display:flex;flex-direction:column}
+#term{flex:1;overflow-y:auto;padding:10px 14px 16px;font-family:var(--mono);font-size:16px;line-height:1.28;color:var(--term-fg);cursor:text}
+#out{white-space:pre-wrap;word-break:break-word}
+#pline{display:flex;white-space:pre}
+#inp{flex:1;background:transparent;border:0;outline:0;color:var(--term-fg);font:inherit;padding:0;margin:0;caret-color:var(--term-fg);min-width:20px}
+#inp::selection{background:rgba(233,84,32,.6)}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+.d{color:var(--blue);font-weight:700}.x{color:var(--green);font-weight:700}.ln{color:var(--cyan);font-weight:700}
+.tw{color:#000;background:var(--green)}
+/* Guía */
+#guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;z-index:5;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#guide.done{border-color:var(--ok);background:rgba(18,36,24,.97)}
+.gh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#guide.min .gh{border-bottom:0}
+.gb{flex:1;font-size:11px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;font-weight:500}
+.gmini{font-size:12px;color:var(--orange2);display:none}
+#guide.min .gmini{display:inline}
+.gmin{background:none;border:1px solid var(--line);color:var(--txt);border-radius:6px;width:26px;height:24px;cursor:pointer;font:inherit;line-height:1}
+.gbody{padding:12px 14px 14px}
+#guide.min .gbody{display:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.chip{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.chip.ex{background:#1c2e22;color:#8fe3a6;border-color:#2d5a3a}
+.stp{font-size:12px;color:var(--muted)}
+.bar{height:4px;background:#2e2e35;border-radius:4px;overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+#guide.done .bar i{background:var(--ok)}
+.exp{margin-bottom:12px}
+.exp code,.objs code,#err code{font-family:var(--mono);background:#2a2a31;padding:0 4px;border-radius:4px;font-size:14px}
+.exp pre{font-family:var(--mono);background:#000;border:1px solid #333;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.3;white-space:pre-wrap;color:#d3d7cf}
+.nh{margin-top:8px;font-size:12.5px;color:#c8c8cf;background:#25252b;border-radius:6px;padding:5px 8px}
+.lbl{font-size:11px;letter-spacing:.08em;color:var(--muted);margin-bottom:5px;font-weight:500}
+.cmd{font-family:var(--mono);font-size:17px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;color:#fff;word-break:break-all;white-space:pre-wrap}
+.cmd .dl{color:#777}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.dn{font-size:18px;font-weight:700;color:#7ee29a;margin-bottom:6px}
+.next{margin-top:10px;background:var(--ok);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:500;cursor:pointer}
+.objs{list-style:none;padding:0;margin:8px 0 0}
+.objs li{display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid #2a2a30}
+.objs .ck{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #555;display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
+.objs li.y .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.objs li.y .ot{color:#a9d9b5}
+.objs .ot{flex:1}
+.hbtn{background:none;border:1px solid #444;color:var(--muted);border-radius:50%;width:22px;height:22px;cursor:pointer;font:inherit;font-size:12px;flex:none}
+.hint{display:none;font-size:12.5px;color:#ffd2b8;background:#2a201b;border-radius:6px;padding:5px 8px;margin-top:5px}
+.objs li.sh .hint{display:block}
+/* Error */
+#err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 16px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
+#err.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+#err .et{font-weight:700;font-size:15px;margin-bottom:3px}
+#err .cmd{margin-top:8px;border-left-color:#fff}
+#err .xb{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+#err ul{margin:6px 0 0;padding-left:20px}
+#err code{background:rgba(0,0,0,.3)}
+#inp.silent{color:transparent}
+#inp.silent::selection{background:transparent}
+.warnbox{font-size:13px;background:#3a1d1d;border:1px solid #7a2a2a;color:#ffc9c9;border-radius:6px;padding:6px 9px;margin-bottom:10px}
+.cmd.in{border-left-color:#4a90f0}
+.tab .l{white-space:nowrap}
+@media (max-width:1550px) and (min-width:821px){.tab:not(.on) .l{display:none}.tab:not(.on){padding-right:10px}}
+@media (min-width:821px){#term.pg{padding-right:440px}}
+/* nano */
+#nano{position:absolute;inset:0;background:var(--term-bg);z-index:10;display:flex;flex-direction:column;font-family:var(--mono);font-size:16px;line-height:1.28;color:var(--term-fg)}
+#nano[hidden]{display:none}
+.nbar{display:flex;justify-content:space-between;background:#d3d7cf;color:#000;padding:0 8px;white-space:pre}
+.nbar span{flex:1}.nbar span:nth-child(2){text-align:center}.nbar span:nth-child(3){text-align:right}
+#nta{flex:1;background:transparent;color:var(--term-fg);border:0;outline:0;resize:none;font:inherit;padding:4px 8px;tab-size:8;caret-color:#fff}
+#nstat{height:1.28em;text-align:center;white-space:pre}
+#nstat span{background:#d3d7cf;color:#000;padding:0 2px}
+#nprompt{display:none;background:#d3d7cf;color:#000;padding:0 8px;white-space:pre}
+#nprompt.on{display:flex}
+#nfn{flex:1;background:transparent;border:0;outline:0;font:inherit;color:#000;padding:0}
+.nkeys{display:grid;grid-template-columns:repeat(6,1fr);padding:0 4px 4px;white-space:pre;font-size:15px}
+.nkeys div{cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+.nkeys b{background:#d3d7cf;color:#000;font-weight:400;margin-right:4px}
+@media (max-width:820px){
+  header{padding:8px 10px;gap:10px}
+  #tabs{order:3;flex-basis:100%}
+  .tab .l,.tab .p{display:none}
+  .tab{padding:3px}
+  main{padding:8px}
+  body{height:auto;min-height:100vh;overflow:auto}
+  .win{min-height:calc(100vh - 140px)}
+  #guide{position:static;width:auto;margin:10px;max-height:none}
+  #term{min-height:340px}
+  .nkeys{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">&gt;_</div><div><div class="t1">Entorno de bash: PATH y archivos de inicio</div><div class="t2">Simulador de terminal · Ubuntu Server</div></div></div>
+  <nav id="tabs"></nav>
+  <div class="actions"><button id="btnReset">Reiniciar bloque</button><button id="btnDl">Descargar registro</button></div>
+</header>
+<main>
+  <div class="win">
+    <div class="titlebar"><span id="title">alumno@ubuntu-server: ~</span><div class="wbtns"><i></i><i></i><i class="o"></i></div></div>
+    <div class="body">
+      <div id="guide"></div>
+      <div id="term"><div id="out"></div><div id="pline"><span id="prompt"></span><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>
+      <div id="nano" hidden>
+        <div class="nbar"><span>  GNU nano 7.2</span><span id="nfile"></span><span id="nmod"></span></div>
+        <textarea id="nta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+        <div id="nstat"></div>
+        <div id="nprompt"><span id="nplbl">File Name to Write: </span><input id="nfn" spellcheck="false" autocomplete="off"></div>
+        <div class="nkeys" id="nkeys"></div>
+      </div>
+      <div id="err" hidden></div>
+    </div>
+  </div>
+</main>
+<script>
+'use strict';
+/* =====================================================================
+   CONFIGURACIÓN
+   ===================================================================== */
+const TITLE='Entorno de bash: PATH y archivos de inicio';
+const STORE='simLinux_EntornoBash_v1';
+
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+const LOGFILE='registro_practica_entorno_bash.txt';
+const USER='alumno',HOST='ubuntu-server',HOME='/home/alumno';
+let NOW=Date.now();
+let AS_ROOT=false;
+let CURUSER=USER;
+const CUR=()=>AS_ROOT?'root':CURUSER;
+const BT=Date.UTC(2026,9,2,7,41);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const pad=(n,w=2)=>String(n).padStart(w,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+
+/* =====================================================================
+   SISTEMA DE ARCHIVOS
+   ===================================================================== */
+function mkD(o='root',m=0o755,t=BT){return{type:'d',children:{},mode:m,owner:o,mtime:t}}
+function mkF(c='',o='root',m=0o644,t=BT){return{type:'f',content:c,mode:m,owner:o,mtime:t}}
+const PASSWD=`root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sys:x:3:3:sys:/dev:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+games:x:5:60:games:/usr/games:/usr/sbin/nologin
+man:x:6:12:man:/var/cache/man:/usr/sbin/nologin
+lp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin
+mail:x:8:8:mail:/var/mail:/usr/sbin/nologin
+news:x:9:9:news:/var/spool/news:/usr/sbin/nologin
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
+messagebus:x:101:102::/nonexistent:/usr/sbin/nologin
+syslog:x:102:103::/nonexistent:/usr/sbin/nologin
+sshd:x:105:65534::/run/sshd:/usr/sbin/nologin
+alumno:x:1000:1000:alumno:/home/alumno:/bin/bash
+jsmith:x:1001:1001:Joe Smith:/home/jsmith:/bin/sh
+mgarcia:x:1002:1002::/home/mgarcia:/bin/bash
+`;
+const GROUP=`root:x:0:
+daemon:x:1:
+bin:x:2:
+sys:x:3:
+adm:x:4:syslog,alumno
+tty:x:5:
+sudo:x:27:alumno
+www-data:x:33:
+users:x:100:
+alumno:x:1000:
+jsmith:x:1001:
+mgarcia:x:1002:
+`;
+const OSREL=`PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.1 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+`;
+const BASHRC=`# ~/.bashrc: executed by bash(1) for non-login shells.
+# see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
+# for examples
+
+# If not running interactively, don't do anything
+[ -z "$PS1" ] && return
+
+# don't put duplicate lines or lines starting with space in the history.
+HISTCONTROL=ignoreboth
+
+# append to the history file, don't overwrite it
+shopt -s histappend
+
+# for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
+HISTSIZE=1000
+HISTFILESIZE=2000
+
+# check the window size after each command and, if necessary,
+# update the values of LINES and COLUMNS.
+shopt -s checkwinsize
+
+# enable color support of ls and also add handy aliases
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+
+# some more ls aliases
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+`;
+const PROFILE=`# ~/.profile: executed by the command interpreter for login shells.
+# This file is not read by bash(1), if ~/.bash_profile or ~/.bash_login
+# exists.
+# see /usr/share/doc/bash/examples/startup-files for examples.
+# the files are located in the bash-doc package.
+
+# the default umask is set in /etc/profile; for setting the umask
+# for ssh logins, install and configure the libpam-umask package.
+#umask 022
+
+# if running bash
+if [ -n "$BASH_VERSION" ]; then
+    # include .bashrc if it exists
+    if [ -f "$HOME/.bashrc" ]; then
+\t. "$HOME/.bashrc"
+    fi
+fi
+
+# set PATH so it includes user's private bin if it exists
+if [ -d "$HOME/bin" ] ; then
+    PATH="$HOME/bin:$PATH"
+fi
+
+# set PATH so it includes user's private bin if it exists
+if [ -d "$HOME/.local/bin" ] ; then
+    PATH="$HOME/.local/bin:$PATH"
+fi
+`;
+const LOGOUT=`# ~/.bash_logout: executed by bash(1) when login shell exits.
+
+# when leaving the console clear the screen to increase privacy
+
+if [ "$SHLVL" = 1 ]; then
+    [ -x /usr/bin/clear_console ] && /usr/bin/clear_console -q
+fi
+`;
+const ETC_PROFILE=`# /etc/profile: system-wide .profile file for the Bourne shell (sh(1))
+# and Bourne compatible shells (bash(1), ksh(1), ash(1), ...).
+
+if [ "\${PS1-}" ]; then
+  if [ "\${BASH-}" ] && [ "$BASH" != "/bin/sh" ]; then
+    # The file bash.bashrc already sets the default PS1.
+    # PS1='\\h:\\w\\$ '
+    if [ -f /etc/bash.bashrc ]; then
+      . /etc/bash.bashrc
+    fi
+  fi
+fi
+
+if [ -d /etc/profile.d ]; then
+  for i in /etc/profile.d/*.sh; do
+    if [ -r $i ]; then
+      . $i
+    fi
+  done
+  unset i
+fi
+`;
+const ETC_BASHRC=`# System-wide .bashrc file for interactive bash(1) shells.
+
+# To enable the settings / commands in this file for login shells as well,
+# this file has to be sourced in /etc/profile.
+
+# If not running interactively, don't do anything
+[ -z "$PS1" ] && return
+
+# check the window size after each command and, if necessary,
+# update the values of LINES and COLUMNS.
+shopt -s checkwinsize
+`;
+const PD_LOCALE=`# Make sure the locale variables are set to valid values.
+if [ -z "\${LANG-}" ]; then
+    export LANG=C.UTF-8
+fi
+`;
+const PD_COMPLETION=`# shellcheck shell=sh disable=SC1091,SC2039,SC2166
+# Check for interactive bash and that we haven't already been sourced.
+if [ -n "\${BASH_VERSION-}" -a -n "\${PS1-}" -a -z "\${BASH_COMPLETION_VERSINFO-}" ]; then
+    # Source completion code.
+    if [ -r /usr/share/bash-completion/bash_completion ]; then
+        . /usr/share/bash-completion/bash_completion
+    fi
+fi
+`;
+const PD_SNAP=`# shellcheck shell=sh
+
+# Expand $PATH to include the directory where snappy applications go.
+snap_bin_path="/snap/bin"
+`;
+function buildFS(){
+  const root=mkD();
+  const add=(p,n)=>{const ps=p.split('/').filter(Boolean);let d=root;for(let i=0;i<ps.length-1;i++)d=d.children[ps[i]];d.children[ps.at(-1)]=n;return n;};
+  ['boot','dev','etc','home','media','mnt','opt','proc','root','run','srv','sys','tmp','usr','var'].forEach(n=>add('/'+n,mkD()));
+  root.children.root.mode=0o700; root.children.tmp.mode=0o1777;
+  ['bin','sbin','lib','share','local'].forEach(n=>add('/usr/'+n,mkD()));
+  const SBIN=['groupadd','groupdel'];
+  Object.keys(C).filter(k=>/^[a-z]/.test(k)&&!BUILTINS.has(k)).concat(['apt','less','man','ping','ps','sed','sort','ssh','tar','ip','chown','bash','sh','clear_console_x']).forEach(b=>{if(b==='clear_console_x')return;const f=add((SBIN.includes(b)?'/usr/sbin/':'/usr/bin/')+b,mkF('','root',0o755));f.size=35000+(b.length*7919)%120000;});
+  for(const [l,t] of [['bin','usr/bin'],['sbin','usr/sbin'],['lib','usr/lib']]){const tg=root.children.usr.children[t.split('/')[1]];root.children[l]={...tg,linkTo:t};}
+  ['log','tmp','www','cache'].forEach(n=>add('/var/'+n,mkD()));
+  add('/var/log/syslog',mkF('','syslog',0o640)).size=184213;
+  add('/var/log/auth.log',mkF('','syslog',0o640)).size=21544;
+  add('/etc/hostname',mkF(HOST+'\n'));
+  add('/etc/hosts',mkF(`127.0.0.1 localhost\n127.0.1.1 ${HOST}\n\n# The following lines are desirable for IPv6 capable hosts\n::1     ip6-localhost ip6-loopback\nfe00::0 ip6-localnet\nff00::0 ip6-mcastprefix\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n`));
+  add('/etc/os-release',mkF(OSREL));
+  add('/etc/passwd',mkF(PASSWD));
+  add('/etc/group',mkF(GROUP));
+  const dn=add('/dev/null',mkF('','root',0o666));dn.dev=true;
+    add('/etc/environment',mkF('PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"\n'));
+  add('/etc/profile',mkF(ETC_PROFILE));
+  add('/etc/bash.bashrc',mkF(ETC_BASHRC));
+  add('/etc/profile.d',mkD());
+  add('/etc/profile.d/01-locale-fix.sh',mkF(PD_LOCALE));
+  add('/etc/profile.d/apps-bin-path.sh',mkF(PD_SNAP));
+  add('/etc/profile.d/bash_completion.sh',mkF(PD_COMPLETION));
+  add('/etc/skel',mkD());
+  add('/etc/skel/.bashrc',mkF(BASHRC));add('/etc/skel/.profile',mkF(PROFILE));add('/etc/skel/.bash_logout',mkF(LOGOUT));
+  const HT=Date.UTC(2026,10,9,17,3);
+  for(const u of ['alumno','jsmith','mgarcia']){const h='/home/'+u;const t=u==='alumno'?HT:BT;
+    add(h,mkD(u,0o750,t));add(h+'/.bashrc',mkF(BASHRC,u,0o644,t));add(h+'/.profile',mkF(PROFILE,u,0o644,t));add(h+'/.bash_logout',mkF(LOGOUT,u,0o644,t));}
+  add('/home/alumno/.cache',mkD(USER,0o700,HT));
+  return root;
+}
+function norm(p,cwd){
+  if(p==='~'||p.startsWith('~/'))p=HOME+p.slice(1);
+  const parts=p.startsWith('/')?[]:cwd.split('/').filter(Boolean);
+  for(const s of p.split('/')){if(!s||s==='.')continue;if(s==='..')parts.pop();else parts.push(s);}
+  return '/'+parts.join('/');
+}
+function getNode(fs,abs){let n=fs;for(const p of abs.split('/').filter(Boolean)){if(!n||n.type!=='d')return null;n=n.children[p];}return n||null;}
+function parentOf(fs,abs){const ps=abs.split('/').filter(Boolean);const name=ps.pop();return{p:getNode(fs,'/'+ps.join('/')),name};}
+const baseName=a=>a.split('/').filter(Boolean).pop()||'/';
+const canWrite=n=>AS_ROOT?true:n.owner===CURUSER?!!(n.mode&0o200):!!(n.mode&0o002);
+const canRead=n=>AS_ROOT?true:n.owner===CURUSER?!!(n.mode&0o400):!!(n.mode&0o004);
+const canX=n=>AS_ROOT?!!(n.mode&0o111):n.owner===CURUSER?!!(n.mode&0o100):!!(n.mode&0o001);
+const fsize=n=>n.type==='d'?4096:(n.size??new TextEncoder().encode(n.content).length);
+function writeFile(fs,abs,content){
+  const n=getNode(fs,abs);
+  if(n){if(n.type==='d')return{error:'Is a directory'};if(n.dev)return{};if(!canWrite(n))return{error:'Permission denied'};n.content=content;n.mtime=NOW;delete n.size;return{node:n};}
+  const {p,name}=parentOf(fs,abs);
+  if(!p||p.type!=='d')return{error:'No such file or directory'};
+  if(!canWrite(p))return{error:'Permission denied'};
+  const f=mkF(content,CUR(),AS_ROOT?0o644:0o664,NOW);p.children[name]=f;p.mtime=NOW;return{node:f};
+}
+function clone(n){if(n.type==='d'){const d=mkD(CUR(),n.mode&~0o002,NOW);for(const k in n.children)d.children[k]=clone(n.children[k]);return d;}return mkF(n.content,CUR(),n.mode&~0o002,NOW);}
+
+/* =====================================================================
+   SHELL: léxico
+   ===================================================================== */
+class LexErr extends Error{constructor(m,eof,line){super(m);this.eof=eof;this.line=line;}}
+class ShErr extends Error{}
+const INTR={intr:true},ABORT={abort:true};
+function lex(s){
+  const toks=[];let i=0,w=null,ln=1;
+  const nw=()=>{if(!w)w={k:'w',segs:[],line:ln};};
+  const cnt=t=>{for(const c of t)if(c==='\n')ln++;};
+  const push=seg=>{nw();w.segs.push(seg);};
+  const endw=()=>{if(w){toks.push(w);w=null;}};
+  const litc=(c,q)=>{nw();const l=w.segs.at(-1);if(l&&l.t==='lit'&&l.q===q)l.v+=c;else w.segs.push({t:'lit',v:c,q});};
+  const E=(m,eof)=>new LexErr(m,eof,ln);
+  function backtick(q){const j=s.indexOf('`',i+1);if(j<0)throw E("unexpected EOF while looking for matching ``'",true);const src=s.slice(i+1,j);cnt(src);push({t:'cmd',src,q});i=j+1;}
+  function dollar(q){
+    const n=s[i+1];
+    if(n==='('&&s[i+2]==='('){let d=0,j=i+3;
+      for(;j<s.length;j++){const c=s[j];if(c==='(')d++;else if(c===')'){if(d===0){if(s[j+1]===')')break;throw E("syntax error near unexpected token `)'");}d--;}}
+      if(j>=s.length)throw E("unexpected EOF while looking for matching `))'",true);
+      const src=s.slice(i+3,j);cnt(src);push({t:'arith',src,q});i=j+2;return;}
+    if(n==='{'){const j=s.indexOf('}',i+2);if(j<0)throw E("unexpected EOF while looking for matching `}'",true);const nm=s.slice(i+2,j);
+      if(/^#[A-Za-z_]\w*$/.test(nm)){push({t:'var',n:nm.slice(1),len:true,q});i=j+1;return;}
+      const dm=/^([A-Za-z_]\w*)(:?[-+=])(.*)$/s.exec(nm);
+      if(dm){push({t:'var',n:dm[1],op:dm[2],def:dm[3],q});i=j+1;return;}
+      if(!/^([A-Za-z_]\w*|[?$#@*0-9])$/.test(nm))throw E('${'+nm+'}: bad substitution');push({t:'var',n:nm,q});i=j+1;return;}
+    if(n==='('){let d=1,j=i+2,iq=null;for(;j<s.length;j++){const c=s[j];if(iq){if(c===iq)iq=null;else if(c==='\\'&&iq==='"')j++;continue;}if(c==="'"||c==='"'){iq=c;continue;}if(c==='(')d++;else if(c===')'){d--;if(!d)break;}}
+      if(j>=s.length)throw E("unexpected EOF while looking for matching `)'",true);const src=s.slice(i+2,j);cnt(src);push({t:'cmd',src,q});i=j+1;return;}
+    const m=/^(?:[A-Za-z_]\w*|[?$#@*0-9])/.exec(s.slice(i+1));
+    if(m){push({t:'var',n:m[0],q});i+=1+m[0].length;return;}
+    litc('$',q);i++;
+  }
+  while(i<s.length){
+    const c=s[i];
+    if(c===' '||c==='\t'||c==='\r'){endw();i++;continue;}
+    if(c==='\n'){endw();toks.push({k:'o',v:';',nl:true,line:ln});ln++;i++;continue;}
+    if(c==='#'&&!w){while(i<s.length&&s[i]!=='\n')i++;continue;}
+    if(c==='\\'){if(i+1<s.length){if(s[i+1]==='\n'){i+=2;ln++;continue;}litc(s[i+1],1);i+=2;}else i++;continue;}
+    if(c==="'"){const j=s.indexOf("'",i+1);if(j<0)throw E("unexpected EOF while looking for matching `''",true);nw();const v=s.slice(i+1,j);cnt(v);w.segs.push({t:'lit',v,q:1});i=j+1;continue;}
+    if(c==='"'){i++;nw();w.segs.push({t:'lit',v:'',q:2});
+      for(;;){if(i>=s.length)throw E('unexpected EOF while looking for matching `"\'',true);const d=s[i];
+        if(d==='"'){i++;break;}
+        if(d==='\\'&&'$"\\`\n'.includes(s[i+1])){if(s[i+1]!=='\n')litc(s[i+1],2);else ln++;i+=2;continue;}
+        if(d==='$'){dollar(2);continue;}
+        if(d==='`'){backtick(2);continue;}
+        if(d==='\n')ln++;
+        litc(d,2);i++;}
+      continue;}
+    if(c==='`'){backtick(0);continue;}
+    if(c==='$'){dollar(0);continue;}
+    if(!w&&c==='2'&&s[i+1]==='>'){
+      if(s.slice(i,i+4)==='2>&1'){toks.push({k:'r',v:'2>&1',line:ln});i+=4;continue;}
+      if(s[i+2]==='>'){toks.push({k:'r',v:'2>>',line:ln});i+=3;}else{toks.push({k:'r',v:'2>',line:ln});i+=2;}continue;}
+    const two=s.slice(i,i+2);
+    if(two==='&>'){endw();toks.push({k:'r',v:'&>',line:ln});i+=2;continue;}
+    if(two==='>&'&&s[i+2]==='2'){endw();toks.push({k:'r',v:'>&2',line:ln});i+=3;continue;}
+    if(two==='&&'||two==='||'){endw();toks.push({k:'o',v:two,line:ln});i+=2;continue;}
+    if(two==='>>'){endw();toks.push({k:'r',v:'>>',line:ln});i+=2;continue;}
+    if(two===';;')throw E("syntax error near unexpected token `;;'");
+    if(c==='>'||c==='<'){endw();toks.push({k:'r',v:c,line:ln});i++;continue;}
+    if(c==='|'||c===';'){endw();toks.push({k:'o',v:c,line:ln});i++;continue;}
+    if(c==='&'){endw();toks.push({k:'o',v:';',line:ln});i++;continue;}
+    if(c==='('||c===')')throw E("syntax error near unexpected token `"+c+"'");
+    litc(c,0);i++;
+  }
+  endw();toks.lines=ln;return toks;
+}
+
+/* =====================================================================
+   SHELL: análisis (if / for / while / tuberías / listas)
+   ===================================================================== */
+const isRes=(t,wd)=>t&&t.k==='w'&&t.segs.length===1&&t.segs[0].t==='lit'&&t.segs[0].q===0&&t.segs[0].v===wd;
+const wordText=t=>t.segs.map(s=>s.v!=null?s.v:'').join('');
+function parseProgram(toks){
+  let i=0;const peek=()=>toks[i];
+  const lastLine=toks.lines||1;
+  const EOFE=()=>{const e=new Error('syntax error: unexpected end of file');e.eof=true;e.line=lastLine;return e;};
+  const UNX=t=>{const e=new Error("syntax error near unexpected token `"+(t.k==='w'?wordText(t):t.nl?'newline':t.v)+"'");e.line=t.line;return e;};
+  const skipSep=()=>{while(peek()&&peek().k==='o'&&peek().v===';')i++;};
+  const skipNl=()=>{while(peek()&&peek().k==='o'&&peek().nl)i++;};
+  function expect(wd){skipSep();const t=peek();if(!t)throw EOFE();if(!isRes(t,wd))throw UNX(t);i++;}
+  function parseList(stops){
+    const list=[];
+    for(;;){skipSep();const t=peek();
+      if(!t){if(stops.length)throw EOFE();break;}
+      if(stops.some(s=>isRes(t,s)))break;
+      list.push(...parseAndOr());
+      const n=peek();if(n&&n.k==='o'&&n.v===';')i++;
+      else if(n&&!(stops.some(s=>isRes(n,s))))throw UNX(n);
+    }
+    return list;
+  }
+  function parseAndOr(){const items=[];let p=parsePipeline();
+    for(;;){const t=peek();
+      if(t&&t.k==='o'&&(t.v==='&&'||t.v==='||')){i++;skipNl();items.push({pipe:p,op:t.v});p=parsePipeline();}
+      else{items.push({pipe:p,op:';'});return items;}}}
+  function parsePipeline(){let neg=false;if(isRes(peek(),'!')){neg=true;i++;}
+    const cmds=[parseCommand()];
+    while(peek()&&peek().k==='o'&&peek().v==='|'){i++;skipNl();cmds.push(parseCommand());}
+    return{neg,cmds};}
+  function parseRedirs(node){while(peek()&&peek().k==='r'){const r=peek();i++;
+    if(r.v==='2>&1'||r.v==='>&2'){node.redirs.push({op:r.v});continue;}
+    const n=peek();if(!n||n.k!=='w'){const e=new Error("syntax error near unexpected token `"+(n?(n.nl?'newline':n.v):'newline')+"'");e.line=r.line;throw e;}
+    node.redirs.push({op:r.v,w:n});i++;}}
+  function body(stops){const l=parseList(stops);if(!l.length){const t=peek();throw t?UNX(t):EOFE();}return l;}
+  function parseCommand(){
+    const t=peek();if(!t)throw EOFE();
+    if(t.k==='o')throw UNX(t);
+    if(isRes(t,'if')){i++;const node={type:'if',clauses:[],els:null,redirs:[],line:t.line};
+      const c=body(['then']);expect('then');const b=body(['elif','else','fi']);node.clauses.push({cond:c,body:b});
+      for(;;){const u=peek();
+        if(isRes(u,'elif')){i++;const c2=body(['then']);expect('then');node.clauses.push({cond:c2,body:body(['elif','else','fi'])});}
+        else if(isRes(u,'else')){i++;node.els=body(['fi']);}
+        else if(isRes(u,'fi')){i++;break;}
+        else if(!u)throw EOFE();else throw UNX(u);}
+      parseRedirs(node);return node;}
+    if(isRes(t,'for')){i++;const v=peek();if(!v)throw EOFE();if(v.k!=='w')throw UNX(v);i++;
+      const name=wordText(v);if(!/^[A-Za-z_]\w*$/.test(name)){const e=new Error(`\`${name}': not a valid identifier`);e.line=v.line;throw e;}
+      let items=null;skipNl();
+      if(isRes(peek(),'in')){i++;items=[];while(peek()&&peek().k==='w'){items.push(peek());i++;}}
+      expect('do');const b=body(['done']);expect('done');
+      const node={type:'for',name,items,body:b,redirs:[],line:t.line};parseRedirs(node);return node;}
+    if(isRes(t,'while')||isRes(t,'until')){i++;const c=body(['do']);expect('do');const b=body(['done']);expect('done');
+      const node={type:'while',until:isRes(t,'until'),cond:c,body:b,redirs:[],line:t.line};parseRedirs(node);return node;}
+    if(['then','elif','else','fi','do','done','in'].some(w=>isRes(t,w)))throw UNX(t);
+    const node={type:'simple',words:[],redirs:[],line:t.line};
+    while(peek()&&(peek().k==='w'||peek().k==='r')){if(peek().k==='w'){node.words.push(peek());i++;}else parseRedirs(node);}
+    return node;
+  }
+  const list=parseList([]);
+  if(i<toks.length)throw UNX(toks[i]);
+  return list;
+}
+
+/* =====================================================================
+   SHELL: expansión
+   ===================================================================== */
+const BASE_PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin';
+const SECURE_PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin';
+const homeOf=u=>u==='root'?'/root':'/home/'+u;
+function newShell(fs,user=USER,o={}){const home=homeOf(user);
+  const env=o.env?{...o.env}:{HOME:home,USER:user,LOGNAME:user,SHELL:'/bin/bash',PATH:BASE_PATH,LANG:'C.UTF-8',TERM:'xterm-256color',SHLVL:'1'};
+  const cwd=o.cwd||home;env.PWD=cwd;
+  return{fs,cwd,vars:{},env,last:0,depth:0,script:null,lineNo:0,oldpwd:null,loops:0,user,login:!!o.login,aliases:{},interactive:true};}
+function isSet(sh,n){return (sh.tmp&&n in sh.tmp)||n in sh.vars||n in sh.env||['BASH','BASH_VERSION','HOSTNAME','PWD','UID','EUID'].includes(n);}
+const errPrefix=sh=>sh.depth?`${sh.script}: line ${sh.lineNo}`:'-bash';
+function getVar(sh,n){
+  if(sh.tmp&&n in sh.tmp)return sh.tmp[n];
+  if(n==='?')return String(sh.last);
+  if(n==='$')return '4242';
+  if(n==='0')return sh.depth?sh.script:'-bash';
+  if(n==='#')return '0';
+  if(/^[1-9@*]$/.test(n))return '';
+  if(n==='PWD')return sh.cwd;
+  if(n==='UID'||n==='EUID')return AS_ROOT?'0':'1000';
+  if(n==='RANDOM')return String(Math.floor(Math.random()*32768));
+  if(n==='HOSTNAME')return HOST;
+  if(n==='BASH_VERSION')return '5.2.21(1)-release';
+  if(n==='BASH')return '/bin/bash';
+  if(n==='IFS'&&!(n in sh.vars))return ' \t\n';
+  return sh.vars[n]??sh.env[n]??'';
+}
+const mkStream=d=>({data:d,pos:0});
+function readAll(st){if(!st)return '';const r=st.data.slice(st.pos);st.pos=st.data.length;return r;}
+async function cmdSubst(src,sh,io){
+  const sub={...sh,vars:{...sh.vars},env:{...sh.env},loops:0};
+  let buf='';const io2={...io,out:t=>{buf+=t;},tty:false,ui:()=>{},clear:()=>{}};
+  let list;try{list=parseProgram(lex(src));}catch(e){if(e instanceof LexErr||e.message)io.err(`${errPrefix(sh)}: ${e.message}`);sh.last=2;return '';}
+  await execList(list,sub,io2,null);sh.last=sub.last;
+  return buf.replace(/\n+$/,'');
+}
+function arith(src,sh){
+  const s=src.replace(/\$\{?([A-Za-z_]\w*)\}?/g,(m,n)=>getVar(sh,n)||'0').replace(/\$([?#])/g,(m,n)=>getVar(sh,n));
+  const toks=s.match(/\s+|\d+|[A-Za-z_]\w*|\*\*|<=|>=|==|!=|&&|\|\||[-+*\/%()<>!]|./g)||[];
+  const T=toks.filter(t=>!/^\s+$/.test(t));let i=0;
+  const bad=()=>{throw new ShErr(`${src.trim()}: syntax error: operand expected (error token is "${T.slice(i).join(' ')||src.trim()}")`);};
+  const val=t=>{if(/^\d+$/.test(t))return parseInt(t,10);const v=getVar(sh,t);if(v===''||v==null)return 0;if(/^\s*-?\d+\s*$/.test(v))return parseInt(v,10);throw new ShErr(`${v}: syntax error: invalid arithmetic operator (error token is "${v}")`);};
+  const PREC={'||':1,'&&':2,'==':3,'!=':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6,'**':7};
+  function prim(){const t=T[i++];if(t===undefined)bad();
+    if(t==='('){const v=expr(0);if(T[i++]!==')')bad();return v;}
+    if(t==='-')return -prim();if(t==='+')return prim();if(t==='!')return prim()?0:1;
+    if(/^\d+$|^[A-Za-z_]\w*$/.test(t))return val(t);
+    i--;bad();}
+  function expr(min){let l=prim();
+    for(;;){const op=T[i];const p=PREC[op];if(!p||p<=min)break;i++;const r=expr(op==='**'?p-1:p);
+      switch(op){case '+':l+=r;break;case '-':l-=r;break;case '*':l*=r;break;
+        case '/':case '%':if(r===0)throw new ShErr(`${src.trim()}: division by 0 (error token is "${T.slice(i-1).join('')}")`);l=op==='/'?Math.trunc(l/r):l%r;break;
+        case '**':l=l**r;break;case '<':l=+(l<r);break;case '>':l=+(l>r);break;case '<=':l=+(l<=r);break;case '>=':l=+(l>=r);break;
+        case '==':l=+(l===r);break;case '!=':l=+(l!==r);break;case '&&':l=+(!!l&&!!r);break;case '||':l=+(!!l||!!r);break;}}
+    return l;}
+  if(!T.length)return 0;
+  const v=expr(0);if(i<T.length)bad();return v;
+}
+function globRe(p){let r='';for(let i=0;i<p.length;i++){const c=p[i];
+  if(c==='*')r+='[^/]*';else if(c==='?')r+='[^/]';
+  else if(c==='['){const j=p.indexOf(']',i+2);if(j<0){r+='\\[';continue;}let cls=p.slice(i+1,j);if(cls[0]==='!')cls='^'+cls.slice(1);r+='['+cls.replace(/\\/g,'\\\\')+']';i=j;}
+  else r+=c.replace(/[.+^${}()|\\\/]/g,'\\$&');}
+  return new RegExp('^'+r+'$');}
+const cmpName=(a,b)=>{const ka=a.replace(/^\.+/,'').toLowerCase(),kb=b.replace(/^\.+/,'').toLowerCase();return ka<kb?-1:ka>kb?1:(a<b?-1:a>b?1:0);};
+function globExpand(pat,sh){
+  const abs=pat.startsWith('/');const parts=pat.split('/');let bases=[abs?'/':''];
+  const join=(b,n)=>b===''?n:b.endsWith('/')?b+n:b+'/'+n;
+  parts.forEach(part=>{if(part==='')return;const next=[];
+    for(const b of bases){
+      if(/[*?[]/.test(part)){const n=getNode(sh.fs,norm(b||'.',sh.cwd));if(!n||n.type!=='d')continue;const re=globRe(part);
+        for(const nm of Object.keys(n.children).sort(cmpName)){if(nm.startsWith('.')&&!part.startsWith('.'))continue;if(re.test(nm))next.push(join(b,nm));}}
+      else next.push(join(b,part));}
+    bases=next;});
+  const res=bases.filter(b=>getNode(sh.fs,norm(b,sh.cwd)));
+  return res.length?res:[pat];
+}
+function braceExpand(s){
+  let depth=0,start=-1;
+  for(let i=0;i<s.length;i++){const c=s[i];
+    if(c==='{'){if(depth===0)start=i;depth++;}
+    else if(c==='}'&&depth>0){depth--;if(depth)continue;
+      const inner=s.slice(start+1,i),pre=s.slice(0,start),post=s.slice(i+1);let alts=null;
+      const m=/^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(inner),ml=/^([A-Za-z])\.\.([A-Za-z])$/.exec(inner);
+      if(m){const a=+m[1],b=+m[2],st=Math.abs(+m[3]||1)||1;const w=(/^-?0\d/.test(m[1])||/^-?0\d/.test(m[2]))?Math.max(m[1].length,m[2].length):0;
+        const f=x=>w?String(x).padStart(w,'0'):String(x);alts=[];
+        if(a<=b)for(let x=a;x<=b;x+=st)alts.push(f(x));else for(let x=a;x>=b;x-=st)alts.push(f(x));}
+      else if(ml){const a=ml[1].charCodeAt(0),b=ml[2].charCodeAt(0);alts=[];if(a<=b)for(let x=a;x<=b;x++)alts.push(String.fromCharCode(x));else for(let x=a;x>=b;x--)alts.push(String.fromCharCode(x));}
+      else{const parts=[];let d=0,last=0;for(let k=0;k<inner.length;k++){if(inner[k]==='{')d++;else if(inner[k]==='}')d--;else if(inner[k]===','&&!d){parts.push(inner.slice(last,k));last=k+1;}}
+        parts.push(inner.slice(last));if(parts.length>1)alts=parts;}
+      if(alts){const res=[];for(const al of alts)res.push(...braceExpand(pre+al+post));return res;}
+    }}
+  return[s];
+}
+async function expandWord(w,sh,io,split){
+  if(split&&w.segs.every(s=>s.t==='lit'&&s.q===0)){const raw=w.segs.map(s=>s.v).join('');
+    if(/\{[^{}]*(\.\.|,)[^{}]*\}/.test(raw)){const out=[];for(const x of braceExpand(raw)){let v=x;if(v==='~'||v.startsWith('~/'))v=(sh.env.HOME||HOME)+v.slice(1);out.push(...(/[*?[]/.test(v)?globExpand(v,sh):[v]));}return out;}}
+  const pieces=[];
+  for(let idx=0;idx<w.segs.length;idx++){const s=w.segs[idx];
+    if(s.t==='lit'){let v=s.v;if(idx===0&&s.q===0&&(v==='~'||v.startsWith('~/')))v=(sh.env.HOME||HOME)+v.slice(1);pieces.push({v,sp:false,gl:s.q===0});}
+    else if(s.t==='var'){let v=getVar(sh,s.n);if(s.len)v=String([...v].length);
+      if(s.op){const set=isSet(sh,s.n);const empty=!set||(s.op[0]===':'&&v==='');const d=s.def.replace(/\$\{?([A-Za-z_]\w*)\}?/g,(m,n)=>getVar(sh,n));const o=s.op.replace(':','');
+        if(o==='-')v=empty?d:v;else if(o==='+')v=empty?'':d;else if(o==='='){if(empty){sh.vars[s.n]=d;v=d;}}}
+      pieces.push({v,sp:s.q===0,gl:false});}
+    else if(s.t==='arith')pieces.push({v:String(arith(s.src,sh)),sp:s.q===0,gl:false});
+    else pieces.push({v:await cmdSubst(s.src,sh,io),sp:s.q===0,gl:false});
+  }
+  if(!split)return[pieces.map(p=>p.v).join('')];
+  const fields=[];let cur='',started=false,glob=false;
+  const pushF=()=>{fields.push({v:cur,glob});cur='';started=false;glob=false;};
+  for(const p of pieces){
+    if(!p.sp){cur+=p.v;started=true;if(p.gl&&/[*?[]/.test(p.v))glob=true;}
+    else{const parts=p.v.split(/[ \t\n]+/);parts.forEach((x,k)=>{if(k>0&&(started||cur))pushF();if(x){cur+=x;started=true;}});}
+  }
+  if(started||cur)pushF();
+  const out=[];for(const f of fields){if(f.glob)out.push(...globExpand(f.v,sh));else out.push(f.v);}
+  return out;
+}
+async function expandWords(ws,sh,io){const out=[];for(const w of ws)out.push(...await expandWord(w,sh,io,true));return out;}
+
+/* =====================================================================
+   SHELL: ejecución
+   ===================================================================== */
+const BUILTINS=new Set(['cd','echo','export','unset','exit','logout','read','test','[','true','false',':','break','continue','source','.','alias','unalias','pwd','type','return','shopt']);
+function findInPath(sh,name,path){let denied=null;
+  for(let d of String(path).split(':')){if(d==='')d='.';const abs=norm(d+'/'+name,sh.cwd);const n=getNode(sh.fs,abs);
+    if(n&&n.type==='f'){if(canX(n))return{node:n,path:(d.endsWith('/')?d:d+'/')+name};if(!denied)denied={denied:true,path:(d.endsWith('/')?d:d+'/')+name};}}
+  return denied;}
+const LOOP_MAX=1000;
+async function runSource(src,sh,io,stdin){
+  let list;
+  try{list=parseProgram(lex(src));}catch(e){io.err(`${errPrefix(sh)}: ${e.message}`);sh.last=2;return 2;}
+  return execList(list,sh,io,stdin);
+}
+async function execList(list,sh,io,stdin){
+  let prev=null;
+  for(const it of list){
+    if(prev==='&&'&&sh.last!==0){prev=it.op;continue;}
+    if(prev==='||'&&sh.last===0){prev=it.op;continue;}
+    sh.last=await execPipe(it.pipe,sh,io,stdin);
+    if(sh.exited)break;
+    prev=it.op;
+  }
+  return sh.last;
+}
+async function execPipe(p,sh,io,stdin){
+  let code=0,inp=stdin;
+  for(let k=0;k<p.cmds.length;k++){
+    if(k===p.cmds.length-1)code=await execNode(p.cmds[k],sh,io,inp);
+    else{let buf='';await execNode(p.cmds[k],sh,{...io,out:t=>{buf+=t;},tty:false,ui:()=>{},clear:()=>{}},inp);inp=mkStream(buf);}
+  }
+  if(p.neg)code=code?0:1;
+  return code;
+}
+async function applyRedirs(redirs,sh,io,stdin){
+  let outN=null,errN=null,outNull=false,errNull=false,errToOut=false,outToErr=false;
+  for(const r of redirs){
+    if(r.op==='2>&1'){errToOut=true;continue;}
+    if(r.op==='>&2'){outToErr=true;continue;}
+    const tgt=(await expandWord(r.w,sh,io,false))[0];const abs=norm(tgt,sh.cwd);
+    if(r.op==='<'){const n=getNode(sh.fs,abs);if(!n){io.err(`${errPrefix(sh)}: ${tgt}: No such file or directory`);return{code:1};}if(n.type==='d'){io.err(`${errPrefix(sh)}: ${tgt}: Is a directory`);return{code:1};}stdin=mkStream(n.content);continue;}
+    const ap=r.op.endsWith('>>');const ex=getNode(sh.fs,abs);let node=null,isNull=false;
+    if(ex&&ex.dev)isNull=true;
+    else if(ex){if(ex.type==='d'){io.err(`${errPrefix(sh)}: ${tgt}: Is a directory`);return{code:1};}if(!canWrite(ex)){io.err(`${errPrefix(sh)}: ${tgt}: Permission denied`);return{code:1};}if(!ap){ex.content='';delete ex.size;}ex.mtime=NOW;node=ex;}
+    else{const res=writeFile(sh.fs,abs,'');if(res.error){io.err(`${errPrefix(sh)}: ${tgt}: ${res.error}`);return{code:1};}node=res.node;}
+    if(r.op==='>'||r.op==='>>'){outN=node;outNull=isNull;}
+    else if(r.op==='&>'){outN=errN=node;outNull=errNull=isNull;}
+    else{errN=node;errNull=isNull;}
+  }
+  const io2={...io};
+  if(outN||outNull){io2.out=t=>{if(outN){outN.content+=t;outN.mtime=NOW;}};io2.tty=false;}
+  else if(outToErr){io2.out=t=>io.err(t.replace(/\n$/,''));}
+  if(errToOut&&!errN&&!errNull){io2.err=t=>io2.out(t+'\n');}
+  else if(errN||errNull)io2.err=t=>{if(errN){errN.content+=t+'\n';errN.mtime=NOW;}};
+  return{io:io2,stdin};
+}
+function loopCtl(e){return e&&e.loop;}
+async function execNode(node,sh,io,stdin){
+  const r=await applyRedirs(node.redirs,sh,io,stdin);if(r.code!=null)return r.code;
+  const io2=r.io,in2=r.stdin;
+  if(node.type==='simple')return runSimple(node,sh,io2,in2);
+  if(node.type==='if'){
+    for(const c of node.clauses){const code=await execList(c.cond,sh,io2,in2);if(sh.exited)return code;if(code===0)return await execList(c.body,sh,io2,in2);}
+    if(node.els)return await execList(node.els,sh,io2,in2);
+    return 0;
+  }
+  if(node.type==='for'||node.type==='while'){
+    let code=0,count=0;sh.loops++;
+    try{
+      let items=null;
+      if(node.type==='for'){try{items=node.items?await expandWords(node.items,sh,io2):[];}catch(e){if(e instanceof ShErr){sh.lineNo=node.line;io2.err(`${errPrefix(sh)}: ${e.message}`);return 1;}throw e;}}
+      for(let k=0;;k++){
+        if(node.type==='for'){if(k>=items.length)break;sh.vars[node.name]=items[k];}
+        else{const c=await execList(node.cond,sh,io2,in2);if(sh.exited)break;if(node.until?c===0:c!==0)break;}
+        try{code=await execList(node.body,sh,io2,in2);}
+        catch(e){if(loopCtl(e)){if(e.n>1){e.n--;throw e;}if(e.loop==='break')break;else continue;}throw e;}
+        if(sh.exited)break;
+        if(++count>LOOP_MAX){io2.err(`${errPrefix(sh)}: (simulador) bucle detenido tras ${LOOP_MAX} vueltas: revisa la condición`);return 1;}
+      }
+    }finally{sh.loops--;}
+    return code;
+  }
+  return 0;
+}
+async function runSimple(node,sh,io,stdin){
+  if(sh.depth)sh.lineNo=node.line;
+  let k=0;const assigns=[];
+  while(k<node.words.length){const w=node.words[k],s0=w.segs[0];
+    if(s0&&s0.t==='lit'&&s0.q===0){const m=/^([A-Za-z_]\w*)=/.exec(s0.v);if(m){assigns.push([m[1],{segs:[{...s0,v:s0.v.slice(m[0].length)},...w.segs.slice(1)]}]);k++;continue;}}
+    break;}
+  let words,vals=[];let cw=node.words.slice(k);
+  if(sh.depth===0&&sh.aliases&&cw.length&&!assigns.length){const w0=cw[0];
+    if(w0.segs.length===1&&w0.segs[0].t==='lit'&&w0.segs[0].q===0&&sh.aliases[w0.segs[0].v]!=null){
+      try{const at=lex(sh.aliases[w0.segs[0].v]).filter(t=>t.k==='w');cw=[...at,...cw.slice(1)];}catch(e){}}}
+  try{
+    words=await expandWords(cw,sh,io);
+    for(const [n,w] of assigns)vals.push([n,(await expandWord(w,sh,io,false))[0]]);
+  }catch(e){if(e instanceof ShErr){io.err(`${errPrefix(sh)}: ${e.message}`);return 1;}throw e;}
+  if(!words.length){vals.forEach(([n,v])=>{sh.vars[n]=v;if(n in sh.env)sh.env[n]=v;});return sh.last;}
+
+  const name=words[0],args=words.slice(1);
+  const prevTmp=sh.tmp;if(vals.length)sh.tmp={...(sh.tmp||{}),...Object.fromEntries(vals)};
+  const ctx={sh,stdin,out:io.out,err:io.err,tty:io.tty,cols:io.cols||80,ui:io.ui,clear:io.clear,io,input:io.input,session:sh.depth===0?io.session:null};
+  try{
+    if(name.includes('/'))return await execPath(name,args,sh,io,stdin);
+    if(BUILTINS.has(name))return await C[name](args,ctx);
+    const f=findInPath(sh,name,getVar(sh,'PATH'));
+    if(f&&f.denied){io.err(`${errPrefix(sh)}: ${f.path}: Permission denied`);return 126;}
+    if(f){if(f.node.content)return await runScript(f.node,f.path,sh,io,stdin);
+      if(C[name])return await C[name](args,ctx);return 0;}
+    io.err(sh.depth?`${sh.script}: line ${sh.lineNo}: ${name}: command not found`:`${name}: command not found`);
+    return 127;
+  }finally{sh.tmp=prevTmp;}
+}
+async function execPath(name,args,sh,io,stdin){
+  const abs=norm(name,sh.cwd);const n=getNode(sh.fs,abs);const p=errPrefix(sh);
+  if(!n){io.err(`${p}: ${name}: No such file or directory`);return 127;}
+  if(n.type==='d'){io.err(`${p}: ${name}: Is a directory`);return 126;}
+  if(!canX(n)){io.err(`${p}: ${name}: Permission denied`);return 126;}
+  if(n.size&&!n.content)return 0;
+  return runScript(n,name,sh,io,stdin);
+}
+async function runScript(n,invoked,sh,io,stdin){
+  if(sh.depth>=8){io.err(`${invoked}: maximum nesting level exceeded`);return 1;}
+  const sub={fs:sh.fs,cwd:sh.cwd,vars:{},env:{...sh.env,SHLVL:String((+sh.env.SHLVL||1)+1)},last:0,depth:sh.depth+1,script:invoked,lineNo:0,oldpwd:sh.oldpwd,replay:sh.replay,loops:0,user:sh.user};
+  let list;
+  try{list=parseProgram(lex(n.content));}catch(e){io.err(`${invoked}: line ${e.line||1}: ${e.message}`);return 2;}
+  try{await execList(list,sub,io,stdin);}
+  catch(e){if(loopCtl(e))return 0;throw e;}
+  return sub.exited?sub.exitCode:sub.last;
+}
+
+/* =====================================================================
+   COMANDOS
+   ===================================================================== */
+function getopts(args,valued='',longs={}){
+  const f={},v={},pos=[];let end=false;
+  for(let i=0;i<args.length;i++){const a=args[i];
+    if(end||a==='-'||!a.startsWith('-')){pos.push(a);continue;}
+    if(a==='--'){end=true;continue;}
+    if(a.startsWith('--')){const [k,val]=a.slice(2).split('=');const s=longs[k];if(s){f[s]=true;if(val!==undefined)v[s]=val;}else f['--'+k]=true;continue;}
+    for(let j=1;j<a.length;j++){const c=a[j];if(valued.includes(c)){v[c]=a.slice(j+1)||args[++i];f[c]=true;break;}f[c]=true;}
+  }
+  return{f,v,pos};
+}
+function badOpt(cmd,f,allowed,ctx){
+  for(const k in f){
+    if(k.startsWith('--')){ctx.err(`${cmd}: unrecognized option '${k}'`);ctx.err(`Try '${cmd} --help' for more information.`);return true;}
+    if(!allowed.includes(k)){ctx.err(`${cmd}: invalid option -- '${k}'`);ctx.err(`Try '${cmd} --help' for more information.`);return true;}
+  }
+  return false;
+}
+function permStr(n){
+  const m=n.mode;let s=n.linkTo?'l':n.type==='d'?'d':'-';
+  const t=[[0o400,'r'],[0o200,'w'],[0o100,'x'],[0o40,'r'],[0o20,'w'],[0o10,'x'],[0o4,'r'],[0o2,'w'],[0o1,'x']];
+  t.forEach(([b,c],i)=>{let ch=m&b?c:'-';if(i===8&&(m&0o1000))ch=m&1?'t':'T';s+=ch;});
+  if(n.linkTo)return 'lrwxrwxrwx';
+  return s;
+}
+function fmtDate(t){const d=new Date(t);const dd=String(d.getUTCDate()).padStart(2);
+  if(NOW-t>182*864e5)return `${MON[d.getUTCMonth()]} ${dd}  ${d.getUTCFullYear()}`;
+  return `${MON[d.getUTCMonth()]} ${dd} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;}
+function nameHtml(nm,n,F){
+  let cls='';if(n.linkTo)cls='ln';else if(n.type==='d')cls=(n.mode&0o1002)===0o1002?'tw':'d';else if(n.mode&0o111)cls='x';
+  let suf='';if(F){if(n.linkTo)suf='@';else if(n.type==='d')suf='/';else if(n.mode&0o111)suf='*';}
+  return{t:nm+suf,h:(cls?`<span class="${cls}">${esc(nm)}</span>`:esc(nm))+suf};
+}
+function grid(items,cols){
+  const n=items.length;if(!n)return{t:'',h:''};
+  let lay=null;
+  for(let rows=1;rows<=n;rows++){const c=Math.ceil(n/rows);const w=[];
+    for(let j=0;j<c;j++){let m=0;for(let i=0;i<rows;i++){const k=j*rows+i;if(k<n)m=Math.max(m,items[k].t.length);}w.push(m);}
+    if(w.reduce((s,x)=>s+x,0)+2*(c-1)<=cols||rows===n){lay={rows,c,w};break;}}
+  let t='',h='';
+  for(let i=0;i<lay.rows;i++){
+    for(let j=0;j<lay.c;j++){const k=j*lay.rows+i;if(k>=n)continue;const it=items[k];const last=(j===lay.c-1)||((j+1)*lay.rows+i>=n);
+      const sp=last?'':' '.repeat(lay.w[j]-it.t.length+2);t+=it.t+sp;h+=it.h+sp;}
+    t+='\n';h+='\n';}
+  return{t,h};
+}
+function lsLong(ents,F,withTotal){
+  const rows=ents.map(({name,n})=>{const nh=nameHtml(name,n,F&&!n.linkTo);const tail=n.linkTo?{t:' -> '+n.linkTo,h:' -> <span class="d">'+esc(n.linkTo)+'</span>'}:{t:'',h:''};
+    const links=n.linkTo?1:n.type==='d'?2+Object.values(n.children).filter(c=>c.type==='d').length:1;
+    return{perm:permStr(n),links:String(links),own:n.owner,size:String(n.linkTo?n.linkTo.length:fsize(n)),date:fmtDate(n.mtime),nt:nh.t+tail.t,nh:nh.h+tail.h};});
+  const W=k=>Math.max(0,...rows.map(r=>r[k].length));
+  const wl=W('links'),wo=W('own'),ws=W('size');
+  let t='',h='';
+  if(withTotal){const tot=ents.reduce((s,{n})=>s+(n.type==='d'&&!n.linkTo?4:n.linkTo?0:Math.ceil(fsize(n)/4096)*4),0);t+=`total ${tot}\n`;h+=`total ${tot}\n`;}
+  for(const r of rows){const pre=`${r.perm} ${r.links.padStart(wl)} ${r.own.padEnd(wo)} ${r.own.padEnd(wo)} ${r.size.padStart(ws)} ${r.date} `;t+=pre+r.nt+'\n';h+=esc(pre)+r.nh+'\n';}
+  return{t,h};
+}
+const C={};
+C.ls=(a,ctx)=>{
+  const sh=ctx.sh;const {f,pos}=getopts(a,'',{all:'a','almost-all':'A',directory:'d'});
+  delete f['--color'];if(badOpt('ls',f,'aAldhF1C',ctx))return 2;
+  const tg=pos.length?pos:['.'];let code=0;const files=[],dirs=[];
+  for(const t of tg){const abs=norm(t,sh.cwd);const n=getNode(sh.fs,abs);
+    if(!n){ctx.err(`ls: cannot access '${t}': No such file or directory`);code=2;continue;}
+    ((n.type==='d'&&!f.d&&!(n.linkTo&&f.l&&!t.endsWith('/')))?dirs:files).push({t,n,abs});}
+  const out=[];
+  const fmt=(ents,isDir)=>{
+    if(f.l)return lsLong(ents,f.F,isDir);
+    if(!ctx.tty||f['1']){const items=ents.map(e=>nameHtml(e.name,e.n,f.F));return{t:items.map(x=>x.t+'\n').join(''),h:items.map(x=>x.h+'\n').join('')};}
+    return grid(ents.map(e=>nameHtml(e.name,e.n,f.F)),ctx.cols);
+  };
+  if(files.length)out.push(fmt(files.map(x=>({name:x.t,n:x.n})).sort((x,y)=>cmpName(x.name,y.name)),false));
+  for(const d of dirs){
+    if(!canRead(d.n)){ctx.err(`ls: cannot open directory '${d.t}': Permission denied`);code=2;continue;}
+    let ents=Object.entries(d.n.children).filter(([k])=>f.a||f.A||!k.startsWith('.')).map(([k,n])=>({name:k,n})).sort((x,y)=>cmpName(x.name,y.name));
+    if(f.a)ents=[{name:'.',n:d.n},{name:'..',n:getNode(sh.fs,norm('..',d.abs))||d.n},...ents];
+    const r=fmt(ents,true);
+    if(tg.length>1){r.t=`${d.t}:\n`+r.t;r.h=`${esc(d.t)}:\n`+r.h;}
+    out.push(r);
+  }
+  const t=out.map(x=>x.t).filter(Boolean).join(tg.length>1?'\n':''),h=out.map(x=>x.h).filter(Boolean).join(tg.length>1?'\n':'');
+  if(t)ctx.out(t,h);
+  return code;
+};
+C.cd=(a,ctx)=>{const sh=ctx.sh,p=errPrefix(sh);
+  if(a.length>1){ctx.err(`${p}: cd: too many arguments`);return 1;}
+  let t=a[0];if(t===undefined)t=sh.env.HOME;
+  if(t==='-'){if(!sh.oldpwd){ctx.err(`${p}: cd: OLDPWD not set`);return 1;}t=sh.oldpwd;ctx.out(t+'\n');}
+  const abs=norm(t,sh.cwd);const n=getNode(sh.fs,abs);
+  if(!n){ctx.err(`${p}: cd: ${a[0]}: No such file or directory`);return 1;}
+  if(n.type!=='d'){ctx.err(`${p}: cd: ${a[0]}: Not a directory`);return 1;}
+  if(!canX(n)){ctx.err(`${p}: cd: ${a[0]}: Permission denied`);return 1;}
+  sh.oldpwd=sh.cwd;sh.cwd=abs;sh.env.PWD=abs;return 0;};
+C.pwd=(a,ctx)=>{ctx.out(ctx.sh.cwd+'\n');return 0;};
+C.whoami=(a,ctx)=>{if(a.length){ctx.err(`whoami: extra operand '${a[0]}'`);ctx.err("Try 'whoami --help' for more information.");return 1;}ctx.out(USER+'\n');return 0;};
+C.hostname=(a,ctx)=>{ctx.out((a.includes('-I')?'10.0.2.15 ':HOST)+'\n');return 0;};
+C.date=(a,ctx)=>{const d=new Date(NOW);ctx.out(`${DAY[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC ${d.getUTCFullYear()}\n`);return 0;};
+C.uname=(a,ctx)=>{const {f}=getopts(a,'',{all:'a'});if(badOpt('uname',f,'asnrvmo',ctx))return 1;
+  const V={s:'Linux',n:HOST,r:'6.8.0-48-generic',v:'#48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024',m:'x86_64',o:'GNU/Linux'};
+  if(f.a){ctx.out(`${V.s} ${V.n} ${V.r} ${V.v} ${V.m} ${V.m} ${V.m} ${V.o}\n`);return 0;}
+  const ks='snrvmo'.split('').filter(k=>f[k]);ctx.out((ks.length?ks.map(k=>V[k]).join(' '):V.s)+'\n');return 0;};
+C.clear=(a,ctx)=>{ctx.clear&&ctx.clear();return 0;};
+C.echo=(a,ctx)=>{let n=false,e=false,i=0;
+  while(i<a.length&&/^-[neE]+$/.test(a[i])){if(a[i].includes('n'))n=true;if(a[i].includes('e'))e=true;i++;}
+  let s=a.slice(i).join(' ');if(e)s=s.replace(/\\(n|t|\\)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':'\\');
+  ctx.out(s+(n?'':'\n'));return 0;};
+C.export=(a,ctx)=>{const sh=ctx.sh;
+  if(!a.length){Object.keys(sh.env).sort().forEach(k=>ctx.out(`declare -x ${k}="${sh.env[k]}"\n`));return 0;}
+  for(const x of a){const m=/^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(x);if(!m){ctx.err(`${errPrefix(sh)}: export: \`${x}': not a valid identifier`);continue;}
+    const v=m[2]!==undefined?m[2]:(sh.vars[m[1]]??'');sh.vars[m[1]]=v;sh.env[m[1]]=v;}
+  return 0;};
+C.unset=(a,ctx)=>{a.forEach(n=>{delete ctx.sh.vars[n];delete ctx.sh.env[n];});return 0;};
+C.touch=(a,ctx)=>{const sh=ctx.sh;const {pos}=getopts(a);
+  if(!pos.length){ctx.err('touch: missing file operand');ctx.err("Try 'touch --help' for more information.");return 1;}
+  let code=0;
+  for(const t of pos){const abs=norm(t,sh.cwd);const n=getNode(sh.fs,abs);
+    if(n){if(n.dev)continue;if(!canWrite(n)){ctx.err(`touch: cannot touch '${t}': Permission denied`);code=1;continue;}n.mtime=NOW;continue;}
+    const {p,name}=parentOf(sh.fs,abs);
+    if(!p||p.type!=='d'){ctx.err(`touch: cannot touch '${t}': No such file or directory`);code=1;continue;}
+    if(!canWrite(p)){ctx.err(`touch: cannot touch '${t}': Permission denied`);code=1;continue;}
+    p.children[name]=mkF('',CUR(),AS_ROOT?0o644:0o664,NOW);p.mtime=NOW;}
+  return code;};
+C.mkdir=(a,ctx)=>{const sh=ctx.sh;const {f,pos}=getopts(a,'m',{parents:'p'});
+  if(badOpt('mkdir',f,'pvm',ctx))return 1;
+  if(!pos.length){ctx.err('mkdir: missing operand');ctx.err("Try 'mkdir --help' for more information.");return 1;}
+  let code=0;
+  for(const t of pos){const abs=norm(t,sh.cwd);
+    if(f.p){let cur='';let ok=true;for(const part of abs.split('/').filter(Boolean)){const par=getNode(sh.fs,cur||'/');cur+='/'+part;const n=getNode(sh.fs,cur);
+        if(n){if(n.type!=='d'){ctx.err(`mkdir: cannot create directory ‘${t}’: Not a directory`);code=1;ok=false;break;}continue;}
+        if(!canWrite(par)){ctx.err(`mkdir: cannot create directory ‘${t}’: Permission denied`);code=1;ok=false;break;}
+        par.children[part]=mkD(CUR(),AS_ROOT?0o755:0o775,NOW);}
+      continue;}
+    if(getNode(sh.fs,abs)){ctx.err(`mkdir: cannot create directory ‘${t}’: File exists`);code=1;continue;}
+    const {p,name}=parentOf(sh.fs,abs);
+    if(!p||p.type!=='d'){ctx.err(`mkdir: cannot create directory ‘${t}’: No such file or directory`);code=1;continue;}
+    if(!canWrite(p)){ctx.err(`mkdir: cannot create directory ‘${t}’: Permission denied`);code=1;continue;}
+    p.children[name]=mkD(CUR(),AS_ROOT?0o755:0o775,NOW);p.mtime=NOW;}
+  return code;};
+C.rm=(a,ctx)=>{const sh=ctx.sh;const {f,pos}=getopts(a,'',{recursive:'r',force:'f'});if(f.R)f.r=true;delete f.R;
+  if(badOpt('rm',f,'rfiv',ctx))return 1;
+  if(!pos.length){if(f.f)return 0;ctx.err('rm: missing operand');ctx.err("Try 'rm --help' for more information.");return 1;}
+  let code=0;
+  for(const t of pos){const abs=norm(t,sh.cwd);
+    if(/(^|\/)\.\.?\/?$/.test(t)){ctx.err(`rm: refusing to remove '.' or '..' directory: skipping '${t}'`);code=1;continue;}
+    if(abs==='/'){ctx.err("rm: it is dangerous to operate recursively on '/'");code=1;continue;}
+    const n=getNode(sh.fs,abs);
+    if(!n){if(!f.f){ctx.err(`rm: cannot remove '${t}': No such file or directory`);code=1;}continue;}
+    if(n.type==='d'&&!n.linkTo&&!f.r){ctx.err(`rm: cannot remove '${t}': Is a directory`);code=1;continue;}
+    const {p,name}=parentOf(sh.fs,abs);
+    if(!canWrite(p)){ctx.err(`rm: cannot remove '${t}': Permission denied`);code=1;continue;}
+    delete p.children[name];p.mtime=NOW;}
+  return code;};
+C.rmdir=(a,ctx)=>{const sh=ctx.sh;const {pos}=getopts(a);
+  if(!pos.length){ctx.err('rmdir: missing operand');ctx.err("Try 'rmdir --help' for more information.");return 1;}
+  let code=0;
+  for(const t of pos){const abs=norm(t,sh.cwd);const n=getNode(sh.fs,abs);
+    if(!n){ctx.err(`rmdir: failed to remove '${t}': No such file or directory`);code=1;continue;}
+    if(n.type!=='d'){ctx.err(`rmdir: failed to remove '${t}': Not a directory`);code=1;continue;}
+    if(Object.keys(n.children).length){ctx.err(`rmdir: failed to remove '${t}': Directory not empty`);code=1;continue;}
+    const {p,name}=parentOf(sh.fs,abs);if(!canWrite(p)){ctx.err(`rmdir: failed to remove '${t}': Permission denied`);code=1;continue;}
+    delete p.children[name];}
+  return code;};
+function moveCopy(cmd,a,ctx){
+  const sh=ctx.sh;const {f,pos}=getopts(a,'',{recursive:'r'});if(f.R)f.r=true;
+  if(pos.length<2){ctx.err(pos.length?`${cmd}: missing destination file operand after '${pos[0]}'`:`${cmd}: missing file operand`);ctx.err(`Try '${cmd} --help' for more information.`);return 1;}
+  const dst=pos.pop();const dabs=norm(dst,sh.cwd);const dn=getNode(sh.fs,dabs);
+  if(pos.length>1&&(!dn||dn.type!=='d')){ctx.err(`${cmd}: target '${dst}': Not a directory`);return 1;}
+  let code=0;
+  for(const src of pos){const sabs=norm(src,sh.cwd);const sn=getNode(sh.fs,sabs);
+    if(!sn){ctx.err(`${cmd}: cannot stat '${src}': No such file or directory`);code=1;continue;}
+    if(cmd==='cp'&&sn.type==='d'&&!f.r){ctx.err(`cp: -r not specified; omitting directory '${src}'`);code=1;continue;}
+    let tabs=dabs;if(dn&&dn.type==='d')tabs=(dabs==='/'?'':dabs)+'/'+baseName(sabs);
+    if(tabs===sabs){ctx.err(cmd==='cp'?`cp: '${src}' and '${dst}' are the same file`:`mv: '${src}' and '${dst}' are the same file`);code=1;continue;}
+    if(tabs.startsWith(sabs+'/')){ctx.err(`${cmd}: cannot ${cmd==='cp'?'copy a directory':'move'} '${src}'${cmd==='cp'?', into itself':' to a subdirectory of itself'}, '${dst}'`);code=1;continue;}
+    const {p:tp,name:tn}=parentOf(sh.fs,tabs);
+    if(!tp||tp.type!=='d'){ctx.err(`${cmd==='cp'?"cp: cannot create regular file":"mv: cannot move '"+src+"' to"} '${dst}': No such file or directory`);code=1;continue;}
+    const ex=tp.children[tn];
+    if(ex&&ex.type==='d'&&sn.type!=='d'){ctx.err(`${cmd}: cannot overwrite directory '${dst}' with non-directory`);code=1;continue;}
+    if(!canWrite(tp)){ctx.err(cmd==='cp'?`cp: cannot create regular file '${dst}': Permission denied`:`mv: cannot move '${src}' to '${dst}': Permission denied`);code=1;continue;}
+    if(cmd==='mv'){const {p:sp,name:sname}=parentOf(sh.fs,sabs);if(!canWrite(sp)){ctx.err(`mv: cannot move '${src}' to '${dst}': Permission denied`);code=1;continue;}delete sp.children[sname];tp.children[tn]=sn;}
+    else tp.children[tn]=clone(sn);
+    tp.mtime=NOW;}
+  return code;}
+C.mv=(a,ctx)=>moveCopy('mv',a,ctx);
+C.cp=(a,ctx)=>moveCopy('cp',a,ctx);
+C.cat=(a,ctx)=>{const sh=ctx.sh;const {pos}=getopts(a);
+  if(!pos.length){if(ctx.stdin!=null)ctx.out(ctx.stdin);return 0;}
+  let code=0;
+  for(const t of pos){const n=getNode(sh.fs,norm(t,sh.cwd));
+    if(!n){ctx.err(`cat: ${t}: No such file or directory`);code=1;continue;}
+    if(n.type==='d'){ctx.err(`cat: ${t}: Is a directory`);code=1;continue;}
+    if(!canRead(n)){ctx.err(`cat: ${t}: Permission denied`);code=1;continue;}
+    if(n.size&&!n.content){ctx.out('\u007fELF\u0002\u0001\u0001\n');continue;}
+    ctx.out(n.content);}
+  return code;};
+function applyMode(cur,spec,isDir){
+  if(/^[0-7]{1,4}$/.test(spec))return parseInt(spec,8);
+  let m=cur;
+  for(const part of spec.split(',')){
+    const mm=/^([ugoa]*)([-+=])([rwxXst]*)$/.exec(part);if(!mm)return null;
+    const who=mm[1]?(mm[1].includes('a')?'ugo':mm[1]):'ugo';
+    let bits=0;for(const p of mm[3]){bits|={r:4,w:2,x:1,X:(isDir||(cur&0o111))?1:0,s:0,t:0}[p];}
+    let mask=0,clr=0;for(const w of who){const sh={u:6,g:3,o:0}[w];mask|=bits<<sh;clr|=7<<sh;}
+    if(!mm[1]){mask&=~0o002;clr&=~0o002;}
+    if(mm[2]==='+')m|=mask;else if(mm[2]==='-')m&=~mask;else m=(m&~clr)|mask;
+  }
+  return m;
+}
+C.chmod=(a,ctx)=>{const sh=ctx.sh;
+  const args=a.filter(x=>!/^-[Rvcf]+$/.test(x));
+  if(args.length<2){ctx.err(args.length?`chmod: missing operand after '${args[0]}'`:'chmod: missing operand');ctx.err("Try 'chmod --help' for more information.");return 1;}
+  const spec=args[0];let code=0;
+  for(const t of args.slice(1)){const n=getNode(sh.fs,norm(t,sh.cwd));
+    if(!n){ctx.err(`chmod: cannot access '${t}': No such file or directory`);code=1;continue;}
+    const nm=applyMode(n.mode&0o7777,spec,n.type==='d');
+    if(nm===null){ctx.err(`chmod: invalid mode: '${spec}'`);ctx.err("Try 'chmod --help' for more information.");return 1;}
+    if(!AS_ROOT&&n.owner!==CURUSER){ctx.err(`chmod: changing permissions of '${t}': Operation not permitted`);code=1;continue;}
+    n.mode=nm;}
+  return code;};
+C.nano=(a,ctx)=>{const sh=ctx.sh;
+  const files=a.filter(x=>!x.startsWith('-')&&!x.startsWith('+'));const name=files[0]||null;const abs=name?norm(name,sh.cwd):null;
+  if(sh.depth>0)return 0;
+  if(abs){const n=getNode(sh.fs,abs);if(n&&n.type==='d'){ctx.err(`nano: ${name}: Is a directory`);return 1;}}
+  if(sh.replay){if(sh.replayNano!=null&&(sh.replayNanoPath||abs))writeFile(sh.fs,sh.replayNanoPath||abs,sh.replayNano);return 0;}
+  ctx.ui({type:'nano',name,abs,asRoot:AS_ROOT});return 0;};
+
+/* ---------- comandos nuevos: read, test, bucles, sudo, grupos, filtros ---------- */
+const DAYF=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
+C.date=(a,ctx)=>{const d=new Date(NOW);const f=a.find(x=>x.startsWith('+'));
+  const H=d.getUTCHours(),M=d.getUTCMinutes(),S=d.getUTCSeconds(),Y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate();
+  if(f){const map={H:pad(H),M:pad(M),S:pad(S),d:pad(dd),e:String(dd).padStart(2),m:pad(mo+1),Y:String(Y),y:pad(Y%100),A:DAYF[d.getUTCDay()],a:DAY[d.getUTCDay()],B:MONF[mo],b:MON[mo],h:MON[mo],
+      T:`${pad(H)}:${pad(M)}:${pad(S)}`,R:`${pad(H)}:${pad(M)}`,D:`${pad(mo+1)}/${pad(dd)}/${pad(Y%100)}`,F:`${Y}-${pad(mo+1)}-${pad(dd)}`,Z:'UTC',z:'+0000',s:String(Math.floor(NOW/1000)),p:H<12?'AM':'PM',I:pad(H%12||12),n:'\n',t:'\t','%':'%',u:String(d.getUTCDay()||7)};
+    ctx.out(f.slice(1).replace(/%(.)/g,(m,c)=>map[c]??m)+'\n');return 0;}
+  ctx.out(`${DAY[d.getUTCDay()]} ${MON[mo]} ${String(dd).padStart(2)} ${pad(H)}:${pad(M)}:${pad(S)} UTC ${Y}\n`);return 0;};
+C.whoami=(a,ctx)=>{if(a.length){ctx.err(`whoami: extra operand '${a[0]}'`);ctx.err("Try 'whoami --help' for more information.");return 1;}ctx.out(CUR()+'\n');return 0;};
+C.id=(a,ctx)=>{const {f}=getopts(a,'',{user:'u',name:'n',group:'g'});const r=AS_ROOT;
+  if(f.u||f.g){ctx.out((f.n?(r?'root':USER):(r?'0':'1000'))+'\n');return 0;}
+  ctx.out(r?'uid=0(root) gid=0(root) groups=0(root)\n':'uid=1000(alumno) gid=1000(alumno) groups=1000(alumno),4(adm),27(sudo)\n');return 0;};
+C.true=()=>0;C.false=()=>1;C[':']=()=>0;
+C.sleep=(a,ctx)=>{if(!a.length){ctx.err('sleep: missing operand');ctx.err("Try 'sleep --help' for more information.");return 1;}return 0;};
+C.cat=(a,ctx)=>{const sh=ctx.sh;const {pos}=getopts(a);
+  if(!pos.length){ctx.out(readAll(ctx.stdin));return 0;}
+  let code=0;
+  for(const t of pos){const n=getNode(sh.fs,norm(t,sh.cwd));
+    if(!n){ctx.err(`cat: ${t}: No such file or directory`);code=1;continue;}
+    if(n.type==='d'){ctx.err(`cat: ${t}: Is a directory`);code=1;continue;}
+    if(!canRead(n)){ctx.err(`cat: ${t}: Permission denied`);code=1;continue;}
+    if(n.size&&!n.content){ctx.out('\u007fELF\u0002\u0001\u0001\n');continue;}
+    ctx.out(n.content);}
+  return code;};
+async function bashFile(cmd,a,ctx){const sh=ctx.sh;const pos=a.filter(x=>!x.startsWith('-'));
+  if(!pos.length)return 0;
+  const t=pos[0];const n=getNode(sh.fs,norm(t,sh.cwd));
+  if(!n){ctx.err(cmd==='sh'?`sh: 0: cannot open ${t}: No such file`:`bash: ${t}: No such file or directory`);return 127;}
+  if(n.type==='d'){ctx.err(`${cmd}: ${t}: Is a directory`);return 126;}
+  return runScript(n,t,sh,ctx.io,ctx.stdin);}
+C.bash=async(a,ctx)=>{const pos=a.filter(x=>!x.startsWith('-'));
+  if(!pos.length){const login=a.includes('-l')||a.includes('--login');if(ctx.session)await ctx.session.push({user:ctx.sh.user,login,child:true});return 0;}
+  return bashFile('bash',a,ctx);};
+C.sh=(a,ctx)=>bashFile('sh',a,ctx);
+
+/* read */
+function splitRead(line,n,ifs){
+  const isWs=c=>' \t\n'.includes(c)&&ifs.includes(c),isN=c=>!' \t\n'.includes(c)&&ifs.includes(c);
+  let s=line;let a=0,b=s.length;while(a<b&&isWs(s[a]))a++;while(b>a&&isWs(s[b-1]))b--;s=s.slice(a,b);
+  const out=[];let i=0;
+  while(out.length<n-1){
+    if(i>=s.length){out.push('');continue;}
+    let j=i;while(j<s.length&&!isWs(s[j])&&!isN(s[j]))j++;
+    out.push(s.slice(i,j));
+    let k=j;while(k<s.length&&isWs(s[k]))k++;
+    if(k<s.length&&isN(s[k])){k++;while(k<s.length&&isWs(s[k]))k++;}
+    i=k;
+  }
+  let rest=i<s.length?s.slice(i):'';
+  if(n>1&&rest.length===1&&isN(rest))rest='';
+  out.push(rest);
+  return out;
+}
+C.read=async(a,ctx)=>{const sh=ctx.sh;
+  const {f,v,pos}=getopts(a,'pntdau');
+  for(const n of pos)if(!/^[A-Za-z_]\w*$/.test(n)){ctx.err(`${errPrefix(sh)}: read: \`${n}': not a valid identifier`);return 1;}
+  const names=pos.length?pos:['REPLY'];
+  let line,code=0;
+  if(ctx.stdin){if(ctx.stdin.pos>=ctx.stdin.data.length)return 1;
+    const j=ctx.stdin.data.indexOf('\n',ctx.stdin.pos);
+    if(j<0){line=ctx.stdin.data.slice(ctx.stdin.pos);ctx.stdin.pos=ctx.stdin.data.length;code=1;}
+    else{line=ctx.stdin.data.slice(ctx.stdin.pos,j);ctx.stdin.pos=j+1;}}
+  else{if(!ctx.input)return 1;line=await ctx.input(f.p?(v.p||''):'',!!f.s);}
+  if(!f.r)line=line.replace(/\\(.)/g,'$1');
+  const ifs=getVar(sh,'IFS');
+  const parts=names.length===1?[ifs===''?line:splitRead(line,1,ifs)[0]]:splitRead(line,names.length,ifs);
+  names.forEach((n,i)=>{sh.vars[n]=parts[i]??'';});
+  return code;};
+
+/* test y [ */
+function testEval(args,sh,ctx){
+  const P=`${errPrefix(sh)}: [`;
+  const isInt=x=>/^\s*[-+]?\d+\s*$/.test(x);
+  const intOf=x=>{if(!isInt(x))throw new ShErr(`${P}: ${x}: integer expression expected`);return parseInt(x,10);};
+  const UN={'-z':x=>x==='','-n':x=>x!=='',
+    '-e':x=>!!getNode(sh.fs,norm(x,sh.cwd)),'-f':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&n.type==='f';},
+    '-d':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&n.type==='d';},'-s':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&n.type==='f'&&fsize(n)>0;},
+    '-r':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&canRead(n);},'-w':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&canWrite(n);},
+    '-x':x=>{const n=getNode(sh.fs,norm(x,sh.cwd));return !!n&&canX(n);}};
+  const BIN={'=':(a,b)=>a===b,'==':(a,b)=>a===b,'!=':(a,b)=>a!==b,'<':(a,b)=>a<b,'>':(a,b)=>a>b,
+    '-eq':(a,b)=>intOf(a)===intOf(b),'-ne':(a,b)=>intOf(a)!==intOf(b),'-lt':(a,b)=>intOf(a)<intOf(b),'-le':(a,b)=>intOf(a)<=intOf(b),'-gt':(a,b)=>intOf(a)>intOf(b),'-ge':(a,b)=>intOf(a)>=intOf(b)};
+  function ev(A){
+    const n=A.length;
+    if(n===0)return false;
+    if(n===1)return A[0]!=='';
+    if(n===2){if(A[0]==='!')return A[1]==='';if(UN[A[0]])return UN[A[0]](A[1]);throw new ShErr(`${P}: ${A[0]}: unary operator expected`);}
+    if(n===3){if(BIN[A[1]])return BIN[A[1]](A[0],A[2]);if(A[1]==='-a')return A[0]!==''&&A[2]!=='';if(A[1]==='-o')return A[0]!==''||A[2]!=='';
+      if(A[0]==='!')return !ev(A.slice(1));if(A[0]==='('&&A[2]===')')return A[1]!=='';throw new ShErr(`${P}: ${A[1]}: binary operator expected`);}
+    if(n===4&&A[0]==='!')return !ev(A.slice(1));
+    let k=A.lastIndexOf('-o');if(k>0)return ev(A.slice(0,k))||ev(A.slice(k+1));
+    k=A.lastIndexOf('-a');if(k>0)return ev(A.slice(0,k))&&ev(A.slice(k+1));
+    if(A[0]==='!')return !ev(A.slice(1));
+    throw new ShErr(`${P}: too many arguments`);
+  }
+  try{return ev(args)?0:1;}catch(e){if(e instanceof ShErr){ctx.err(e.message);return 2;}throw e;}
+}
+C['[']=(a,ctx)=>{if(a.at(-1)!==']'){ctx.err(`${errPrefix(ctx.sh)}: [: missing \`]'`);return 2;}return testEval(a.slice(0,-1),ctx.sh,ctx);};
+C.test=(a,ctx)=>testEval(a,ctx.sh,ctx);
+C.break=(a,ctx)=>{if(!ctx.sh.loops){ctx.err(`${errPrefix(ctx.sh)}: break: only meaningful in a \`for', \`while', or \`until' loop`);return 0;}throw{loop:'break',n:parseInt(a[0])||1};};
+C.continue=(a,ctx)=>{if(!ctx.sh.loops){ctx.err(`${errPrefix(ctx.sh)}: continue: only meaningful in a \`for', \`while', or \`until' loop`);return 0;}throw{loop:'continue',n:parseInt(a[0])||1};};
+
+/* sudo */
+const BUILTIN_ONLY=new Set(['cd','read','export','unset','exit','break','continue','test','[','alias']);
+C.sudo=async(a,ctx)=>{
+  const args=[...a];while(args[0]&&/^-[EHn]+$/.test(args[0]))args.shift();
+  if(!args.length){ctx.err('usage: sudo -h | -K | -k | -V');ctx.err('usage: sudo -v [-ABkNnS] [-g group] [-h host] [-p prompt] [-u user]');ctx.err('usage: sudo [-ABbEHkNnPS] [-C num] [-D directory] [-g group] [-h host] [-p prompt] [-R directory] [-T timeout] [-u user] [VAR=value] [-i | -s] [<command>]');return 1;}
+  const sh=ctx.sh,name=args[0];
+  
+  const sub={...sh,vars:{},env:{...sh.env,USER:'root',LOGNAME:'root',HOME:'/root',SUDO_USER:USER,SUDO_UID:'1000',SUDO_GID:'1000'},loops:0};
+  const prev=AS_ROOT;AS_ROOT=true;
+  try{
+    if(name.includes('/')){const n=getNode(sh.fs,norm(name,sh.cwd));
+      if(!n||n.type==='d'||!(n.mode&0o111)){ctx.err(`sudo: ${name}: command not found`);return 1;}
+      return await execPath(name,args.slice(1),sub,ctx.io,ctx.stdin);}
+    const fp=findInPath(sh,name,SECURE_PATH);
+    if(!fp||fp.denied){ctx.err(`sudo: ${name}: command not found`);return 1;}
+    if(fp.node.content)return await runScript(fp.node,fp.path,sub,ctx.io,ctx.stdin);
+    if(C[name])return await C[name](args.slice(1),{...ctx,sh:sub});
+    return 0;
+  }finally{AS_ROOT=prev;}
+};
+
+/* grupos */
+function groupRecs(sh){const g=getNode(sh.fs,'/etc/group');return{g,recs:g.content.split('\n').filter(Boolean).map(l=>l.split(':'))};}
+C.groupadd=(a,ctx)=>{const sh=ctx.sh;const {f,v,pos}=getopts(a,'gK',{gid:'g'});
+  if(!AS_ROOT){ctx.err('groupadd: Permission denied.');ctx.err('groupadd: cannot lock /etc/group; try again later.');return 10;}
+  if(pos.length!==1){ctx.err('Usage: groupadd [options] GROUP');return 2;}
+  const name=pos[0];
+  if(!/^[A-Za-z_][A-Za-z0-9_.-]*\$?$/.test(name)||name.length>32){ctx.err(`groupadd: '${name}' is not a valid group name`);return 3;}
+  const {g,recs}=groupRecs(sh);
+  if(recs.some(r=>r[0]===name)){ctx.err(`groupadd: group '${name}' already exists`);return 9;}
+  let gid;
+  if(f.g){if(!/^\d+$/.test(v.g||'')){ctx.err(`groupadd: invalid group ID '${v.g||''}'`);return 3;}gid=parseInt(v.g,10);if(recs.some(r=>+r[2]===gid)){ctx.err(`groupadd: GID '${gid}' already exists`);return 4;}}
+  else{gid=1000;while(recs.some(r=>+r[2]===gid))gid++;}
+  g.content+=`${name}:x:${gid}:\n`;g.mtime=NOW;return 0;};
+C.groupdel=(a,ctx)=>{const sh=ctx.sh;const {pos}=getopts(a);
+  if(!AS_ROOT){ctx.err('groupdel: Permission denied.');ctx.err('groupdel: cannot lock /etc/group; try again later.');return 10;}
+  if(pos.length!==1){ctx.err('Usage: groupdel [options] GROUP');return 2;}
+  const {g,recs}=groupRecs(sh);const r=recs.find(x=>x[0]===pos[0]);
+  if(!r){ctx.err(`groupdel: group '${pos[0]}' does not exist`);return 6;}
+  if(['root','alumno','jsmith','mgarcia'].includes(r[0])){ctx.err(`groupdel: cannot remove the primary group of user '${r[0]}'`);return 8;}
+  g.content=recs.filter(x=>x!==r).map(x=>x.join(':')).join('\n')+'\n';g.mtime=NOW;return 0;};
+C.getent=(a,ctx)=>{const sh=ctx.sh;const db=a[0];const file={group:'/etc/group',passwd:'/etc/passwd',hosts:'/etc/hosts'}[db];
+  if(!db){ctx.err('Usage: getent [OPTION...] database [key ...]');ctx.err("Try 'getent --help' or 'getent --usage' for more information.");return 1;}
+  if(!file){ctx.err(`Unknown database: ${db}`);ctx.err("Try 'getent --help' or 'getent --usage' for more information.");return 1;}
+  const lines=getNode(sh.fs,file).content.split('\n').filter(l=>l&&!l.startsWith('#'));
+  if(a.length===1){ctx.out(lines.map(l=>l+'\n').join(''));return 0;}
+  let code=0;for(const k of a.slice(1)){const l=lines.find(x=>{const p=x.split(db==='hosts'?/\s+/:':');return p[0]===k||(db!=='hosts'&&p[2]===k)||(db==='hosts'&&p.slice(1).includes(k));});if(l)ctx.out(l+'\n');else code=2;}
+  return code;};
+
+/* filtros */
+function srcLines(a,ctx,cmd){const sh=ctx.sh;const res=[];
+  if(!a.length){res.push({name:'(standard input)',data:readAll(ctx.stdin)});return res;}
+  for(const t of a){if(t==='-'){res.push({name:'(standard input)',data:readAll(ctx.stdin)});continue;}
+    const n=getNode(sh.fs,norm(t,sh.cwd));
+    if(!n){res.push({name:t,err:`${cmd}: ${t}: No such file or directory`});continue;}
+    if(n.type==='d'){res.push({name:t,err:`${cmd}: ${t}: Is a directory`});continue;}
+    if(!canRead(n)){res.push({name:t,err:`${cmd}: ${t}: Permission denied`});continue;}
+    res.push({name:t,data:n.content});}
+  return res;}
+const toLines=d=>{const L=d.split('\n');if(L.at(-1)==='')L.pop();return L;};
+function headTail(cmd,a,ctx){
+  const args=a.map(x=>/^-\d+$/.test(x)?'-n'+x.slice(1):x);
+  const {f,v,pos}=getopts(args,'nc',{lines:'n'});
+  let n=10,from=false;if(f.n){const s=String(v.n);if(cmd==='tail'&&s.startsWith('+')){from=true;n=parseInt(s.slice(1),10);}else n=parseInt(s,10);
+    if(isNaN(n)){ctx.err(`${cmd}: invalid number of lines: ‘${v.n}’`);return 1;}}
+  const srcs=srcLines(pos,ctx,cmd);let code=0,first=true;
+  for(const s of srcs){if(s.err){ctx.err(s.err.replace(`${cmd}: `,`${cmd}: cannot open '`).replace(/: (No such|Is a|Permission)/,"' for reading: $1"));code=1;continue;}
+    let L=toLines(s.data);
+    L=cmd==='head'?(n<0?L.slice(0,n):L.slice(0,n)):(from?L.slice(Math.max(0,n-1)):(n===0?[]:L.slice(-n)));
+    if(srcs.length>1){ctx.out((first?'':'\n')+`==> ${s.name} <==\n`);}first=false;
+    ctx.out(L.map(l=>l+'\n').join(''));}
+  return code;}
+C.head=(a,ctx)=>headTail('head',a,ctx);
+C.tail=(a,ctx)=>headTail('tail',a,ctx);
+function bre2js(p){let r='';for(let i=0;i<p.length;i++){const c=p[i];
+  if(c==='\\'&&i+1<p.length){const d=p[++i];r+='(){}|+?'.includes(d)?d:'\\'+d;}
+  else if('(){}|+?'.includes(c))r+='\\'+c;else r+=c;}return r;}
+C.grep=(a,ctx)=>{const {f,v,pos}=getopts(a,'e',{'ignore-case':'i','invert-match':'v',count:'c','line-number':'n',quiet:'q',silent:'q','extended-regexp':'E','word-regexp':'w',color:'C','colour':'C'});
+  delete f.C;
+  if(badOpt('grep',f,'ivcnqEewhHl',ctx))return 2;
+  let pat=f.e?v.e:pos.shift();
+  if(pat===undefined){ctx.err('Usage: grep [OPTION]... PATTERNS [FILE]...');ctx.err("Try 'grep --help' for more information.");return 2;}
+  let re;try{let src=f.E?pat:bre2js(pat);if(f.w)src='(?<![\\w])(?:'+src+')(?![\\w])';re=new RegExp(src,f.i?'gi':'g');}catch(e){ctx.err('grep: Unmatched ( or \\(');return 2;}
+  const srcs=srcLines(pos,ctx,'grep');const multi=srcs.length>1&&!f.h;let found=false,err=false;
+  for(const s of srcs){if(s.err){if(!f.q)ctx.err(s.err);err=true;continue;}
+    const L=toLines(s.data);let cnt=0;
+    L.forEach((l,i)=>{re.lastIndex=0;const m=re.test(l);if(m===!!f.v)return;cnt++;found=true;
+      if(f.q||f.c||f.l)return;
+      let pre='',preH='';if(multi){pre+=s.name+':';preH+=`<span style="color:var(--mag)">${esc(s.name)}</span><span style="color:var(--cyan)">:</span>`;}
+      if(f.n){pre+=(i+1)+':';preH+=`<span style="color:var(--green)">${i+1}</span><span style="color:var(--cyan)">:</span>`;}
+      let h=esc(l);if(!f.v&&ctx.tty){re.lastIndex=0;h='';let last=0,mm;while((mm=re.exec(l))){if(!mm[0].length){re.lastIndex++;continue;}h+=esc(l.slice(last,mm.index))+`<span style="color:var(--red);font-weight:700">${esc(mm[0])}</span>`;last=mm.index+mm[0].length;}h+=esc(l.slice(last));}
+      ctx.out(pre+l+'\n',(ctx.tty?preH:esc(pre))+h+'\n');});
+    if(f.q&&found)return 0;
+    if(f.c)ctx.out((multi?s.name+':':'')+cnt+'\n');
+    if(f.l&&cnt)ctx.out(s.name+'\n');}
+  return err&&!found?2:found?0:1;};
+function parseRanges(s){const out=[];for(const p of String(s).split(',')){const m=/^(\d*)(-?)(\d*)$/.exec(p);if(!m||(!m[1]&&!m[3]))return null;
+  const a=m[1]?+m[1]:1,b=m[2]?(m[3]?+m[3]:Infinity):a;if(a<1)return null;out.push([a,b]);}return out;}
+C.cut=(a,ctx)=>{const {f,v,pos}=getopts(a,'dfcb',{delimiter:'d',fields:'f',characters:'c','only-delimited':'s'});
+  if(!f.f&&!f.c&&!f.b){ctx.err('cut: you must specify a list of bytes, characters, or fields');ctx.err("Try 'cut --help' for more information.");return 1;}
+  const d=f.d?v.d:'\t';if(f.d&&(d==null||[...d].length!==1)){ctx.err('cut: the delimiter must be a single character');ctx.err("Try 'cut --help' for more information.");return 1;}
+  const spec=v.f||v.c||v.b;const R=parseRanges(spec);
+  if(!R){ctx.err(`cut: invalid ${f.f?'field':'byte/character position'} value ‘${spec}’`);ctx.err("Try 'cut --help' for more information.");return 1;}
+  const inR=k=>R.some(([x,y])=>k>=x&&k<=y);let code=0;
+  for(const s of srcLines(pos,ctx,'cut')){if(s.err){ctx.err(s.err);code=1;continue;}
+    for(const l of toLines(s.data)){
+      if(f.f){if(!l.includes(d)){if(!f.s)ctx.out(l+'\n');continue;}const parts=l.split(d);ctx.out(parts.filter((x,i)=>inR(i+1)).join(d)+'\n');}
+      else ctx.out([...l].filter((x,i)=>inR(i+1)).join('')+'\n');}}
+  return code;};
+C.wc=(a,ctx)=>{const {f,pos}=getopts(a,'',{lines:'l',words:'w',bytes:'c'});const sel=f.l||f.w||f.c?f:{l:1,w:1,c:1};let code=0;const rows=[];
+  for(const s of srcLines(pos,ctx,'wc')){if(s.err){ctx.err(s.err);code=1;continue;}const d=s.data;
+    rows.push([sel.l?(d.match(/\n/g)||[]).length:null,sel.w?(d.trim()?d.trim().split(/\s+/).length:0):null,sel.c?new TextEncoder().encode(d).length:null,pos.length?s.name:'']);}
+  const one=rows.length===1&&!pos.length&&[sel.l,sel.w,sel.c].filter(Boolean).length===1;
+  for(const r of rows)ctx.out(r.slice(0,3).filter(x=>x!=null).map(x=>one?String(x):String(x).padStart(pos.length?Math.max(1,String(Math.max(...rows.flatMap(z=>z.slice(0,3).filter(q=>q!=null)))).length):7)).join(' ')+(r[3]?' '+r[3]:'')+'\n');
+  return code;};
+C.seq=(a,ctx)=>{const nums=a.filter(x=>!/^-[a-z]/.test(x));
+  if(!nums.length){ctx.err('seq: missing operand');ctx.err("Try 'seq --help' for more information.");return 1;}
+  for(const x of nums)if(!/^-?\d+(\.\d+)?$/.test(x)){ctx.err(`seq: invalid floating point argument: ‘${x}’`);ctx.err("Try 'seq --help' for more information.");return 1;}
+  let [s,i,e]=nums.length===1?[1,1,+nums[0]]:nums.length===2?[+nums[0],1,+nums[1]]:[+nums[0],+nums[1],+nums[2]];
+  if(i===0){ctx.err(`seq: invalid Zero increment value: ‘${nums[1]}’`);return 1;}
+  let out='',k=0;for(let x=s;i>0?x<=e:x>=e;x+=i){out+=x+'\n';if(++k>10000)break;}ctx.out(out);return 0;};
+
+/* ---------- sesiones, archivos de arranque y PATH ---------- */
+async function sourceFile(sh,path,io,stdin,shown){
+  const abs=norm(path,sh.cwd);const n=getNode(sh.fs,abs);
+  if(!n){return{missing:true};}
+  if(n.type==='d'){io.err(`${errPrefix(sh)}: ${shown||path}: is a directory`);return{code:1};}
+  if(!canRead(n)){io.err(`${errPrefix(sh)}: ${shown||path}: Permission denied`);return{code:1};}
+  let list;try{list=parseProgram(lex(n.content));}catch(e){io.err(`${shown||path}: line ${e.line||1}: ${e.message}`);return{code:2};}
+  const save={depth:sh.depth,script:sh.script,lineNo:sh.lineNo};
+  sh.depth=save.depth+1;sh.script=shown||path;
+  let code=0;
+  try{code=await execList(list,sh,io,stdin);}
+  catch(e){if(e&&e.ret!=null)code=e.ret;else throw e;}
+  finally{sh.depth=save.depth;sh.script=save.script;sh.lineNo=save.lineNo;}
+  return{code};
+}
+C.source=async(a,ctx)=>{const sh=ctx.sh;const nm=ctx.__dot?'.':'source';
+  if(!a.length){ctx.err(`${errPrefix(sh)}: ${nm}: filename argument required`);ctx.err(`${nm}: usage: ${nm} filename [arguments]`);return 2;}
+  let p=a[0];
+  if(!p.includes('/')){const f=findInPath(sh,p,getVar(sh,'PATH'));if(!getNode(sh.fs,norm(p,sh.cwd))&&f&&!f.denied)p=f.path;}
+  const r=await sourceFile(sh,p,ctx.io,ctx.stdin,a[0]);
+  if(r.missing){ctx.err(`${errPrefix(sh)}: ${a[0]}: No such file or directory`);return 1;}
+  return r.code;};
+C['.']=(a,ctx)=>C.source(a,{...ctx,__dot:true});
+C.return=(a,ctx)=>{if(ctx.sh.depth===0){ctx.err(`-bash: return: can only \`return' from a function or sourced script`);return 2;}throw{ret:parseInt(a[0])||0};};
+C.shopt=()=>0;
+C.alias=(a,ctx)=>{const sh=ctx.sh;sh.aliases=sh.aliases||{};
+  const q=v=>"'"+v.replace(/'/g,"'\\''")+"'";
+  if(!a.length||a[0]==='-p'){Object.keys(sh.aliases).sort().forEach(k=>ctx.out(`alias ${k}=${q(sh.aliases[k])}\n`));return 0;}
+  let code=0;
+  for(const x of a){const i=x.indexOf('=');
+    if(i>0){sh.aliases[x.slice(0,i)]=x.slice(i+1);}
+    else if(sh.aliases[x]!=null)ctx.out(`alias ${x}=${q(sh.aliases[x])}\n`);
+    else{ctx.err(`${errPrefix(sh)}: alias: ${x}: not found`);code=1;}}
+  return code;};
+C.unalias=(a,ctx)=>{const sh=ctx.sh;sh.aliases=sh.aliases||{};
+  if(a[0]==='-a'){sh.aliases={};return 0;}
+  let code=0;for(const x of a){if(sh.aliases[x]!=null)delete sh.aliases[x];else{ctx.err(`${errPrefix(sh)}: unalias: ${x}: not found`);code=1;}}return code;};
+C.which=(a,ctx)=>{const sh=ctx.sh;const pos=a.filter(x=>!x.startsWith('-'));if(!pos.length)return 1;let code=0;
+  for(const n of pos){if(n.includes('/')){const nd=getNode(sh.fs,norm(n,sh.cwd));if(nd&&nd.type==='f'&&canX(nd))ctx.out(n+'\n');else code=1;continue;}
+    const f=findInPath(sh,n,getVar(sh,'PATH'));if(f&&!f.denied)ctx.out(f.path+'\n');else code=1;}
+  return code;};
+C.type=(a,ctx)=>{const sh=ctx.sh;let code=0;
+  for(const n of a){
+    if(sh.aliases&&sh.aliases[n]!=null){ctx.out(`${n} is aliased to \`${sh.aliases[n]}'\n`);continue;}
+    if(['if','then','else','elif','fi','for','while','do','done','until','in','case','esac'].includes(n)){ctx.out(`${n} is a shell keyword\n`);continue;}
+    if(BUILTINS.has(n)){ctx.out(`${n} is a shell builtin\n`);continue;}
+    const f=n.includes('/')?(getNode(sh.fs,norm(n,sh.cwd))?{path:n}:null):findInPath(sh,n,getVar(sh,'PATH'));
+    if(f&&!f.denied)ctx.out(`${n} is ${f.path}\n`);else{ctx.err(`${errPrefix(sh)}: type: ${n}: not found`);code=1;}}
+  return code;};
+C.exit=(a,ctx)=>{const sh=ctx.sh;
+  if(sh.depth===0){if(ctx.session){ctx.session.exit(parseInt(a[0])||0,'exit');return 0;}return 0;}
+  sh.exited=true;sh.exitCode=parseInt(a[0])||0;return sh.exitCode;};
+C.logout=(a,ctx)=>{const sh=ctx.sh;
+  if(sh.depth===0&&!sh.login){ctx.err('-bash: logout: not login shell: use `exit\'');return 1;}
+  if(sh.depth===0&&ctx.session){ctx.session.exit(0,'logout');return 0;}
+  sh.exited=true;sh.exitCode=0;return 0;};
+C.su=async(a,ctx)=>{let login=false,user=null;
+  for(const x of a){if(x==='-'||x==='-l'||x==='--login')login=true;else if(!x.startsWith('-'))user=x;}
+  user=user||'root';
+  const pw=getNode(ctx.sh.fs,'/etc/passwd').content.split('\n').find(l=>l.split(':')[0]===user);
+  if(!AS_ROOT){if(ctx.input)await ctx.input('Password: ',true);ctx.out('\n');ctx.err('su: Authentication failure');return 1;}
+  if(!pw){ctx.err(`su: user ${user} does not exist or the user entry does not contain all the required fields`);return 1;}
+  if(ctx.session)await ctx.session.push({user,login});
+  return 0;};
+
+/* =====================================================================
+   CONTENIDO PEDAGÓGICO
+   ===================================================================== */
+const P1='Comandos de clase',PR='Práctica';
+const L='A-Za-zÁÉÍÓÚÜÑáéíóúüñ';
+const NAME=new RegExp(`[${L}0-9_][${L}0-9_+.\\-]*`);
+const NANO_HELP='<div class="nh">Guarda con <b>Ctrl+O</b> y <b>Enter</b>; sal con <b>Ctrl+X</b>.</div>';
+const RUN_HELP='<div class="nh">El script se queda esperando tu respuesta. Si algo se atasca, <b>Ctrl+C</b> lo detiene.</div>';
+const DEFS={
+  dir:{label:'scripts',re:NAME},
+  script:{label:'script',re:NAME},
+  script2:{label:'script2',re:NAME},
+  creado:{label:'el archivo'},
+};
+const S=(ph,text,cmd,o={})=>({ph,text,cmd,...o});
+const IN=(ph,text,input)=>({ph,text,cmd:null,input});
+const ANY={any:true,label:'lo que quieras',sample:'Lucía'};
+const NUM=(label,check,msg,sample)=>({re:/^-?\d+$/,check,label,msg,sample});
+const FIX=v=>({fixed:v});
+const CHX=f=>['u+x','a+x','ugo+x','755','775','744','764','700'].map(m=>`chmod ${m} ${f}`);
+const firstLine=t=>(t||'').split('\n')[0].trim();
+const countRe=(t,re)=>((t||'').match(re)||[]).length;
+const CK={
+  shebang:{test:t=>/^#!\s*(\/usr)?\/bin\/(env\s+)?bash$/.test(firstLine(t)),msg:'La <b>primera línea</b> debe ser <code>#!/bin/bash</code>.'},
+  reads:n=>({test:t=>countRe(t,/^\s*read\b/gm)===n,msg:n?`El script debe tener <b>exactamente ${n}</b> línea${n>1?'s':''} <code>read</code> (así la guía sabe cuántas respuestas pedirte).`:'Este script no debe usar <code>read</code>.'}),
+  readP:{test:t=>/^\s*read\s+.*-\w*p/m.test(t),msg:'Usa <code>read -p "mensaje" variable</code> para mostrar la pregunta.'},
+  echoVar:{test:t=>/^\s*echo\b.*\$\{?[A-Za-z_]/m.test(t),msg:'Falta un <code>echo</code> que use alguna variable con <code>$</code>.'},
+  touchVar:{test:t=>/^\s*touch\s+.*\$\{?[A-Za-z_]/m.test(t),msg:'Falta una línea <code>touch</code> que use la variable leída (por ejemplo <code>touch $archivo</code>).'},
+  ifL:{test:t=>/^\s*if\s+/m.test(t),msg:'Falta la línea <code>if [ condición ]; then</code>.'},
+  thenL:{test:t=>/\bthen\b/.test(t),msg:'Falta <code>then</code> después de la condición.'},
+  elseL:{test:t=>/^\s*else\b/m.test(t),msg:'Falta la parte <code>else</code>.'},
+  elifL:{test:t=>/^\s*elif\s+/m.test(t),msg:'Falta al menos un <code>elif</code>.'},
+  fiL:{test:t=>/^\s*fi\b|;\s*fi\b/m.test(t),msg:'Falta <code>fi</code> para cerrar el <code>if</code>.'},
+  rootIf:{test:t=>/^\s*if\b.*(whoami|EUID|UID|id\s+-u)/m.test(t),msg:'La condición del <code>if</code> debe comprobar el usuario: <code>"$(whoami)"</code> o <code>$EUID</code>.'},
+  cmpNum:{test:t=>/-(ge|gt|le|lt|eq)\b/.test(t),msg:'Compara la nota con números: <code>-ge</code>, <code>-gt</code>, <code>-lt</code>…'},
+  spaces:{test:t=>!/\[\S|\S\]/.test(t.replace(/\$\{[^}]*\}/g,'x').replace(/\[\[|\]\]/g,'').replace(/"[^"]*"|'[^']*'/g,'x').replace(/^#!.*$/m,'')),msg:'Dentro de los corchetes hacen falta <b>espacios</b>: <code>[ $a -ge 5 ]</code>, no <code>[$a -ge 5]</code>.'},
+  forL:{test:t=>/^\s*for\s+[A-Za-z_]\w*\s+in\s+/m.test(t),msg:'Falta la línea <code>for variable in lista; do</code>.'},
+  doL:{test:t=>/\bdo\b/.test(t),msg:'Falta <code>do</code> al principio del bucle.'},
+  doneL:{test:t=>/^\s*done\b|;\s*done\b/m.test(t),msg:'Falta <code>done</code> para cerrar el bucle.'},
+  arith:{test:t=>/\$\(\(/.test(t),msg:'Falta un cálculo con <code>$(( ))</code>.'},
+  catCsv:{test:t=>/^\s*for\b.*\$\(\s*cat\s+\S+\.csv\s*\)/m.test(t),msg:'El <code>for</code> debe recorrer el archivo: <code>for linea in $(cat grupos.csv); do</code>.'},
+  cut1:{test:t=>/cut\s+.*-f\s*1\b/.test(t),msg:'Falta sacar el nombre del grupo con <code>cut -d, -f1</code>.'},
+  cut2:{test:t=>/cut\s+.*-f\s*2\b/.test(t),msg:'Falta sacar el GID con <code>cut -d, -f2</code>.'},
+  gadd:{test:t=>/^\s*groupadd\s+.*-g\s*\S+/m.test(t),msg:'Falta crear el grupo con <code>groupadd -g $gid $grupo</code>.'},
+  aulas:{test:t=>/\$\(\s*cat\s+aulas\.csv\s*\)/.test(t),msg:'El <code>for</code> debe recorrer <code>aulas.csv</code>.'},
+  ifCmd:{test:t=>/^\s*if\s+(!\s+)?(grep|getent)\b/m.test(t),msg:'El <code>if</code> debe comprobar si el grupo existe con <code>grep -q</code> (o <code>getent</code>).'},
+  csv:{test:t=>{const L=(t||'').split('\n').map(x=>x.trim()).filter(Boolean);return L.length>=2&&L.every(x=>/^[A-Za-z_][A-Za-z0-9_-]*,\d+$/.test(x));},msg:'Escribe al menos <b>dos líneas</b> con el formato <code>nombre,gid</code> (sin espacios ni línea de cabecera).'},
+  whileL:{test:t=>/^\s*while\s+/m.test(t),msg:'Falta la línea <code>while condición; do</code>.'},
+  readIn:{test:t=>/^\s*read\b/m.test(t),msg:'Falta un <code>read</code> para leer la opción.'},
+  dateL:{test:t=>/\bdate\b/.test(t),msg:'Falta el comando <code>date</code> para la opción 1.'},
+  whoL:{test:t=>/\bwhoami\b/.test(t),msg:'Falta el comando <code>whoami</code> para la opción 2.'},
+  exitL:{test:t=>/\bbreak\b/.test(t)||/^\s*while\b.*3/m.test(t),msg:'La opción 3 debe salir del bucle con <code>break</code>.'},
+  secreto:{test:t=>/^\s*secreto=7\s*$/m.test(t),msg:'Deja <code>secreto=7</code>: la guía te pedirá probar con ese número.'},
+};
+Object.assign(DEFS,{
+  carpeta:{label:'mis_comandos',re:NAME},
+});
+Object.assign(CK,{
+  anyEcho:{test:t=>/^\s*echo\b/m.test(t),msg:'Escribe al menos una línea <code>echo</code>.'},
+  bashrcMod:{test:t=>/^\s*alias\s+hola=/m.test(t),msg:'Falta definir el alias <code>hola</code> al final del archivo.'},
+  bashrcEcho:{test:t=>/^\s*echo\b/m.test(t),msg:'Falta la línea <code>echo "Se ha ejecutado .bashrc"</code>.'},
+  profEcho:{test:t=>/^\s*echo\b/m.test(t),msg:'Añade al final una línea <code>echo</code> con el mensaje de bienvenida.'},
+  echoUser:{test:t=>/^\s*echo\b.*\$(USER|\{USER\}|\(whoami\))/m.test(t),msg:'Usa <code>$USER</code> en el mensaje para que cada usuario vea su nombre.'},
+  pathOpt:{test:t=>/^\s*(export\s+)?PATH=.*\$\{?PATH\}?.*\/opt\/scripts/m.test(t),msg:'Escribe <code>export PATH="$PATH:/opt/scripts"</code> (sin olvidar <code>$PATH</code>).'},
+});
+const CHXS=f=>CHX(f).map(x=>'sudo '+x);
+const pathAlts=dir=>[`export PATH=$PATH:$HOME/${dir}`,`export PATH="$PATH:/home/alumno/${dir}"`,`export PATH=$PATH:/home/alumno/${dir}`,`PATH="$PATH:$HOME/${dir}"`,`PATH=$PATH:$HOME/${dir}`,`PATH="$PATH:/home/alumno/${dir}"`,`export PATH="\${PATH}:$HOME/${dir}"`];
+const BLOCKS=[
+ {id:1,name:'La variable PATH',
+  defs:{script:{label:'calendario',re:NAME}},
+  setup(fs){
+    const d=getNode(fs,HOME);d.children.herramientas=mkD(USER,0o775);
+    writeFile(fs,HOME+'/herramientas/saludo.sh','#!/bin/bash\necho "Hola, $USER. Este es el script saludo.sh"\n');
+    writeFile(fs,HOME+'/herramientas/infosis.sh','#!/bin/bash\necho "Usuario:    $(whoami)"\necho "Equipo:     $(hostname)"\necho "Directorio: $(pwd)"\necho "Fecha:      $(date +%d/%m/%Y)"\n');
+    getNode(fs,HOME+'/herramientas/saludo.sh').mode=0o775;getNode(fs,HOME+'/herramientas/infosis.sh').mode=0o775;},
+  doneMsg:'Ya sabes qué es el <b>PATH</b>, por qué hay que escribir la ruta (o <code>./</code>) para ejecutar un script y cómo añadir una carpeta al PATH para usar sus scripts desde cualquier sitio. En el bloque 2 verás cómo hacer el cambio permanente.',
+  steps:[
+   S(P1,'La variable <b>PATH</b> guarda la lista de carpetas, separadas por <code>:</code>, en las que bash busca los comandos que escribes.','echo $PATH'),
+   S(P1,'<b>which</b> dice en qué carpeta del PATH ha encontrado un comando. <code>ls</code> es un programa guardado en <code>/usr/bin</code>.','which ls'),
+   S(P1,'En tu carpeta personal hay una carpeta <code>herramientas</code> con dos scripts que ya tienen permiso de ejecución.','ls -l herramientas'),
+   S(P1,'Intenta ejecutar uno escribiendo solo su nombre. Verás <code>command not found</code>: <code>herramientas</code> no está en el PATH. Es normal.','saludo.sh'),
+   S(P1,'Escribiendo la <b>ruta</b> (aquí relativa) sí funciona.','herramientas/saludo.sh'),
+   S(P1,'Entra en la carpeta.','cd herramientas'),
+   S(P1,'Prueba otra vez solo con el nombre. Aunque estés dentro de la carpeta, tampoco lo encuentra: bash <b>no busca en el directorio actual</b>, solo en las carpetas del PATH.','saludo.sh'),
+   S(P1,'Por eso, para un script del directorio actual hay que escribir <b>./</b> delante.','./saludo.sh'),
+   S(P1,'Mira la ruta absoluta de esta carpeta: es la que hay que añadir al PATH.','pwd'),
+   S(P1,'Vuelve a tu carpeta personal.','cd'),
+   S(P1,'Añade la carpeta <b>al final</b> del PATH. <code>$PATH</code> conserva las carpetas que ya había y <code>:$HOME/herramientas</code> añade la nueva. Si escribieras <code>PATH=$HOME/herramientas</code>, borrarías el resto y dejarían de funcionar comandos como <code>ls</code>.','export PATH="$PATH:$HOME/herramientas"',{alts:pathAlts('herramientas')}),
+   S(P1,'Comprueba el PATH: la carpeta aparece al final.','echo $PATH'),
+   S(P1,'Ahora el script funciona escribiendo solo su nombre.','saludo.sh'),
+   S(P1,'<b>which</b> te dice dónde lo ha encontrado.','which saludo.sh'),
+   S(P1,'Vete a otra carpeta, por ejemplo <code>/tmp</code>.','cd /tmp'),
+   S(P1,'Ejecuta el otro script desde aquí, sin ruta.','infosis.sh'),
+   S(P1,'Este cambio del PATH solo dura <b>hasta que cierras la sesión</b>. Sal con <b>exit</b>: el simulador iniciará una sesión nueva.','exit'),
+   S(P1,'Prueba de nuevo: vuelve a dar <code>command not found</code>, porque el PATH ha vuelto a su valor inicial. En el bloque 2 verás cómo hacerlo permanente.','saludo.sh'),
+   S(PR,'Ahora con tus propios comandos. Crea una carpeta para ellos; elige su nombre.','mkdir «carpeta»',{fresh:['{carpeta}']}),
+   S(PR,'Crea un script dentro (elige su nombre). Por ejemplo:<pre>#!/bin/bash\necho "Hoy es $(date +%A), $(date +%d/%m/%Y)"\necho "Son las $(date +%H:%M)"</pre>'+NANO_HELP,
+     'nano «carpeta»/«script».sh',{fresh:['{carpeta}/{script}.sh'],nano:{require:true,checks:[CK.shebang,CK.anyEcho]}}),
+   S(PR,'Dale permiso de ejecución.','chmod +x «carpeta»/«script».sh',{alts:CHX('«carpeta»/«script».sh')}),
+   S(PR,'Prueba a ejecutarlo solo con el nombre: todavía no está en el PATH.','«script».sh'),
+   S(PR,'Añade tu carpeta al PATH.','export PATH="$PATH:$HOME/«carpeta»"',{alts:pathAlts('«carpeta»')}),
+   S(PR,'Vete a la raíz del sistema.','cd /'),
+   S(PR,'Ejecútalo desde aquí, sin ruta.','«script».sh'),
+   S(PR,'<b>type</b> también indica de dónde sale un comando.','type «script».sh'),
+   S(PR,'Vuelve a tu carpeta personal.','cd'),
+  ]},
+ {id:2,name:'.bashrc y .profile',
+  defs:{script:{label:'saludar',re:NAME}},
+  doneMsg:'Ya sabes que <b>~/.profile</b> se ejecuta al iniciar sesión y <b>~/.bashrc</b> en cada shell interactiva, cómo aplicar cambios con <b>source</b> y cómo tener tus comandos siempre disponibles en <b>~/bin</b>.',
+  steps:[
+   S(P1,'Cada usuario tiene en su carpeta personal archivos <b>ocultos</b> que configuran bash: <code>.bashrc</code>, <code>.profile</code> y <code>.bash_logout</code>.','ls -a'),
+   S(P1,'<b>~/.profile</b> se ejecuta al <b>iniciar sesión</b> (shell de login: al entrar por SSH o en la consola). Fíjate en dos cosas: carga <code>.bashrc</code> y añade <code>~/bin</code> al PATH si esa carpeta existe.','cat .profile'),
+   S(P1,'<b>~/.bashrc</b> se ejecuta cada vez que se abre una <b>shell interactiva</b> (por ejemplo, al escribir <code>bash</code> o abrir un terminal nuevo). Aquí se definen, por ejemplo, alias como <code>ll</code>.','cat .bashrc'),
+   S(P1,'Cuando se crea un usuario, estos archivos se le copian desde <code>/etc/skel</code>. <b>-A</b> muestra también los ocultos.','ls -A /etc/skel'),
+   S(P1,'Edita tu <code>.bashrc</code> y añade <b>al final</b> estas líneas (un mensaje y un alias nuevo):<pre># Mis cambios\necho "Se ha ejecutado .bashrc"\nalias hola=\'echo "¡Hola, $USER!"\'</pre>'+NANO_HELP,
+     'nano .bashrc',{nano:{require:true,change:true,checks:[CK.bashrcEcho,CK.bashrcMod]}}),
+   S(P1,'Prueba el alias: dará <code>command not found</code>. Los cambios no se aplican a la shell que ya estaba abierta.','hola'),
+   S(P1,'Abre una shell nueva con <b>bash</b>: al arrancar ejecuta <code>.bashrc</code> y verás tu mensaje.','bash'),
+   S(P1,'<code>$SHLVL</code> indica cuántas shells hay una dentro de otra: ahora estás en la segunda.','echo $SHLVL'),
+   S(P1,'En esta shell el alias sí existe.','hola'),
+   S(P1,'Sal de esta shell con <b>exit</b> para volver a la anterior.','exit'),
+   S(P1,'<b>source</b> (o <code>.</code>) ejecuta el archivo en la shell <b>actual</b>, sin abrir otra.','source .bashrc',{alts:['. .bashrc','source ~/.bashrc','. ~/.bashrc']}),
+   S(P1,'Ahora el alias funciona también aquí.','hola'),
+   S(P1,'Edita <code>.profile</code> y añade <b>al final</b> un mensaje de inicio de sesión:<pre>echo "Bienvenido/a, $USER. Sesión iniciada el $(date +%d/%m/%Y) a las $(date +%H:%M)"</pre>'+NANO_HELP,
+     'nano .profile',{nano:{require:true,change:true,checks:[CK.profEcho]}}),
+   S(P1,'Abre una shell con <b>bash</b>: solo verás el mensaje de <code>.bashrc</code>, porque no es una shell de login y no lee <code>.profile</code>.','bash'),
+   S(P1,'Sal de ella.','exit'),
+   S(P1,'Cierra la sesión con <b>exit</b>: el simulador iniciará una nueva. Verás los dos mensajes: primero el de <code>.bashrc</code> (porque <code>.profile</code> lo carga al principio) y después el de <code>.profile</code>.','exit'),
+   S(PR,'Ahora harás que tus comandos estén siempre en el PATH. Míralo: no aparece <code>/home/alumno/bin</code>.','echo $PATH'),
+   S(PR,'Crea la carpeta <code>bin</code> en tu carpeta personal: <code>.profile</code> la añade al PATH si existe.','mkdir bin'),
+   S(PR,'Crea un comando dentro. No hace falta que acabe en <code>.sh</code>: elige un nombre corto y escribe:<pre>#!/bin/bash\necho "Hola $USER, estás en $(pwd)"</pre>'+NANO_HELP,
+     'nano bin/«script»',{fresh:['bin/{script}'],nano:{require:true,checks:[CK.shebang,CK.anyEcho]}}),
+   S(PR,'Dale permiso de ejecución.','chmod +x bin/«script»',{alts:CHX('bin/«script»')}),
+   S(PR,'Prueba a usarlo: todavía no funciona, porque el PATH se calculó al iniciar la sesión, cuando <code>bin</code> no existía.','«script»'),
+   S(PR,'Cierra la sesión para que se vuelva a ejecutar <code>.profile</code>.','exit'),
+   S(PR,'Ahora <code>/home/alumno/bin</code> aparece al principio del PATH.','echo $PATH'),
+   S(PR,'Vete a otra carpeta.','cd /tmp'),
+   S(PR,'Usa tu comando desde aquí. Funcionará siempre, en cada sesión.','«script»'),
+  ]},
+ {id:3,name:'El directorio /etc/profile.d',
+  defs:{script:{label:'bienvenida',re:NAME},script2:{label:'quien_soy',re:NAME},script3:{label:'rutas',re:NAME}},
+  doneMsg:'Ya sabes que <b>/etc/profile</b> ejecuta al iniciar sesión todos los scripts <code>.sh</code> de <b>/etc/profile.d</b>, y cómo usarlo para mostrar mensajes o cambiar el PATH de <b>todos los usuarios</b> a la vez.',
+  steps:[
+   S(P1,'<b>/etc/profile</b> es el equivalente de <code>.profile</code> para <b>todos los usuarios</b>: se ejecuta al iniciar sesión, antes que el <code>.profile</code> de cada uno. Fíjate en el bucle <code>for</code> del final: carga uno a uno todos los archivos <code>*.sh</code> de <code>/etc/profile.d</code>.','cat /etc/profile'),
+   S(P1,'Mira qué scripts trae ya Ubuntu en <code>/etc/profile.d</code>.','ls -l /etc/profile.d'),
+   S(P1,'Son scripts normales, pero <b>no necesitan permiso de ejecución ni shebang</b>: <code>/etc/profile</code> los carga con <code>.</code> (source).','cat /etc/profile.d/01-locale-fix.sh'),
+   S(P1,'Es una carpeta del sistema: solo root puede escribir en ella. Verás <code>Permission denied</code>, es normal.','touch /etc/profile.d/prueba.sh'),
+   S(P1,'Crea con <b>sudo nano</b> un script de bienvenida. Elige su nombre (tiene que acabar en <code>.sh</code>) y escribe:<pre># Mensaje de bienvenida para todos los usuarios\necho "=============================================="\necho "  Bienvenido/a a $(hostname), $USER"\necho "  Recuerda: este servidor es de prácticas"\necho "=============================================="</pre>'+NANO_HELP,
+     'sudo nano /etc/profile.d/«script».sh',{fresh:['/etc/profile.d/{script}.sh'],nano:{require:true,checks:[CK.anyEcho,CK.echoUser]}}),
+   S(P1,'Compruébalo: pertenece a root y tiene permisos <code>rw-r--r--</code>, sin <code>x</code>.','ls -l /etc/profile.d'),
+   S(P1,'Cierra la sesión con <b>exit</b>: al iniciar la nueva verás el mensaje.','exit'),
+   S(P1,'Comprueba que es para <b>todos los usuarios</b>: inicia sesión como <code>mgarcia</code>. <b>sudo su -</b> abre una sesión de login de otro usuario.','sudo su - mgarcia'),
+   S(P1,'Comprueba quién eres ahora.','whoami'),
+   S(P1,'Cierra la sesión de mgarcia: volverás a la tuya.','exit'),
+   S(P1,'Abre una shell con <b>bash</b>: el mensaje no sale, porque <code>/etc/profile.d</code> solo se carga al <b>iniciar sesión</b>.','bash'),
+   S(P1,'Sal de ella.','exit'),
+   S(PR,'Ahora harás que unos scripts estén disponibles para todos los usuarios. Crea una carpeta común en <code>/opt</code>.','sudo mkdir /opt/scripts'),
+   S(PR,'Crea un script en ella; elige su nombre y escribe:<pre>#!/bin/bash\necho "Herramienta común. La está usando: $(whoami)"\necho "Tu carpeta personal es $HOME"</pre>'+NANO_HELP,
+     'sudo nano /opt/scripts/«script2».sh',{fresh:['/opt/scripts/{script2}.sh'],nano:{require:true,checks:[CK.shebang,CK.anyEcho]}}),
+   S(PR,'Dale permiso de ejecución.','sudo chmod +x /opt/scripts/«script2».sh',{alts:CHXS('/opt/scripts/«script2».sh')}),
+   S(PR,'Prueba a usarlo por su nombre: todavía no está en el PATH.','«script2».sh'),
+   S(PR,'Crea en <code>/etc/profile.d</code> un script que añada <code>/opt/scripts</code> al PATH de todos. Elige su nombre y escribe:<pre># Añade /opt/scripts al PATH de todos los usuarios\nexport PATH="$PATH:/opt/scripts"</pre>'+NANO_HELP,
+     'sudo nano /etc/profile.d/«script3».sh',{fresh:['/etc/profile.d/{script3}.sh'],nano:{require:true,checks:[CK.pathOpt]}}),
+   S(PR,'Cierra la sesión para que se aplique.','exit'),
+   S(PR,'Comprueba que <code>/opt/scripts</code> está al final del PATH.','echo $PATH'),
+   S(PR,'Usa el script sin ruta.','«script2».sh'),
+   S(PR,'Inicia sesión como mgarcia.','sudo su - mgarcia'),
+   S(PR,'Ella también puede usarlo sin hacer nada.','«script2».sh'),
+   S(PR,'Cierra la sesión de mgarcia.','exit'),
+  ]},
+];
+
+/* =====================================================================
+   VALIDACIÓN DE COMANDOS (forma canónica)
+   ===================================================================== */
+const RAW=new Set(['echo','export','alias','unalias','find','sudo']);
+const REORDER=new Set(['ls','rm','cp','mkdir','mv','touch','cat','rmdir','uname','read']);
+const LONGS={'--all':'a','--recursive':'r','--force':'f','--parents':'p','--almost-all':'A','--directory':'d'};
+function encWord(w){return w.segs.map(s=>s.t==='lit'?s.v:s.t==='var'?'\x01'+(s.len?'#':'')+s.n+'\x02':s.t==='arith'?'\x06'+s.src.replace(/\s+/g,'')+'\x07':'\x03'+canon(s.src)+'\x04').join('');}
+function normCmd(words){
+  if(!words.length)return[];
+  const c=words[0];if(RAW.has(c))return words;
+  const flags=[],pos=[];
+  for(const w of words.slice(1)){
+    if(REORDER.has(c)&&/^-[A-Za-z1]+$/.test(w)){for(const ch of w.slice(1))flags.push(ch);}
+    else if(REORDER.has(c)&&LONGS[w])flags.push(LONGS[w]);
+    else{let p=w;if(p.length>1)p=p.replace(/\/+$/,'');if(p.startsWith('./')&&p.length>2)p=p.slice(2);pos.push(p);}
+  }
+  return[c,...[...new Set(flags)].sort().map(x=>'-'+x),...pos];
+}
+function canon(line){
+  line=line.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const toks=lex(line);const out=[];let cw=[];
+  const flush=()=>{out.push(...normCmd(cw));cw=[];};
+  for(const t of toks){if(t.k==='w')cw.push(encWord(t));else{flush();out.push('\x05'+t.v);}}
+  flush();return out.join('\x00');
+}
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
+const defOf=n=>{const B=RT&&BLOCK(RT.id);return(B&&B.defs&&B.defs[n])||DEFS[n];};
+function matchPat(pat,line,vars,loose){
+  const sub=pat.replace(/«(\w+)»/g,(m,n)=>vars[n]!=null?vars[n]:m);
+  let cp,cl;try{cp=canon(sub);cl=canon(line);}catch(e){return null;}
+  const names=[];let src='',last=0;const rx=/«(\w+)»/g;let mm;
+  while((mm=rx.exec(cp))){src+=reEsc(cp.slice(last,mm.index));const n=mm[1];
+    if(names.includes(n))src+=`\\k<${n}>`;else{names.push(n);src+=`(?<${n}>${loose?'[^\\x00-\\x07]+?':defOf(n).re.source})`;}
+    last=rx.lastIndex;}
+  src+=reEsc(cp.slice(last));
+  const m=new RegExp('^'+src+'$','u').exec(cl);if(!m)return null;
+  const o={};names.forEach(n=>o[n]=m.groups[n]);return o;
+}
+function matchStep(st,line,rt){
+  for(const pat of [st.cmd,...(st.alts||[])]){
+    const r=matchPat(pat,line,rt.vars);
+    if(r){
+      for(const v of Object.values(r))if(v==='.'||v==='..')return{ok:false,err:{title:'✗ Nombre no válido',body:`<code>${esc(v)}</code> no se puede usar como nombre. Elige otro.`}};
+      for(const tpl of st.fresh||[]){
+        const vs={...rt.vars,...r};
+        if(![...tpl.matchAll(/\{(\w+)\}/g)].some(m=>m[1] in r))continue;
+        const p=tpl.replace(/\{(\w+)\}/g,(m,n)=>vs[n]);
+        if(getNode(rt.sh.fs,norm(p,rt.sh.cwd)))return{ok:false,err:{title:'✗ Ese nombre ya existe',body:`Ya existe <code>${esc(p)}</code> en este directorio. Elige otro nombre.`}};
+      }
+      return{ok:true,vars:r};
+    }
+  }
+  const lr=matchPat(st.cmd,line,rt.vars,true);
+  if(lr){const bad=Object.entries(lr).find(([n,v])=>!new RegExp('^(?:'+defOf(n).re.source+')$','u').test(v));
+    if(bad)return{ok:false,err:{title:'✗ Nombre no válido',body:`<code>${esc(bad[1])}</code> no es un nombre válido: usa letras, números, guion bajo <code>_</code>, punto o guion, sin espacios.`,cmd:true}};}
+  if(/^\s*[A-Za-z_]\w*\s+=|^\s*[A-Za-z_]\w*=\s+/.test(line)&&/^\s*[A-Za-z_]\w*=/.test(st.cmd||''))
+    return{ok:false,err:{title:'✗ Comando incorrecto',body:'En bash <b>no puede haber espacios</b> alrededor del <code>=</code> al crear una variable.',cmd:true}};
+  if(/\[\S|\S\]/.test(line.replace(/"[^"]*"|'[^']*'/g,'x'))&&/\[ /.test(st.cmd||''))
+    return{ok:false,err:{title:'✗ Comando incorrecto',body:'Dentro de los corchetes hacen falta <b>espacios</b>: <code>[ condición ]</code>.',cmd:true}};
+  return{ok:false};
+}
+function checkInput(inp,v){
+  const t=v.trim();
+  if(inp.fixed!=null)return t===inp.fixed?{ok:true}:{ok:false,msg:`Escribe <code>${esc(inp.fixed)}</code> y pulsa Enter.`};
+  if(inp.any)return t?{ok:true}:{ok:false,msg:'Escribe algo antes de pulsar Enter.'};
+  if(!inp.re.test(t))return{ok:false,msg:inp.msg};
+  if(inp.check&&!inp.check(parseInt(t,10)))return{ok:false,msg:inp.msg};
+  return{ok:true};
+}
+
+/* =====================================================================
+   ESTADO Y PERSISTENCIA
+   ===================================================================== */
+function blankState(){const b={};BLOCKS.forEach(B=>b[B.id]={log:[],vars:{},step:0});return{cur:1,min:false,b};}
+function loadState(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)));if(s&&s.b){BLOCKS.forEach(B=>{if(!s.b[B.id])s.b[B.id]={log:[],vars:{},step:0};});return s;}}catch(e){}return blankState();}
+let state=blankState();
+function save(){const j=JSON.stringify(state);if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}reportProgress();}
+const BLOCK=id=>BLOCKS.find(b=>b.id===id);
+function progress(B){const s=state.b[B.id];return{n:Math.min(s.step||0,B.steps.length),total:B.steps.length};}
+
+/* =====================================================================
+   TERMINAL (salida)
+   ===================================================================== */
+const OUT=$('#out'),TERM=$('#term'),INP=$('#inp');
+const tildify=(sh,p)=>{const H=sh.env.HOME||'';return H&&H!=='/'&&p===H?'~':H&&H!=='/'&&p.startsWith(H+'/')?'~'+p.slice(H.length):p;};
+const promptText=sh=>`${sh.user}@${HOST}:${tildify(sh,sh.cwd)}$ `;
+const promptHtml=sh=>`<span class="pu">${sh.user}@${HOST}</span>:<span class="pp">${esc(tildify(sh,sh.cwd))}</span>$ `;
+let charW=8.2;
+function measure(){const s=document.createElement('span');s.style.cssText='position:absolute;visibility:hidden;white-space:pre;font-family:var(--mono);font-size:16px';s.textContent='M'.repeat(50);document.body.appendChild(s);charW=s.getBoundingClientRect().width/50||8.2;s.remove();}
+function termCols(){const g=$('#guide');let w=TERM.clientWidth-28-(TERM.classList.contains('pg')&&getComputedStyle(g).position==='absolute'?426:0);return Math.max(30,Math.floor(w/charW));}
+function makeDomSink(){
+  return{tx:'',
+    prompt(sh,cmd){OUT.insertAdjacentHTML('beforeend',promptHtml(sh)+esc(cmd)+'\n');this.tx+=promptText(sh)+cmd+'\n';scrollEnd();},
+    out(t,h){OUT.insertAdjacentHTML('beforeend',h!=null?h:esc(t));this.tx+=t;scrollEnd();},
+    err(t){OUT.insertAdjacentHTML('beforeend',esc(t)+'\n');this.tx+=t+'\n';scrollEnd();},
+    note(t){this.tx+=t;},
+    clear(){OUT.innerHTML='';},
+    raw(h,t){OUT.insertAdjacentHTML('beforeend',h);this.tx+=t;scrollEnd();},
+    cols:termCols};
+}
+function makeTextSink(){return{tx:'',prompt(sh,cmd){this.tx+=promptText(sh)+cmd+'\n';},out(t){this.tx+=t;},err(t){this.tx+=t+'\n';},note(t){this.tx+=t;},clear(){this.tx+='[clear]\n';},raw(h,t){this.tx+=t;},cols:()=>80};}
+function banner(sink){
+  const d=new Date(NOW);
+  const ds=`${DAY[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC ${d.getUTCFullYear()}`;
+  const y=new Date(NOW-864e5);
+  const t=`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of ${ds}
+
+  System load:  0.08              Processes:               112
+  Usage of /:   23.4% of 24.44GB  Users logged in:         1
+  Memory usage: 9%                IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Last login: ${DAY[y.getUTCDay()]} ${MON[y.getUTCMonth()]} ${String(y.getUTCDate()).padStart(2)} 18:42:10 ${y.getUTCFullYear()} from 10.0.2.2
+`;
+  sink.raw(esc(t),'');
+}
+function scrollEnd(){TERM.scrollTop=TERM.scrollHeight;}
+
+/* =====================================================================
+   MOTOR DE BLOQUES
+   ===================================================================== */
+let RT=null,SINK=null;
+const drafts={};
+function newRuntime(id){const fs=buildFS();const B=BLOCK(id);if(B.setup)B.setup(fs);return{id,fs,shells:[],sh:null,vars:{...(state.b[id].vars||{})},step:0,reading:null,busy:false,replaySrc:null};}
+function setActive(rt){rt.sh=rt.shells.at(-1)||null;CURUSER=rt.sh?rt.sh.user:USER;}
+function makeIO(rt,sink,uiCb){const io={out:(t,h)=>sink.out(t,h),err:t=>sink.err(t),tty:true,cols:sink.cols(),ui:uiCb||(()=>{}),clear:()=>sink.clear(),input:(p,s)=>topInput(rt,p,s,sink)};
+  io.session={push:o=>startShell(rt,o,io),exit:(c,how)=>endShell(rt,how,io,sink)};return io;}
+async function startShell(rt,o,io){
+  const parent=rt.sh;let sh;
+  const lvl=parent?String((+parent.env.SHLVL||1)+1):'1';
+  if(o.child)sh=newShell(rt.fs,o.user,{login:o.login,env:{...parent.env,SHLVL:lvl},cwd:parent.cwd});
+  else if(o.login)sh=newShell(rt.fs,o.user,{login:true});
+  else sh=newShell(rt.fs,o.user,{env:{...parent.env,HOME:homeOf(o.user),USER:o.user,LOGNAME:o.user,SHLVL:lvl},cwd:parent.cwd});
+  sh.login=!!o.login;sh.vars.PS1='\\u@\\h:\\w\\$ ';
+  rt.shells.push(sh);setActive(rt);
+  const prev=AS_ROOT;AS_ROOT=false;
+  try{
+    if(sh.login){await sourceFile(sh,'/etc/profile',io,null);
+      for(const f of ['.bash_profile','.bash_login','.profile']){const r=await sourceFile(sh,sh.env.HOME+'/'+f,io,null);if(!r.missing)break;}}
+    else{await sourceFile(sh,'/etc/bash.bashrc',io,null);await sourceFile(sh,sh.env.HOME+'/.bashrc',io,null);}
+  }finally{AS_ROOT=prev;}
+}
+async function endShell(rt,how,io,sink){
+  const sh=rt.sh;io.out(sh.login?'logout\n':'exit\n');sh.exited=true;rt.shells.pop();
+  if(rt.shells.length){setActive(rt);return;}
+  sink.raw('\n','\n');banner(sink);
+  const prev=AS_ROOT;AS_ROOT=false;
+  try{await startShell(rt,{user:USER,login:true},io);}finally{AS_ROOT=prev;}
+}
+async function runTop(rt,cmd,sink){
+  let ui=null;rt.sh.exited=false;AS_ROOT=false;CURUSER=rt.sh.user;
+  const io=makeIO(rt,sink,o=>{ui=o;});
+  try{await runSource(cmd,rt.sh,io,null);}
+  catch(e){
+    if(e===INTR){rt.sh.last=130;}
+    else if(e===ABORT){return null;}
+    else if(loopCtl(e)){}
+    else{console.error(e);sink.err('-bash: error interno del simulador: '+(e&&e.message));}
+  }finally{AS_ROOT=false;CURUSER=rt.sh?rt.sh.user:USER;}
+  return ui;
+}
+function topInput(rt,prompt,silent,sink){
+  if(rt.replaySrc){const e=rt.replaySrc();
+    if(e){if(e.intr){sink.raw(esc(prompt)+'^C\n',prompt+'^C\n');return Promise.reject(INTR);}
+      sink.raw(esc(prompt)+(silent?'':esc(e.in)+'\n'),prompt+(silent?'':e.in+'\n'));return Promise.resolve(e.in);}
+    if(rt.headless)return Promise.reject(ABORT);}
+  if(rt!==RT)return Promise.reject(ABORT);
+  return new Promise((res,rej)=>{
+    rt.reading={prompt,silent,res,rej};
+    $('#prompt').textContent=prompt;INP.classList.toggle('silent',silent);INP.value='';
+    renderGuide();scrollEnd();focusInp();
+  });
+}
+function nanoNote(e){return `----- [contenido guardado con nano: ${e.nanoPath}] -----\n${e.nano}${e.nano.endsWith('\n')||!e.nano?'':'\n'}-----\n`;}
+async function replayLog(rt,log0,sink){
+  const log=log0.slice();let idx=0;
+  rt.replaySrc=()=>{const e=log[idx];if(e&&(e.in!==undefined||e.intr)){idx++;return e;}if(e)return{intr:true};rt.replaySrc=null;return null;};
+  const src=rt.replaySrc;
+  rt.sh.replay=true;
+  while(idx<log.length){
+    const e=log[idx++];if(e.cmd===undefined)continue;
+    NOW=e.t||NOW;sink.prompt(rt.sh,e.cmd);
+    rt.sh.replayNano=e.nano;rt.sh.replayNanoPath=e.nanoPath;
+    await runTop(rt,e.cmd,sink);
+    if(rt.dead)return;
+    if(e.nano!=null)sink.note(nanoNote(e));
+    if(rt.replaySrc===null&&idx<log.length)rt.replaySrc=src;
+  }
+  rt.sh.replay=false;rt.sh.replayNano=undefined;rt.sh.replayNanoPath=undefined;rt.replaySrc=null;NOW=Date.now();
+}
+async function enterBlock(id){
+  if(RT){RT.dead=true;if(RT.reading){const r=RT.reading;RT.reading=null;r.rej(ABORT);}}
+  closeNano(true);hideErr();
+  state.cur=id;save();
+  const rt=newRuntime(id);RT=rt;rt.step=state.b[id].step||0;
+  SINK=makeDomSink();OUT.innerHTML='';NOW=state.b[id].log.length?(state.b[id].t0||Date.now()):Date.now();if(!state.b[id].log.length)state.b[id].t0=NOW;banner(SINK);
+  rt.busy=true;
+  await startShell(rt,{user:USER,login:true},makeIO(rt,SINK));
+  if(rt.dead)return;
+  INP.value='';restorePrompt();renderAll();
+  await replayLog(rt,state.b[id].log,SINK);
+  if(rt.dead)return;
+  rt.busy=false;
+  afterCommand();
+}
+function afterCommand(){
+  const B=BLOCK(RT.id);let moved=false;
+  while(B.steps[RT.step]&&B.steps[RT.step].input){RT.step++;moved=true;}
+  if(moved){state.b[RT.id].step=RT.step;save();}
+  restorePrompt();renderAll();focusInp();
+}
+function renderAll(){renderTabs();renderGuide();scrollEnd();}
+function restorePrompt(){if(!RT||!RT.sh)return;$('#prompt').innerHTML=promptHtml(RT.sh);INP.classList.remove('silent');$('#title').textContent=`${RT.sh.user}@${HOST}: ${tildify(RT.sh,RT.sh.cwd)}`;}
+function focusInp(){if(!NANO&&window.matchMedia('(pointer:fine)').matches)INP.focus({preventScroll:true});}
+function commit(entry,advance=true){
+  const s=state.b[RT.id];s.log.push(entry);s.vars={...RT.vars};
+  if(advance)RT.step++;s.step=RT.step;
+  save();renderTabs();renderGuide();
+}
+
+/* ------------------ interfaz: pestañas y guía ------------------ */
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B);const done=p.n>=p.total;
+    return `<button class="tab${B.id===state.cur?' on':''}${done?' ok':''}" data-b="${B.id}" title="${B.id} - ${esc(B.name)}"><span class="n">${done?'✓':B.id}</span><span class="l">${B.id} - ${esc(B.name)}</span><span class="p">${p.n}/${p.total}</span></button>`;}).join('');
+}
+function fillCmd(pat){return pat.split(/(«\w+»)/).map(part=>{const m=/^«(\w+)»$/.exec(part);if(!m)return esc(part);const v=RT.vars[m[1]];return v!=null?`<span class="kn">${esc(v)}</span>`:`<span class="ph">${esc(defOf(m[1]).label)}</span>`;}).join('');}
+function fillText(html){return html.replace(/«(\w+)»/g,(m,n)=>{const v=RT.vars[n];if(v!=null)return `<span class="kn">${esc(v)}</span>`;const d=defOf(n);return d.re?`<span class="ph">${esc(d.label)}</span>`:esc(d.label);});}
+function fillInput(inp){return inp.fixed!=null?esc(inp.fixed):`<span class="ph">${esc(inp.label||'lo que quieras')}</span>`;}
+function renderGuide(){
+  const g=$('#guide'),B=BLOCK(RT.id);
+  const minB=`<button class="gmin" data-act="min" title="${state.min?'Mostrar':'Minimizar'}">${state.min?'+':'–'}</button>`;
+  g.className=state.min?'min':'';TERM.classList.toggle('pg',!state.min);
+  const total=B.steps.length,i=RT.step;
+  if(i>=total){
+    g.classList.add('done');
+    g.innerHTML=`<div class="gh"><span class="gb">Bloque ${B.id} · ${esc(B.name)}</span><span class="gmini">✓</span>${minB}</div>
+    <div class="gbody"><div class="bar"><i style="width:100%"></i></div><div class="dn">✓ ¡Bloque completado!</div><div class="exp">${B.doneMsg}</div>
+    ${B.id<BLOCKS.length?`<button class="next" data-act="next">Ir al bloque siguiente →</button>`:''}</div>`;
+    return;
+  }
+  const st=B.steps[i];
+  const waiting=RT.reading&&!st.input?`<div class="warnbox">El script todavía está esperando una respuesta. Pulsa <b>Ctrl+C</b> para detenerlo.</div>`:'';
+  g.innerHTML=`<div class="gh"><span class="gb">Bloque ${B.id} · ${esc(B.name)}</span><span class="gmini">Paso ${i+1}/${total}</span>${minB}</div>
+  <div class="gbody"><div class="row"><span class="chip ${st.ph===P1?'p1':'pr'}">${st.ph}</span><span class="stp">Paso ${i+1} de ${total}</span></div>
+  <div class="bar"><i style="width:${i/total*100}%"></i></div>
+  <div class="exp">${fillText(st.text)}</div>${waiting}
+  ${st.input?`<div class="lbl">RESPONDE AL SCRIPT</div><div class="cmd in"><span class="dl">› </span>${fillInput(st.input)}</div>`:`<div class="lbl">ESCRIBE ESTE COMANDO</div><div class="cmd"><span class="dl">$ </span>${fillCmd(st.cmd)}</div>`}</div>`;
+}
+$('#guide').addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;
+  if(a.dataset.act==='min'){state.min=!state.min;save();renderGuide();}
+  else if(a.dataset.act==='next'){enterBlock(RT.id+1);}
+  focusInp();
+});
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(t)enterBlock(+t.dataset.b);});
+
+/* ------------------ errores ------------------ */
+let errTimer=null;
+function showErr(o={},ms=7000){
+  const el=$('#err');const st=BLOCK(RT.id).steps[RT.step];
+  const title=o.title||'✗ Comando incorrecto';
+  const body=o.body!=null?o.body:'Ajústate al comando que indica la interfaz:';
+  const showCmd=(o.body==null||o.cmd)&&st;
+  const box=!showCmd?'':st.input?`<div class="cmd"><span class="dl">› </span>${fillInput(st.input)}</div>`:`<div class="cmd"><span class="dl">$ </span>${fillCmd(st.cmd)}</div>`;
+  el.innerHTML=`<button class="xb" title="Cerrar">×</button><div class="et">${title}</div><div>${body}</div>${box}`;
+  el.hidden=false;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');
+  clearTimeout(errTimer);errTimer=setTimeout(hideErr,ms);
+}
+function hideErr(){$('#err').hidden=true;clearTimeout(errTimer);}
+$('#err').addEventListener('click',e=>{if(e.target.closest('.xb'))hideErr();});
+
+/* ------------------ entrada ------------------ */
+const hist=[];let hIdx=0;
+async function onEnter(){
+  if(!RT)return;
+  const line=INP.value;hideErr();
+  if(RT.reading)return onReadEnter(line);
+  if(RT.busy)return;
+  if(line.trim()&&hist.at(-1)!==line)hist.push(line);hIdx=hist.length;
+  INP.value='';
+  const B=BLOCK(RT.id);
+  if(!line.trim()){SINK.prompt(RT.sh,line);return;}
+  if(line.trim()==='clear'){OUT.innerHTML='';return;}
+  if(RT.step>=B.steps.length){INP.value=line;showErr({title:'Este bloque ya está completado',body:B.id<BLOCKS.length?'Pasa al bloque siguiente con el botón de la guía o con las pestañas. Si quieres repetirlo, pulsa <b>Reiniciar bloque</b>.':'Pulsa <b>Reiniciar bloque</b> si quieres repetirlo.'});INP.select();return;}
+  const st=B.steps[RT.step];
+  if(st.input){afterCommand();INP.value=line;return;}
+  const m=matchStep(st,line,RT);
+  if(!m.ok){INP.value=line;showErr(m.err||{});INP.select();return;}
+  const rt=RT;Object.assign(rt.vars,m.vars);
+  NOW=Date.now();const t=NOW,step=rt.step;
+  SINK.prompt(rt.sh,line);
+  if(st.nano){
+    rt.busy=true;const pre=null;const ui=await runTop(rt,line,SINK);if(rt.dead)return;rt.busy=false;restorePrompt();
+    if(ui&&ui.type==='nano'){const n=ui.abs?getNode(rt.sh.fs,ui.abs):null;const before=n?n.content:null;
+      openNano(ui,drafts[rt.id+':'+step],res=>finishNanoStep(st,line,res,before,t,step));return;}
+    commit({cmd:line,t});afterCommand();return;
+  }
+  commit({cmd:line,t});
+  rt.busy=true;renderGuide();
+  await runTop(rt,line,SINK);
+  if(rt.dead)return;
+  rt.busy=false;afterCommand();
+}
+function onReadEnter(line){
+  const r=RT.reading;const B=BLOCK(RT.id);const st=B.steps[RT.step];
+  if(!st||!st.input){showErr({title:'El script está esperando una respuesta',body:'La guía ya no espera más respuestas para este script. Pulsa <b>Ctrl+C</b> para detenerlo y sigue con la guía.'});INP.select();return;}
+  const ok=checkInput(st.input,line);
+  if(!ok.ok){showErr({title:'✗ Respuesta incorrecta',body:ok.msg,cmd:false});INP.select();return;}
+  if(st.input.save)RT.vars[st.input.save]=line.trim();
+  INP.value='';RT.reading=null;
+  SINK.raw(esc(r.prompt)+(r.silent?'':esc(line)+'\n'),r.prompt+(r.silent?'':line+'\n'));
+  commit({in:line,t:Date.now()});
+  restorePrompt();
+  r.res(line);
+}
+function interrupt(){
+  if(RT.reading){const r=RT.reading;RT.reading=null;
+    SINK.raw(esc(r.prompt)+(r.silent?'':esc(INP.value))+'^C\n',r.prompt+'^C\n');INP.value='';
+    commit({intr:true},false);restorePrompt();r.rej(INTR);return;}
+  SINK.raw(promptHtml(RT.sh)+esc(INP.value)+'^C\n','');INP.value='';
+}
+INP.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();onEnter();}
+  else if(e.key==='ArrowUp'){if(RT&&RT.reading)return;e.preventDefault();if(hIdx>0){hIdx--;INP.value=hist[hIdx];}}
+  else if(e.key==='ArrowDown'){if(RT&&RT.reading)return;e.preventDefault();if(hIdx<hist.length-1){hIdx++;INP.value=hist[hIdx];}else{hIdx=hist.length;INP.value='';}}
+  else if(e.key==='Tab'){e.preventDefault();if(!RT.reading)complete();}
+  else if(e.ctrlKey&&e.key.toLowerCase()==='c'&&INP.selectionStart===INP.selectionEnd){e.preventDefault();hideErr();interrupt();}
+  else if(e.ctrlKey&&e.key.toLowerCase()==='l'){e.preventDefault();OUT.innerHTML='';}
+});
+INP.addEventListener('input',hideErr);
+TERM.addEventListener('mouseup',()=>{if(!window.getSelection().toString())focusInp();});
+let lastTab=0;
+function complete(){
+  const v=INP.value;const pos=INP.selectionStart;const before=v.slice(0,pos);
+  const m=/(\S*)$/.exec(before);const word=m[1];
+  const slash=word.lastIndexOf('/');const dirPart=slash>=0?word.slice(0,slash+1):'';const pre=slash>=0?word.slice(slash+1):word;
+  const isFirst=!before.slice(0,before.length-word.length).trim();
+  let cands=[];
+  if(isFirst&&!word.includes('/')){cands=[...Object.keys(C),...Object.keys(RT.sh.aliases||{})].filter(c=>/^[a-z]/.test(c)&&c.startsWith(pre)).sort().map(c=>({n:c,d:false}));}
+  else{const dabs=norm(dirPart||'.',RT.sh.cwd);const dn=getNode(RT.sh.fs,dabs);
+    if(dn&&dn.type==='d')cands=Object.keys(dn.children).filter(k=>k.startsWith(pre)&&(pre.startsWith('.')||!k.startsWith('.'))).sort(cmpName).map(k=>({n:k,d:dn.children[k].type==='d'}));}
+  if(!cands.length)return;
+  if(cands.length===1){const c=cands[0];const ins=c.n.slice(pre.length)+(c.d?'/':' ');INP.value=before+ins+v.slice(pos);INP.selectionStart=INP.selectionEnd=pos+ins.length;return;}
+  let cp=cands[0].n;for(const c of cands)while(!c.n.startsWith(cp))cp=cp.slice(0,-1);
+  if(cp.length>pre.length){const ins=cp.slice(pre.length);INP.value=before+ins+v.slice(pos);INP.selectionStart=INP.selectionEnd=pos+ins.length;return;}
+  const now=Date.now();
+  if(now-lastTab<600){const items=cands.map(c=>c.d?{t:c.n+'/',h:`<span class="d">${esc(c.n)}</span>/`}:{t:c.n,h:esc(c.n)});const g=grid(items,termCols());SINK.raw(promptHtml(RT.sh)+esc(v)+'\n'+g.h,'');}
+  lastTab=now;
+}
+async function finishNanoStep(st,line,res,pre,t,step){
+  const o=st.nano;const content=res.content;const fails=[];
+  if(o.require&&(!content||!content.trim()))fails.push('El archivo está vacío o no lo has guardado (<b>Ctrl+O</b> y <b>Enter</b> antes de salir).');
+  else{
+    if(o.change&&content===pre)fails.push('No has cambiado el contenido, o no lo has guardado.');
+    for(const c of o.checks||[])if(!c.test(content||''))fails.push(c.msg);
+  }
+  if(fails.length){
+    drafts[RT.id+':'+step]=res.text;
+    await enterBlock(RT.id);
+    showErr({title:'✗ El archivo no es correcto',body:`<ul>${fails.map(f=>`<li>${f}</li>`).join('')}</ul><div style="margin-top:6px">Vuelve a escribir el comando para abrir nano otra vez (se conserva lo que escribiste):</div>`,cmd:true},14000);
+    return;
+  }
+  delete drafts[RT.id+':'+step];
+  const e={cmd:line,t};if(res.wrote){e.nano=content;e.nanoPath=res.abs;}
+  if(e.nano!=null)SINK.note(nanoNote(e));
+  commit(e);afterCommand();
+}
+
+/* =====================================================================
+   NANO
+   ===================================================================== */
+let NANO=null;
+const NTA=$('#nta'),NFN=$('#nfn');
+const KEYS_EDIT=[['^G','Help'],['^O','Write Out'],['^W','Where Is'],['^K','Cut'],['^T','Execute'],['^C','Location'],['^X','Exit'],['^R','Read File'],['^\\','Replace'],['^U','Paste'],['^J','Justify'],['^/','Go To Line']];
+const KEYS_SAVE=[['^G','Help'],['M-D','DOS Format'],['M-A','Append'],['M-B','Backup File'],['',''],['',''],['^C','Cancel'],['M-M','Mac Format'],['M-P','Prepend'],['^T','Browse'],['',''],['','']];
+const KEYS_YN=[[' Y','Yes'],['',''],['',''],['',''],['',''],['',''],[' N','No'],['^C','Cancel'],['',''],['',''],['',''],['','']];
+function nKeys(k){$('#nkeys').innerHTML=k.map(([a,b])=>`<div data-k="${esc(a.trim())}">${a?`<b>${esc(a)}</b>`:''}${esc(b)}</div>`).join('');}
+function nStatus(t){$('#nstat').innerHTML=t?`<span>${esc(t)}</span>`:'';}
+function nMod(){$('#nmod').textContent=NANO&&NANO.modified?'Modified  ':'';$('#nfile').textContent=NANO?(NANO.name||'New Buffer'):'';}
+function openNano(ui,draft,cb){
+  const n=ui.abs?getNode(RT.sh.fs,ui.abs):null;
+  NANO={name:ui.name,abs:ui.abs,cb,modified:false,wrote:false,mode:'edit',exitAfter:false,asRoot:!!ui.asRoot};
+  NTA.value=draft!=null?draft:(n?n.content:'');
+  if(draft!=null)NANO.modified=true;
+  $('#nano').hidden=false;$('#nprompt').classList.remove('on');nKeys(KEYS_EDIT);
+  nStatus(n?`[ Read ${n.content?n.content.split('\n').length-(n.content.endsWith('\n')?1:0):0} lines ]`:(ui.name?'[ New File ]':''));
+  if(draft!=null)nStatus('[ Se ha recuperado lo que escribiste antes ]');
+  nMod();NTA.focus();NTA.setSelectionRange(0,0);NTA.scrollTop=0;
+}
+function nanoContent(){let c=NTA.value;if(c&&!c.endsWith('\n'))c+='\n';return c;}
+function askName(exitAfter){NANO.mode='save';NANO.exitAfter=exitAfter;$('#nplbl').textContent='File Name to Write: ';NFN.value=NANO.name||'';$('#nprompt').classList.add('on');nStatus('');nKeys(KEYS_SAVE);NFN.focus();}
+function cancelPrompt(){NANO.mode='edit';$('#nprompt').classList.remove('on');nKeys(KEYS_EDIT);nStatus('[ Cancelled ]');NTA.focus();}
+function doWrite(){
+  const nm=NFN.value.trim();if(!nm){cancelPrompt();return;}
+  const abs=norm(nm,RT.sh.cwd);NOW=Date.now();const c=nanoContent();const pr=AS_ROOT;AS_ROOT=!!NANO.asRoot;let r;try{r=writeFile(RT.sh.fs,abs,c);}finally{AS_ROOT=pr;}
+  $('#nprompt').classList.remove('on');nKeys(KEYS_EDIT);NANO.mode='edit';
+  if(r.error){nStatus(`[ Error writing ${nm}: ${r.error} ]`);NTA.focus();return;}
+  NANO.name=nm;NANO.abs=abs;NANO.wrote=true;NANO.modified=false;
+  const lines=c?c.split('\n').length-1:0;nStatus(`[ Wrote ${lines} line${lines===1?'':'s'} ]`);nMod();
+  if(NANO.exitAfter)closeNano();else NTA.focus();
+}
+function exitNano(){if(NANO.modified){NANO.mode='yn';nStatus('');$('#nplbl').textContent='Save modified buffer? ';NFN.value='';$('#nprompt').classList.add('on');NFN.focus();nKeys(KEYS_YN);}else closeNano();}
+function closeNano(silent){
+  if(!NANO)return;const N=NANO;NANO=null;$('#nano').hidden=true;$('#nprompt').classList.remove('on');
+  if(silent)return;
+  const n=N.abs?getNode(RT.sh.fs,N.abs):null;
+  const res={content:n&&n.type==='f'?n.content:null,wrote:N.wrote,abs:N.abs,text:NTA.value};
+  focusInp();N.cb&&N.cb(res);
+}
+NTA.addEventListener('input',()=>{if(NANO&&!NANO.modified){NANO.modified=true;nMod();}});
+NTA.addEventListener('keydown',e=>{
+  if(!NANO)return;
+  if(e.key==='Tab'){e.preventDefault();NTA.setRangeText('\t',NTA.selectionStart,NTA.selectionEnd,'end');NANO.modified=true;nMod();return;}
+  if(e.ctrlKey&&!e.altKey){const k=e.key.toLowerCase();
+    if(k==='o'){e.preventDefault();askName(false);}
+    else if(k==='s'){e.preventDefault();if(NANO.name){NFN.value=NANO.name;NANO.exitAfter=false;doWrite();}else askName(false);}
+    else if(k==='x'){e.preventDefault();exitNano();}
+    else if('gwktcrujl'.includes(k)&&k.length===1&&!(k==='c'&&NTA.selectionStart!==NTA.selectionEnd)){e.preventDefault();nStatus('[ Atajo no disponible en el simulador ]');}
+  }
+});
+NFN.addEventListener('keydown',e=>{
+  if(!NANO)return;
+  if(NANO.mode==='yn'){e.preventDefault();const k=e.key.toLowerCase();
+    if(k==='y'||k==='s'){askName(true);}
+    else if(k==='n'){closeNano();}
+    else if((e.ctrlKey&&k==='c')||k==='escape'){cancelPrompt();}
+    return;}
+  if(e.key==='Enter'){e.preventDefault();doWrite();}
+  else if((e.ctrlKey&&e.key.toLowerCase()==='c')||e.key==='Escape'){e.preventDefault();cancelPrompt();}
+});
+$('#nkeys').addEventListener('click',e=>{const d=e.target.closest('[data-k]');if(!d||!NANO)return;const k=d.dataset.k;
+  if(NANO.mode==='edit'){if(k==='^O')askName(false);else if(k==='^X')exitNano();else NTA.focus();}
+  else if(NANO.mode==='yn'){if(k==='Y')askName(true);else if(k==='N')closeNano();else if(k==='^C')cancelPrompt();}
+  else if(NANO.mode==='save'&&k==='^C')cancelPrompt();});
+
+/* =====================================================================
+   BOTONES
+   ===================================================================== */
+let resetArm=null;
+$('#btnReset').addEventListener('click',()=>{
+  const b=$('#btnReset');
+  if(!resetArm){b.textContent='¿Seguro? Pulsa otra vez';b.classList.add('warn');resetArm=setTimeout(()=>{b.textContent='Reiniciar bloque';b.classList.remove('warn');resetArm=null;},3000);return;}
+  clearTimeout(resetArm);resetArm=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');
+  state.b[RT.id]={log:[],vars:{},step:0};Object.keys(drafts).forEach(k=>{if(k.startsWith(RT.id+':'))delete drafts[k];});save();enterBlock(RT.id);
+});
+$('#btnDl').addEventListener('click',async()=>{
+  const d=new Date();let txt=`REGISTRO DE PRÁCTICA · ${TITLE}\nSimulador de terminal · Ubuntu Server\nGenerado: ${d.toLocaleString('es-ES')}\n(Registro de práctica: no es la entrega del ejercicio.)\n\n`;
+  const saveNow=NOW;
+  for(const B of BLOCKS){const p=progress(B);const s=state.b[B.id];
+    txt+=`${'='.repeat(70)}\nBLOQUE ${B.id} - ${B.name}   (${p.n}/${p.total} pasos)\n${'='.repeat(70)}\n`;
+    if(!s.log.length){txt+='(sin comandos)\n\n';continue;}
+    const rt=newRuntime(B.id);rt.headless=true;const sk=makeTextSink();NOW=s.t0||NOW;
+    try{await startShell(rt,{user:USER,login:true},makeIO(rt,sk));await replayLog(rt,s.log,sk);}catch(e){}
+    txt+=sk.tx+'\n';
+  }
+  NOW=saveNow;AS_ROOT=false;setActive(RT);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=LOGFILE;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+});
+
+/* =====================================================================
+   ARRANQUE Y API DE PRUEBAS
+   ===================================================================== */
+window.__SIM={
+  state:()=>{const B=BLOCK(RT.id);const st=B.steps[RT.step]||{};return{text:st.text||'',block:RT.id,step:RT.step,total:B.steps.length,cmd:st.cmd||null,input:st.input||null,reading:!!RT.reading,busy:RT.busy,vars:{...RT.vars},nano:!!NANO};},
+  enter:n=>enterBlock(n),
+};
+measure();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();
+  reportProgress();
+  enterBlock(state.cur||1);
+})();
+</script>
+</body>
+</html>

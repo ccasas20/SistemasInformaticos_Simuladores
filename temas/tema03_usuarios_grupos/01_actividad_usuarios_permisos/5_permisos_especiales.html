@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Actividad : Permisos especiales</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;--green:#4ec931;--blue:#4a90f0;--red:#ef4444;
+  --ok:#2ea043;--err:#c62828;
+  --ui:'Ubuntu',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--txt);font-family:var(--ui);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.logo{width:36px;height:36px;border-radius:8px;background:var(--orange);color:#fff;font:700 16px var(--mono);display:grid;place-items:center;flex:none}
+.ttl{min-width:0}
+.ttl b{display:block;font-size:15px;font-weight:500}
+.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;justify-content:center}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--txt);font:inherit;font-size:13px;cursor:pointer}
+.tab.active{border-color:var(--orange);background:rgba(233,84,32,.12)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#fff;font-size:12px;font-weight:700}
+.tab.done .n{background:var(--ok)}
+.tab .p{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px}
+.btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer}
+.btn:hover{border-color:var(--orange)}
+.btn.warn{background:var(--err);border-color:#ff8a80}
+button:focus-visible{outline:2px solid var(--orange2);outline-offset:2px}
+main{flex:1;min-height:0;padding:16px;display:flex}
+.win{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);position:relative;background:var(--term-bg)}
+.bar{height:36px;background:#2b2b2b;color:#ddd;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.dots{position:absolute;right:12px;top:11px;display:flex;gap:8px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#4a4a4a}
+.dots i:last-child{background:var(--orange)}
+.term{flex:1;min-height:0;overflow:auto;padding:12px 14px 140px;font:16px/1.28 var(--mono);color:var(--term-fg);cursor:text}
+#log div{white-space:pre-wrap;word-break:break-all;min-height:1.28em}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+#inline{display:flex;white-space:pre}
+#cmd{flex:1;min-width:20px;background:transparent;border:0;outline:0;color:var(--term-fg);font:inherit;padding:0;margin:0;caret-color:var(--term-fg)}
+#cmd.secret{color:transparent}
+#cmd::selection{background:#e95420aa}
+/* campos clicables de /etc/passwd */
+.cf .f{border-radius:3px}
+.cf.clickable .f{cursor:pointer;box-shadow:inset 0 -1px 0 rgba(233,84,32,.35)}
+.cf.clickable .f:hover{background:rgba(233,84,32,.35);box-shadow:0 0 0 1px var(--orange)}
+.cf .f.right{background:var(--ok);color:#fff;box-shadow:0 0 0 1px #6be27c}
+.cf .f.wrong{background:var(--err);color:#fff}
+/* guía */
+.guide{position:absolute;top:50px;right:16px;width:400px;max-width:calc(100% - 32px);background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;font-size:14px;line-height:1.45;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.guide.done{border-color:var(--ok)}
+.ghead{display:flex;align-items:center;gap:8px}
+.gblock{font-weight:500;flex:1;min-width:0}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#33231c;color:#ffb48f;border:1px solid #5a2f1d;white-space:nowrap}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.chip.ok{background:#16301d;color:#8fe3a0;border-color:#24502f}
+.gmin{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.gmin:hover{color:var(--txt)}
+.gstep{margin-top:10px;font-size:12.5px;color:var(--muted)}
+.prog{height:4px;background:#333;border-radius:4px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .prog i{background:var(--ok)}
+.gtext{margin-top:10px}
+.gtext code,.errc code{font-family:var(--mono);font-size:14.5px;background:#2a2a30;padding:0 4px;border-radius:4px}
+.glabel{margin-top:12px;font-size:11.5px;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.gcmd{margin-top:6px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;font:17px var(--mono);color:#eee;word-break:break-word}
+.gcmd::before{content:'$ ';color:#777}
+.gcmd.noprefix::before{content:''}
+.guide.min .gbody{display:none}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.gdone{margin-top:10px}
+.gdone h3{margin:0 0 6px;font-size:16px;color:#8fe3a0;font-weight:500}
+/* error */
+.errc{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 16px;font-size:14px;line-height:1.45;z-index:6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.errc.show{display:block;animation:shake .4s}
+.errc.info{background:#25476e;border-color:#6ea8ef}
+.errc b.t{display:block;font-size:15px;margin-bottom:4px}
+.errc .gcmd{border-left-color:#fff;margin-top:8px}
+.errc .kn{color:#fff;font-weight:700}
+.errc .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1;padding:4px}
+
+.dir{color:var(--blue);font-weight:700}.stk{background:#4ec931;color:#000}.exe{color:var(--green);font-weight:700}
+.oct{border-collapse:collapse;margin:8px 0;font-family:var(--mono);font-size:15px;width:100%;text-align:center}
+.oct td,.oct th{border:1px solid #3a3a42;padding:3px 6px}
+.oct th{font-family:var(--ui);font-size:12px;font-weight:500;color:var(--muted)}
+.oct .big{font-size:18px;color:#ffb48f;font-weight:700}
+.tbody{flex:1;min-height:0;position:relative;display:flex}
+.nano{position:absolute;inset:0;background:var(--term-bg);display:flex;flex-direction:column;font:16px/1.28 var(--mono);color:var(--term-fg);z-index:4}
+.nano[hidden]{display:none}
+.nbar{background:#d3d7cf;color:#000;display:flex;justify-content:space-between;padding:0 8px;white-space:pre;flex:none}
+#nta{flex:1;min-height:0;background:transparent;color:var(--term-fg);border:0;outline:0;resize:none;font:inherit;padding:2px 8px;caret-color:var(--term-fg)}
+.nstat{height:1.28em;text-align:center;white-space:pre;flex:none;padding:0 8px}
+.nstat span{background:#d3d7cf;color:#000}
+.nstat.prompt{text-align:left;background:#d3d7cf;color:#000}
+.nkeys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0 4px 4px;flex:none}
+.nkeys button{background:none;border:0;color:var(--term-fg);font:inherit;text-align:left;padding:0 4px;white-space:nowrap;overflow:hidden;cursor:pointer}
+.nkeys button b{background:#d3d7cf;color:#000;font-weight:400;margin-right:4px}
+.nkeys button.off{cursor:default;opacity:.75}
+.nkeys button:not(.off):hover{text-decoration:underline}
+.gnext{margin-top:12px}
+@media (max-width:820px){.nkeys{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+@media (prefers-reduced-motion:reduce){.errc.show{animation:none}.prog i{transition:none}}
+@media (max-width:820px){
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .lbl,.tab .p{display:none}
+  main{padding:8px}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-width:none;margin:10px;flex:none}
+  .term{font-size:15px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&gt;_</div>
+  <div class="ttl"><b>Actividad: Permisos especiales</b><span>Simulador de terminal · Ubuntu Server</span></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="actions"><button class="btn" id="reset">Reiniciar bloque</button></div>
+</header>
+<main>
+  <section class="win" aria-label="Terminal">
+    <div class="bar"><span id="wtitle">alumno@ubuntu-server: ~</span><div class="dots"><i></i><i></i><i></i></div></div>
+    <aside class="guide" id="guide"></aside>
+    <div class="tbody">
+    <div class="term" id="term">
+      <div id="log"></div>
+      <div id="inline"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Línea de comandos"></div>
+    </div>
+    <div class="nano" id="nano" hidden>
+      <div class="nbar"><span>  GNU nano 7.2</span><span id="nfile"></span><span id="nmod">        </span></div>
+      <textarea id="nta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Editor nano"></textarea>
+      <div class="nstat" id="nstat"></div>
+      <div class="nkeys" id="nkeys"></div>
+    </div>
+    </div>
+    <div class="errc" id="err" role="alert"><button class="x" id="errx" aria-label="Cerrar">×</button><div id="errbody"></div></div>
+  </section>
+</main>
+<script>
+(function(){
+'use strict';
+const STORE='simLinux_T4A1_especiales_v1';
+const P1='Comandos de clase',PR='Prueba con usuarios';
+const PASS={ana:'ana12345',luis:'luis1234'};
+const NANO_HELP='<br><small>Guarda con <b>Ctrl+O</b> y Enter, y sal con <b>Ctrl+X</b>. También puedes pulsar los atajos de la parte de abajo.</small>';
+function S(ph,t,cmd,o){return Object.assign({ph,t,cmd},o||{})}
+const SU=u=>({alts:['su -l '+u,'su --login '+u]});
+const BLOCKS=[
+ {id:1,name:'Sticky bit',
+  setup(C){
+    const d=C.srv.children.compartido=node('d',0o777,'root','root');
+    d.children['ana1.txt']=node('f',0o664,'ana','ana',{content:'Apuntes de ana (1)\n'});
+    d.children['ana2.txt']=node('f',0o664,'ana','ana',{content:'Apuntes de ana (2)\n'});
+  },
+  done:'Con el <b>sticky bit</b> (la <code>t</code> de <code>drwxrwxrwt</code>), en un directorio donde todos pueden escribir cada uno puede crear archivos y borrar <b>los suyos</b>, pero no los de los demás. Por eso lo lleva <code>/tmp</code>.',
+  steps:[
+   S(P1,'Entra en <code>/srv</code>, donde está la carpeta compartida.','cd /srv'),
+   S(P1,'<code>compartido</code> tiene permisos <code>rwxrwxrwx</code>: <b>cualquiera</b> puede entrar, crear y borrar archivos en ella.','ls -l'),
+   S(P1,'Dentro hay dos archivos de <code>ana</code>.','ls -l compartido',{alts:['ls -l /srv/compartido']}),
+   S(PR,'Entra como <code>luis</code> (contraseña <code>luis1234</code>).','su - luis',SU('luis')),
+   S(PR,'Entra en la carpeta compartida.','cd /srv/compartido'),
+   S(PR,'Intenta borrar un archivo de <code>ana</code>. Como el archivo no es tuyo, <b>rm</b> te pedirá confirmación: responde <code>y</code>.','rm ana1.txt',{confirm:true}),
+   S(PR,'Compruébalo: <code>luis</code> ha borrado un archivo de <code>ana</code>. Como la carpeta da <code>w</code> a todos, cualquiera puede borrar lo de los demás. Eso es un problema en una carpeta compartida.','ls -l'),
+   S(PR,'Cierra la sesión de <code>luis</code>.','exit',{alts:['logout']}),
+   S(P1,'El <b>sticky bit</b> lo arregla. Se activa con un dígito más <b>delante</b> de los tres de siempre: el <b>1</b>.<table class="oct"><tr><th>especial</th><th>dueño</th><th>grupo</th><th>otros</th></tr><tr><td class="big">1</td><td class="big">7</td><td class="big">7</td><td class="big">7</td></tr><tr><td>sticky</td><td>rwx</td><td>rwx</td><td>rwx</td></tr></table>Con letras también vale <code>chmod +t</code>. La carpeta es de <code>root</code>, así que necesitas <b>sudo</b>.','sudo chmod 1777 compartido',
+     {alts:['sudo chmod +t compartido','sudo chmod o+t compartido','sudo chmod a+t compartido','sudo chmod 1777 /srv/compartido','sudo chmod +t /srv/compartido']}),
+   S(P1,'Compruébalo: <code>drwxrwxrwt</code>. La <b>t</b> ocupa el lugar de la <code>x</code> de otros. Si otros no tuvieran <code>x</code>, saldría una <b>T</b> mayúscula.','ls -l'),
+   S(PR,'Vuelve a entrar como <code>luis</code>.','su - luis',SU('luis')),
+   S(PR,'Entra en la carpeta compartida.','cd /srv/compartido'),
+   S(PR,'Intenta borrar el otro archivo de <code>ana</code>. Responde <code>y</code> cuando pregunte: esta vez verás <code>Operation not permitted</code>.','rm ana2.txt',{confirm:true}),
+   S(PR,'La carpeta sigue dando <code>w</code> a todos, así que <code>luis</code> sí puede crear sus propios archivos.','touch luis.txt'),
+   S(PR,'Y también borrar los <b>suyos</b>.','rm luis.txt'),
+   S(PR,'Compruébalo: <code>ana2.txt</code> sigue ahí.','ls -l'),
+   S(PR,'Cierra la sesión de <code>luis</code>.','exit',{alts:['logout']})
+  ]},
+ {id:2,name:'SGID en directorios',
+  setup(C){C.srv.children.proyecto=node('d',0o770,'root','equipo')},
+  done:'Con el <b>SGID</b> (la <code>s</code> de <code>drwxrws---</code>), todo lo que se crea dentro del directorio pertenece a <b>su grupo</b> (<code>equipo</code>) y no al grupo principal de quien lo crea. Así todo el grupo puede trabajar con los archivos. Los subdirectorios heredan además el propio SGID.',
+  steps:[
+   S(P1,'Entra en <code>/srv</code>.','cd /srv'),
+   S(P1,'<code>proyecto</code> es del grupo <code>equipo</code> y tiene <code>rwxrwx---</code>: solo el dueño y el grupo pueden usarlo.','ls -l'),
+   S(P1,'<code>ana</code> tiene su propio grupo principal (<code>ana</code>) y, además, <code>equipo</code> como grupo secundario. <code>luis</code> está igual.','id ana'),
+   S(PR,'Entra como <code>ana</code> (contraseña <code>ana12345</code>).','su - ana',SU('ana')),
+   S(PR,'Entra en el directorio del proyecto.','cd /srv/proyecto'),
+   S(PR,'Crea un archivo.','touch plan.txt'),
+   S(PR,'Fíjate en el grupo de <code>plan.txt</code>: es <code>ana</code>, su grupo principal, no <code>equipo</code>. Para <code>luis</code> el archivo será de «otros» y solo podrá leerlo (<code>r--</code>).','ls -l'),
+   S(PR,'Cierra la sesión de <code>ana</code>.','exit',{alts:['logout']}),
+   S(P1,'El <b>SGID</b> hace que lo que se cree dentro herede el grupo del directorio. El dígito especial suma igual que <code>rwx</code>:<table class="oct"><tr><th>SUID</th><th>SGID</th><th>sticky</th></tr><tr><td class="big">4</td><td class="big">2</td><td class="big">1</td></tr></table>Así, <code>2770</code> = SGID + <code>rwxrwx---</code>. Con letras también vale <code>chmod g+s</code>.','sudo chmod 2770 proyecto',
+     {alts:['sudo chmod g+s proyecto','sudo chmod 2770 /srv/proyecto','sudo chmod g+s /srv/proyecto']}),
+   S(P1,'Compruébalo: <code>drwxrws---</code>. La <b>s</b> ocupa el lugar de la <code>x</code> del grupo. Si el grupo no tuviera <code>x</code>, saldría una <b>S</b> mayúscula.','ls -l'),
+   S(PR,'Vuelve a entrar como <code>ana</code>.','su - ana',SU('ana')),
+   S(PR,'Entra en el directorio del proyecto.','cd /srv/proyecto'),
+   S(PR,'Crea otro archivo.','touch tareas.txt'),
+   S(PR,'Compara: <code>tareas.txt</code> ya es del grupo <code>equipo</code>. <code>plan.txt</code> sigue siendo de <code>ana</code>: el SGID solo afecta a lo que se crea a partir de ahora.','ls -l'),
+   S(PR,'Crea también un subdirectorio.','mkdir docs'),
+   S(PR,'<code>docs</code> es de <code>equipo</code> y además ha heredado la <b>s</b>: lo que se cree dentro también será del grupo.','ls -l'),
+   S(PR,'Cierra la sesión de <code>ana</code>.','exit',{alts:['logout']}),
+   S(PR,'Entra como <code>luis</code> (contraseña <code>luis1234</code>).','su - luis',SU('luis')),
+   S(PR,'Entra en el directorio del proyecto.','cd /srv/proyecto'),
+   S(PR,'Abre <code>plan.txt</code>. Para <code>luis</code> es de «otros» (<code>r--</code>): nano lo muestra pero avisa de que no se puede escribir. Sal con <b>Ctrl+X</b>.','nano plan.txt',{nano:'exit'}),
+   S(PR,'Ahora abre <code>tareas.txt</code>. Es del grupo <code>equipo</code> y el grupo tiene <code>rw-</code>, así que <code>luis</code> puede editarlo. Añade una línea con lo que quieras.'+NANO_HELP,'nano tareas.txt',{nano:'edit'}),
+   S(PR,'Comprueba que el cambio se ha guardado.','cat tareas.txt'),
+   S(PR,'Cierra la sesión de <code>luis</code>.','exit',{alts:['logout']})
+  ]}
+];
+
+/* ---------- Usuarios y sistema de archivos ---------- */
+const USERS={root:{uid:0,gid:'root',home:'/root'},alumno:{uid:1000,gid:'alumno',home:'/home/alumno'},ana:{uid:1003,gid:'ana',home:'/home/ana'},luis:{uid:1004,gid:'luis',home:'/home/luis'}};
+const GROUPS={root:{gid:0,m:[]},sudo:{gid:27,m:['alumno']},users:{gid:100,m:['alumno']},alumno:{gid:1000,m:[]},ana:{gid:1003,m:[]},luis:{gid:1004,m:[]},equipo:{gid:1010,m:['ana','luis']}};
+const NOW=new Date(),YEST=new Date(NOW.getTime()-86400000*1.3);
+const node=(type,mode,owner,group,extra)=>Object.assign({type,mode,owner,group,mtime:YEST},type==='d'?{children:{}}:{content:''},extra||{});
+let fs,cwd,user,stack;
+function freshFS(B){
+  const root=node('d',0o755,'root','root'),C=root.children;
+  C.home=node('d',0o755,'root','root');
+  for(const u of ['alumno','ana','luis']){const d=C.home.children[u]=node('d',0o750,u,u);d.children['.bashrc']=node('f',0o644,u,u,{content:'# ~/.bashrc\n'})}
+  C.srv=node('d',0o755,'root','root');C.etc=node('d',0o755,'root','root');C.tmp=node('d',0o1777,'root','root');
+  B.setup(C);return root;
+}
+const inGroup=(u,g)=>USERS[u].gid===g||(GROUPS[g]&&GROUPS[g].m.includes(u));
+function can(n,bit,u){u=u||user;if(u==='root')return true;const sh=n.owner===u?6:inGroup(u,n.group)?3:0;return (n.mode>>sh&bit)!==0}
+const R=4,W=2,X=1;
+function split(path,u){
+  path=path.replace(/\/+$/,'')||path;let parts;
+  if(path==='~'||path.startsWith('~/'))parts=[...USERS[u].home.split('/').filter(Boolean),...path.slice(2).split('/')];
+  else if(path.startsWith('/'))parts=path.split('/');
+  else parts=[...cwd,...path.split('/')];
+  const out=[];for(const p of parts){if(!p||p==='.')continue;if(p==='..')out.pop();else out.push(p)}
+  return out;
+}
+function walk(path,u){
+  u=u||user;const abs=split(path,u);let n=fs,parent=null,name='';
+  for(let i=0;i<abs.length;i++){
+    if(n.type!=='d')return {err:'ENOTDIR'};
+    if(!can(n,X,u))return {err:'EACCES'};
+    parent=n;name=abs[i];n=n.children[abs[i]];
+    if(!n)return i===abs.length-1?{node:null,parent,name,abs}:{err:'ENOENT'};
+  }
+  return {node:n,parent,name,abs};
+}
+function mstr(n){
+  const b=k=>n.mode>>k&7;let s=n.type==='d'?'d':'-';
+  const trip=(k,sp,ch)=>{const v=b(k);return (v&4?'r':'-')+(v&2?'w':'-')+(sp?(v&1?ch:ch.toUpperCase()):(v&1?'x':'-'))};
+  return s+trip(6,n.mode&0o4000,'s')+trip(3,n.mode&0o2000,'s')+trip(0,n.mode&0o1000,'t');
+}
+const size=n=>n.type==='d'?4096:new TextEncoder().encode(n.content).length;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=x=>String(x).padStart(2,'0');
+const lsdate=d=>MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2,' ')+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());
+const datestr=d=>DAY[d.getUTCDay()]+' '+MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2,' ')+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+':'+p2(d.getUTCSeconds())+' UTC '+d.getUTCFullYear();
+function cname(nm,n){
+  let c=n.type==='d'?((n.mode&0o1000)&&(n.mode&0o002)?'stk':'dir'):(n.mode&0o111?'exe':'');
+  return c?'<span class="'+c+'">'+h(nm)+'</span>':h(nm);
+}
+const links=n=>n.type==='d'?2+Object.values(n.children).filter(c=>c.type==='d').length:1;
+
+/* ---------- Utilidades e interfaz básica ---------- */
+function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const $=id=>document.getElementById(id);
+const term=$('term'),logEl=$('log'),inp=$('cmd'),guide=$('guide'),errEl=$('err');
+function cwdStr(){const p='/'+cwd.join('/'),hm=USERS[user].home;return p===hm?'~':p.startsWith(hm+'/')?'~'+p.slice(hm.length):p}
+function ps1(){return '<span class="pu">'+user+'@ubuntu-server</span>:<span class="pp">'+h(cwdStr())+'</span>$ '}
+let pend=null;
+function setPrompt(){$('prompt').innerHTML=pend?h(pend.text):ps1();$('wtitle').textContent=user+'@ubuntu-server: '+cwdStr()}
+
+/* ---------- Forma canónica ---------- */
+function tokenize(s){
+  s=s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const out=[];let cur='',q=null,has=false;
+  for(const ch of s){
+    if(q){if(ch===q)q=null;else cur+=ch;continue}
+    if(ch==='"'||ch==="'"){q=ch;has=true;continue}
+    if(/\s/.test(ch)){if(cur||has){out.push(cur);cur='';has=false}continue}
+    cur+=ch;
+  }
+  if(cur||has)out.push(cur);return out;
+}
+function canon(str){
+  const t=tokenize(str),r={pre:[],cmd:'',opts:[],pos:[]};let i=0;
+  while(t[i]==='sudo'){r.pre.push('sudo');i++}
+  r.cmd=t[i++]||'';
+  for(;i<t.length;i++){
+    const a=t[i];
+    if(a==='-'&&r.cmd==='su'){r.opts.push('-l');continue}
+    if(a==='--login'&&r.cmd==='su'){r.opts.push('-l');continue}
+    if(a.startsWith('--')&&a.length>2)r.opts.push(a);
+    else if(a.length>1&&a[0]==='-')for(const c of a.slice(1))r.opts.push('-'+c);
+    else r.pos.push(a.length>1?a.replace(/^\.\/(?=.)/,'').replace(/\/+$/,''):a);
+  }
+  r.opts=[...new Set(r.opts)].sort();return r;
+}
+const key=c=>c.pre.join()+'|'+c.cmd+'|'+c.opts.join(' ')+'|'+c.pos.join('\u0001');
+function matches(S,raw){const k=key(canon(raw));return [S.cmd,...(S.alts||[])].some(p=>key(canon(p))===k)}
+
+/* ---------- Estado ---------- */
+let st;
+function blank(){const b={};BLOCKS.forEach(B=>b[B.id]={log:[]});return {cur:1,b}}
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return BLOCKS.map(B=>{const n=Math.min(((st.b[B.id]||{}).log||[]).length,B.steps.length);return{id:B.id,name:B.name,step:n,total:B.steps.length,done:n>=B.steps.length};});}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function load(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)));if(s&&s.b&&BLOCKS.every(B=>s.b[B.id]&&Array.isArray(s.b[B.id].log)))return s}catch(e){}return blank()}
+function save(){simStore(JSON.stringify(st));simReport()}
+const BB=()=>BLOCKS.find(B=>B.id===st.cur),BS=()=>st.b[st.cur],stepIdx=()=>BS().log.length;
+
+/* ---------- Salida ---------- */
+function line(text){const d=document.createElement('div');d.textContent=text;logEl.appendChild(d);return d}
+function lineHTML(html){const d=document.createElement('div');d.innerHTML=html;logEl.appendChild(d);return d}
+function echo(cmd){lineHTML(ps1()+h(cmd))}
+function scroll(){term.scrollTop=term.scrollHeight}
+function banner(){
+  line(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of ${datestr(NOW)}
+
+  System load:  0.08               Processes:               112
+  Usage of /:   23.4% of 18.53GB   Users logged in:         1
+  Memory usage: 12%                IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Last login: ${datestr(YEST).replace(' UTC','')} from 10.0.2.2`);
+}
+
+/* ---------- Preguntas de contraseña ---------- */
+let replayAns=null;
+class Abort extends Error{}
+function ask(text,hint){
+  if(replayAns){line(text);return Promise.resolve(replayAns.shift()??'')}
+  return new Promise((res,rej)=>{pend={text,hint,res,rej};inp.value='';if(hint&&hint.secret)inp.classList.add('secret');setPrompt();renderGuide();inp.focus({preventScroll:true});scroll()});
+}
+function endAsk(){pend=null;inp.classList.remove('secret');inp.value='';setPrompt();renderGuide()}
+
+/* ---------- Comandos ---------- */
+const deny=w=>w.err==='EACCES';
+function lsLong(entries){
+  const rows=entries.map(([nm,n])=>[mstr(n),String(links(n)),n.owner,n.group,String(size(n)),lsdate(n.mtime),cname(nm,n)]);
+  const w=[1,2,3,4].map(k=>Math.max(0,...rows.map(r=>r[k].length)));
+  return rows.map(r=>r[0]+' '+r[1].padStart(w[0])+' '+r[2].padEnd(w[1])+' '+r[3].padEnd(w[2])+' '+r[4].padStart(w[3])+' '+r[5]+' '+r[6]).join('\n');
+}
+function newNode(w,type,as){
+  const pg=w.parent.mode&0o2000;
+  let mode=type==='d'?0o775:0o664;if(type==='d'&&pg)mode|=0o2000;
+  const n=w.parent.children[w.name]=node(type,mode,as,pg?w.parent.group:USERS[as].gid,{mtime:new Date()});
+  w.parent.mtime=new Date();return n;
+}
+const YES=/^\s*(y|yes|s|si|sí)\s*$/i;
+async function exec(raw,ans,S){
+  const c=canon(raw);const as=c.pre.length?'root':user;const P=c.pos;
+  switch(c.cmd){
+  case 'ls':{
+    const L=c.opts.includes('-l'),target=P[0]||'.',w=walk(target,as);
+    if(w.err||!w.node){line("ls: cannot access '"+target+"': "+(deny(w)?'Permission denied':'No such file or directory'));return true}
+    const n=w.node;
+    if(n.type==='f'){lineHTML(L?lsLong([[target,n]]):cname(target,n));return true}
+    if(!can(n,R,as)){line("ls: cannot open directory '"+target+"': Permission denied");return true}
+    const ents=Object.entries(n.children).filter(([k])=>!k.startsWith('.')).sort((a,b)=>a[0].localeCompare(b[0]));
+    if(!L){if(ents.length)lineHTML(ents.map(([k,v])=>cname(k,v)).join('  '));return true}
+    line('total '+ents.reduce((s,[,v])=>s+(v.type==='d'||size(v)>0?4:0),0));if(ents.length)lineHTML(lsLong(ents));return true}
+  case 'cd':{
+    const p=P[0]||'~',w=walk(p,as);
+    if(w.err||!w.node){line('-bash: cd: '+p+': '+(deny(w)?'Permission denied':'No such file or directory'));return true}
+    if(w.node.type!=='d'){line('-bash: cd: '+p+': Not a directory');return true}
+    if(!can(w.node,X,as)){line('-bash: cd: '+p+': Permission denied');return true}
+    cwd=w.abs;setPrompt();return true}
+  case 'id':{
+    const u=P[0]||user,U=USERS[u];
+    const gs=[U.gid,...Object.keys(GROUPS).filter(g=>g!==U.gid&&GROUPS[g].m.includes(u)).sort((a,b)=>GROUPS[a].gid-GROUPS[b].gid)];
+    line('uid='+U.uid+'('+u+') gid='+GROUPS[U.gid].gid+'('+U.gid+') groups='+gs.map(g=>GROUPS[g].gid+'('+g+')').join(','));return true}
+  case 'chmod':{
+    const [m,p]=P,w=walk(p,as);
+    if(w.err||!w.node){line("chmod: cannot access '"+p+"': "+(deny(w)?'Permission denied':'No such file or directory'));return true}
+    const n=w.node;
+    if(as!=='root'&&n.owner!==as){line("chmod: changing permissions of '"+p+"': Operation not permitted");return true}
+    if(/^[0-7]{3,4}$/.test(m)){n.mode=parseInt(m,8);return true}
+    for(const part of m.split(',')){
+      const r=/^([ugoa]*)([+\-=])([rwxst]*)$/.exec(part);if(!r)continue;
+      const who=r[1].replace(/a/g,'ugo')||'ugo';let bits=0;
+      for(const ch of who){const sh=ch==='u'?6:ch==='g'?3:0;
+        for(const q of r[3]){if(q==='r')bits|=4<<sh;if(q==='w')bits|=2<<sh;if(q==='x')bits|=1<<sh;if(q==='s'&&ch==='u')bits|=0o4000;if(q==='s'&&ch==='g')bits|=0o2000}}
+      if(r[3].includes('t'))bits|=0o1000;
+      if(r[2]==='+')n.mode|=bits;else if(r[2]==='-')n.mode&=~bits;else n.mode=bits;
+    }
+    return true}
+  case 'touch':case 'mkdir':{
+    for(const p of P){const w=walk(p,as);
+      const verb=c.cmd==='touch'?"touch: cannot touch '":"mkdir: cannot create directory ‘";const end=c.cmd==='touch'?"'":'’';
+      if(w.err){line(verb+p+end+': '+(deny(w)?'Permission denied':'No such file or directory'));continue}
+      if(w.node){if(c.cmd==='touch')w.node.mtime=new Date();else line(verb+p+end+': File exists');continue}
+      if(!can(w.parent,W,as)){line(verb+p+end+': Permission denied');continue}
+      newNode(w,c.cmd==='touch'?'f':'d',as);}
+    return true}
+  case 'rm':{
+    const p=P[0],w=walk(p,as);
+    if(w.err||!w.node){line("rm: cannot remove '"+p+"': "+(deny(w)?'Permission denied':'No such file or directory'));return true}
+    if(w.node.type==='d'){line("rm: cannot remove '"+p+"': Is a directory");return true}
+    if(as!=='root'&&!c.opts.includes('-f')&&!can(w.node,W,as)){
+      const a=await ask("rm: remove write-protected regular "+(size(w.node)?'':'empty ')+"file '"+p+"'? ",{label:'RESPONDE A LA PREGUNTA',box:'y',plain:true});ans.push(a);
+      if(!YES.test(a)){if(S&&S.confirm){showErr('✗ Responde y','Para ver qué pasa al intentar borrarlo, tienes que confirmar con <code>y</code>. Vuelve a escribir el comando.');return false}return true}
+    }
+    if(!can(w.parent,W,as)){line("rm: cannot remove '"+p+"': Permission denied");return true}
+    if((w.parent.mode&0o1000)&&as!=='root'&&as!==w.node.owner&&as!==w.parent.owner){line("rm: cannot remove '"+p+"': Operation not permitted");return true}
+    delete w.parent.children[w.name];w.parent.mtime=new Date();return true}
+  case 'cat':{
+    for(const p of P){const w=walk(p,as);
+      if(w.err||!w.node){line('cat: '+p+': '+(deny(w)?'Permission denied':'No such file or directory'));continue}
+      if(w.node.type==='d'){line('cat: '+p+': Is a directory');continue}
+      if(!can(w.node,R,as)){line('cat: '+p+': Permission denied');continue}
+      if(w.node.content)line(w.node.content.replace(/\n$/,''));}
+    return true}
+  case 'su':{
+    const u=P[0];
+    const p=await ask('Password: ',{label:'ESCRIBE LA CONTRASEÑA DE '+u.toUpperCase(),box:PASS[u],secret:true});ans.push(p);
+    if(p!==PASS[u]){line('su: Authentication failure');showErr('✗ Contraseña incorrecta','La contraseña de <code>'+h(u)+'</code> es <code>'+h(PASS[u])+'</code>. Vuelve a escribir el comando.');return false}
+    stack.push({user,cwd});user=u;cwd=USERS[u].home.split('/').filter(Boolean);setPrompt();return true}
+  case 'exit':case 'logout':{line('logout');const s=stack.pop();if(s){user=s.user;cwd=s.cwd}setPrompt();return true}
+  }
+  return true;
+}
+
+/* ---------- nano ---------- */
+const nanoEl=$('nano'),nta=$('nta'),nstat=$('nstat'),nkeys=$('nkeys');
+let N=null;
+const KEYS_EDIT=[['^G','Help'],['^O','Write Out','w'],['^W','Where Is'],['^K','Cut'],['^T','Execute'],['^C','Location'],['^X','Exit','x'],['^R','Read File'],['^\\','Replace'],['^U','Paste'],['^J','Justify'],['^/','Go To Line']];
+const KEYS_ASK=[[' Y','Yes','y'],[' N','No','n'],['^C','Cancel','c']];
+const KEYS_WRITE=[['↵','Confirmar','enter'],['^C','Cancel','c']];
+function nkeysRender(set){nkeys.innerHTML=set.map(([k,l,a])=>'<button type="button" class="'+(a?'':'off')+'" '+(a?'data-a="'+a+'"':'tabindex="-1"')+'><b>'+h(k)+'</b>'+h(l)+'</button>').join('')}
+nkeys.addEventListener('mousedown',e=>e.preventDefault());
+nkeys.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nanoAct(b.dataset.a)});
+function nmsg(t){nstat.className='nstat';nstat.innerHTML=t?'<span>[ '+h(t)+' ]</span>':''}
+function nanoOpen(path,onExit){
+  const w=walk(path);const n=w.node;
+  N={path,node:n,parent:w.parent,name:w.name,mode:'edit',modified:false,onExit,after:false};
+  let msg='';
+  if(n&&!can(n,R)){nta.value='';msg='Error reading '+path+': Permission denied'}
+  else if(n){nta.value=n.content.replace(/\n$/,'');if(!can(n,W))msg="File '"+path+"' is unwritable"}
+  else{nta.value='';msg='New File'}
+  $('nfile').textContent=path;$('nmod').textContent='        ';
+  nanoEl.hidden=false;nta.readOnly=false;nmsg(msg);nkeysRender(KEYS_EDIT);
+  nta.focus();nta.setSelectionRange(0,0);nta.scrollTop=0;renderGuide();
+}
+function nanoWrite(){
+  const n=N.node;
+  if(n?!can(n,W):!can(N.parent,W)){N.mode='edit';nta.readOnly=false;nmsg('Error writing '+N.path+': Permission denied');nkeysRender(KEYS_EDIT);return false}
+  const txt=nta.value.endsWith('\n')||nta.value===''?nta.value:nta.value+'\n';
+  if(n){n.content=txt;n.mtime=new Date()}else{N.node=N.parent.children[N.name]=node('f',0o664,user,USERS[user].gid,{content:txt,mtime:new Date()})}
+  N.modified=false;$('nmod').textContent='        ';
+  const lines=txt===''?0:txt.split('\n').length-1;
+  N.mode='edit';nta.readOnly=false;nmsg('Wrote '+lines+' line'+(lines===1?'':'s'));nkeysRender(KEYS_EDIT);return true;
+}
+function nanoClose(){const cb=N.onExit;N=null;nanoEl.hidden=true;inp.focus({preventScroll:true});cb()}
+function prompt(t,keys){nta.readOnly=true;nstat.className='nstat prompt';nstat.textContent=t;nkeysRender(keys)}
+function nanoAct(a){
+  if(!N)return;
+  if(N.mode==='edit'){
+    if(a==='w'){N.mode='write';N.after=false;prompt('File Name to Write: '+N.path,KEYS_WRITE)}
+    else if(a==='x'){if(N.modified){N.mode='ask';prompt('Save modified buffer? ',KEYS_ASK)}else nanoClose()}
+  }else if(N.mode==='ask'){
+    if(a==='y'){N.mode='write';N.after=true;prompt('File Name to Write: '+N.path,KEYS_WRITE)}
+    else if(a==='n')nanoClose();
+    else if(a==='c'){N.mode='edit';nta.readOnly=false;nmsg('Cancelled');nkeysRender(KEYS_EDIT)}
+  }else if(N.mode==='write'){
+    if(a==='enter'){const ok=nanoWrite();if(ok&&N.after)nanoClose()}
+    else if(a==='c'){N.mode='edit';nta.readOnly=false;nmsg('Cancelled');nkeysRender(KEYS_EDIT)}
+  }
+  if(N)nta.focus();
+}
+nta.addEventListener('input',()=>{if(N&&N.mode==='edit'&&!N.modified){N.modified=true;$('nmod').textContent='Modified'}});
+nta.addEventListener('keydown',e=>{
+  if(!N)return;const k=e.key.toLowerCase();
+  if(e.ctrlKey&&(k==='o'||k==='x'||k==='c'||k==='s')){e.preventDefault();nanoAct(k==='o'||k==='s'?'w':k);return}
+  if(N.mode==='ask'){e.preventDefault();if(k==='y'||k==='s')nanoAct('y');else if(k==='n')nanoAct('n');return}
+  if(N.mode==='write'){e.preventDefault();if(e.key==='Enter')nanoAct('enter');return}
+  if(e.key==='Tab'){e.preventDefault();document.execCommand('insertText',false,'\t')}
+});
+
+/* ---------- Guía y pestañas ---------- */
+function renderTabs(){
+  $('tabs').innerHTML=BLOCKS.map(B=>{const n=st.b[B.id].log.length,tot=B.steps.length,done=n>=tot;
+    return '<button class="tab'+(B.id===st.cur?' active':'')+(done?' done':'')+'" type="button" data-b="'+B.id+'"><span class="n">'+(done?'✓':B.id)+'</span><span class="lbl">'+B.id+' - '+B.name+'</span><span class="p">'+n+'/'+tot+'</span></button>'}).join('');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b&&+b.dataset.b!==st.cur&&!N&&!pend&&!busy){st.cur=+b.dataset.b;save();boot()}});
+let minimized=false;
+function renderGuide(){
+  const B=BB(),n=stepIdx(),tot=B.steps.length,done=n>=tot;
+  guide.classList.toggle('done',done);guide.classList.toggle('min',minimized);
+  let body,chip;
+  if(done){
+    chip='<span class="chip ok">Completado</span>';
+    const nx=BLOCKS.find(x=>x.id===B.id+1);
+    body='<div class="gstep">Paso '+tot+' de '+tot+'</div><div class="prog"><i style="width:100%"></i></div><div class="gdone"><h3>¡Bloque completado!</h3>'+B.done+'</div>'+
+      (nx?'<button class="btn gnext" id="gnext">Ir al bloque '+nx.id+': '+nx.name+'</button>':'');
+  }else{
+    const S=B.steps[n];
+    chip='<span class="chip'+(S.ph===PR?' pr':'')+'">'+S.ph+'</span>';
+    let task;
+    if(pend&&pend.hint)task='<div class="glabel">'+pend.hint.label+'</div><div class="gcmd noprefix">'+h(pend.hint.box)+'</div>'+(pend.hint.secret?'<div class="gtext"><small>No se verá mientras la escribes.</small></div>':'');
+    else if(N)task='<div class="glabel">ESTÁS EN NANO</div><div class="gcmd noprefix">'+(S.nano==='edit'?'Añade una línea, guarda (Ctrl+O, Enter) y sal (Ctrl+X)':'Sal con Ctrl+X')+'</div>';
+    else task='<div class="glabel">ESCRIBE ESTE COMANDO</div><div class="gcmd">'+h(S.cmd)+'</div>';
+    body='<div class="gstep">Paso '+(n+1)+' de '+tot+'</div><div class="prog"><i style="width:'+(n/tot*100)+'%"></i></div><div class="gtext">'+S.t+'</div>'+task;
+  }
+  guide.innerHTML='<div class="ghead"><span class="gblock">'+B.id+' - '+B.name+'</span>'+chip+'<button class="gmin" id="gmin" aria-label="'+(minimized?'Mostrar guía':'Minimizar guía')+'">'+(minimized?'+':'–')+'</button></div><div class="gbody">'+body+'</div>';
+  $('gmin').onclick=()=>{minimized=!minimized;renderGuide()};
+  const g=$('gnext');if(g)g.onclick=()=>{st.cur=B.id+1;save();boot()};
+}
+
+/* ---------- Errores ---------- */
+let errT=null;
+function showErr(title,html,info){
+  $('errbody').innerHTML='<b class="t">'+title+'</b>'+html;
+  errEl.classList.remove('show','info');void errEl.offsetWidth;
+  errEl.classList.add('show');if(info)errEl.classList.add('info');
+  clearTimeout(errT);errT=setTimeout(hideErr,7000);
+}
+function hideErr(){errEl.classList.remove('show');clearTimeout(errT)}
+$('errx').onclick=hideErr;
+
+/* ---------- Envío ---------- */
+const hist=[];let hpos=0,busy=false;
+async function submit(){
+  if(pend){const v=inp.value,p=pend;if(p.hint&&p.hint.secret)line(p.text);else line(p.text+v);endAsk();hideErr();p.res(v);scroll();return}
+  if(busy||N)return;
+  const raw=inp.value;hideErr();
+  if(raw.trim()===''){echo(raw);inp.value='';scroll();return}
+  hist.push(raw);hpos=hist.length;
+  if(raw.trim()==='clear'){logEl.innerHTML='';inp.value='';return}
+  const B=BB(),n=stepIdx();
+  if(n>=B.steps.length){showErr('Bloque completado','Este bloque ya está completado. Pasa al siguiente o pulsa <b>Reiniciar bloque</b> para repetirlo.',true);inp.select();return}
+  const S=B.steps[n];
+  if(!matches(S,raw)){showErr('✗ Comando incorrecto','Ajústate al comando que indica la interfaz:<div class="gcmd">'+h(S.cmd)+'</div>');inp.select();return}
+  echo(raw);inp.value='';
+  if(S.nano){
+    const path=canon(raw).pos[0],before=walk(path).node.content;
+    nanoOpen(path,()=>{
+      const now=walk(path).node.content;
+      if(S.nano==='edit'&&now===before){showErr('✗ No se ha guardado ningún cambio','Vuelve a abrir el archivo, añade una línea y guarda con <b>Ctrl+O</b> antes de salir.<div class="gcmd">'+h(S.cmd)+'</div>');renderGuide();scroll();return}
+      BS().log.push({c:raw,f:S.nano==='edit'?now:null});save();renderTabs();renderGuide();scroll();
+    });
+    return;
+  }
+  busy=true;scroll();const ans=[];let ok=false;
+  try{ok=await exec(raw,ans,S)}catch(e){if(!(e instanceof Abort))throw e}
+  busy=false;
+  if(ok){BS().log.push({c:raw,a:ans});save()}
+  renderTabs();renderGuide();scroll();
+}
+
+/* ---------- Teclado y autocompletado ---------- */
+let lastTab=0;
+function complete(){
+  const v=inp.value,pos=inp.selectionStart,before=v.slice(0,pos);
+  const word=/(\S*)$/.exec(before)[1];
+  if(before.trim()===word)return;
+  const k=word.lastIndexOf('/'),dirp=k<0?'.':(word.slice(0,k)||'/'),pre=word.slice(k+1);
+  const as=/^\s*sudo\s/.test(v)?'root':user;
+  const w=walk(dirp,as);if(!w.node||w.node.type!=='d'||!can(w.node,R,as))return;
+  const opts=Object.keys(w.node.children).filter(x=>x.startsWith(pre)&&(pre.startsWith('.')||!x.startsWith('.'))).sort();if(!opts.length)return;
+  const isDir=x=>w.node.children[x].type==='d';
+  let add;
+  if(opts.length===1)add=opts[0].slice(pre.length)+(isDir(opts[0])?'/':' ');
+  else{let cp=opts[0];for(const o of opts)while(!o.startsWith(cp))cp=cp.slice(0,-1);add=cp.slice(pre.length);
+    if(!add&&Date.now()-lastTab<600){echo(v);line(opts.map(o=>o+(isDir(o)?'/':'')).join('  '));scroll()}}
+  lastTab=Date.now();inp.value=before+add+v.slice(pos);const q=pos+add.length;inp.setSelectionRange(q,q);
+}
+inp.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'&&e.key!=='Shift'&&!pend)hideErr();
+  if(e.key==='Enter'){e.preventDefault();submit()}
+  else if(e.ctrlKey&&(e.key==='c'||e.key==='C')&&!inp.value.slice(inp.selectionStart,inp.selectionEnd)){
+    e.preventDefault();
+    if(pend){const p=pend;line(p.text+'^C');endAsk();p.rej(new Abort())}else{echo(inp.value+'^C');inp.value=''}
+    scroll();
+  }
+  else if(pend){if(['Tab','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault()}
+  else if(e.key==='Tab'){e.preventDefault();complete()}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(hpos>0){hpos--;inp.value=hist[hpos]}}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(hpos<hist.length-1){hpos++;inp.value=hist[hpos]}else{hpos=hist.length;inp.value=''}}
+  else if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();logEl.innerHTML=''}
+});
+term.addEventListener('click',()=>{if(!window.getSelection().toString())inp.focus({preventScroll:true})});
+
+/* ---------- Reinicio y arranque ---------- */
+let armed=null;const rb=$('reset');
+rb.onclick=()=>{
+  if(!armed){rb.textContent='¿Seguro? Pulsa otra vez';rb.classList.add('warn');armed=setTimeout(()=>{armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn')},3000);return}
+  clearTimeout(armed);armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn');
+  if(pend){const p=pend;endAsk();p.rej(new Abort())}
+  if(N){N=null;nanoEl.hidden=true}
+  busy=false;st.b[st.cur]={log:[]};save();boot();
+};
+async function boot(){
+  const B=BB();fs=freshFS(B);user='alumno';cwd=['home','alumno'];stack=[];pend=null;logEl.innerHTML='';hideErr();banner();setPrompt();
+  const log=BS().log;BS().log=[];
+  for(const en of log){
+    const S=B.steps[BS().log.length];if(!S||!matches(S,en.c))break;
+    echo(en.c);
+    if(S.nano){if(en.f!=null){const w=walk(canon(en.c).pos[0]);if(!w.node)break;w.node.content=en.f;w.node.mtime=new Date()}}
+    else{replayAns=[...(en.a||[])];const ok=await exec(en.c,[],S);replayAns=null;hideErr();if(!ok)break}
+    BS().log.push(en);
+  }
+  save();setPrompt();renderTabs();renderGuide();scroll();inp.focus({preventScroll:true});
+}
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  st=load();await boot();reportProgress();
+})();
+
+window.__SIM={state:()=>({block:st.cur,step:stepIdx(),total:BB().steps.length,cmd:BB().steps[stepIdx()]?.cmd,user,cwd:'/'+cwd.join('/'),nano:!!N,pending:pend?pend.text:null}),enter:n=>{st.cur=n;save();boot()}};
+})();
+</script>
+</body>
+</html>

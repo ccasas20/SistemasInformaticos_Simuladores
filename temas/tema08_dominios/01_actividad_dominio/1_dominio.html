@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<title>Active Directory · 1. Qué es un dominio</title>
+<!-- SIM:HOST_SLOT -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a; --panel:#1f1f24; --line:#2e2e35;
+  --txt:#e8e8ea;  --muted:#9a9aa3;
+  --orange:#E95420; --orange2:#ff7a45;
+  --green:#4ec931; --blue:#4a90f0; --cyan:#34c6d9; --red:#ef4444;
+  --ok:#2ea043; --err:#c62828;
+  --amber:#e5a50a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit}
+code,.mono{font-family:"Ubuntu Mono",ui-monospace,monospace}
+
+/* ---------- Cabecera ---------- */
+#hdr{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{font-weight:700;font-size:16px;white-space:nowrap}
+.sub{font-size:12px;color:var(--muted);white-space:nowrap}
+#tabs{display:flex;gap:6px;flex:1;justify-content:center;min-width:0}
+.tab{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:999px;border:1px solid var(--line);background:#25252b;color:var(--txt);cursor:pointer;font-size:13px;white-space:nowrap}
+.tab:hover{border-color:#4a4a55}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#35353d;font-weight:700;font-size:12px}
+.tab.on{border-color:var(--orange);background:#2b1d17}
+.tab.on .n{background:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);color:#fff}
+.tab .pg{color:var(--muted);font-family:"Ubuntu Mono",monospace;font-size:12px}
+@media (max-width:1550px){.tab:not(.on) .nm{display:none}}
+#btnReset{flex:none;background:#26262c;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+#btnReset:hover{border-color:#4a4a55}
+#btnReset.armed{background:#4a1717;border-color:var(--red);color:#ffd0d0}
+
+/* ---------- Escenario ---------- */
+#stage{position:absolute;top:64px;left:0;right:0;bottom:0;overflow:hidden;background:radial-gradient(ellipse at 40% 40%,#1c1c22 0%,#141418 75%)}
+#netView{position:absolute;inset:0}
+#netView svg{position:absolute;inset:0;width:100%;height:100%}
+#fxsvg{pointer-events:none}
+#netView.dim #net{opacity:.18;pointer-events:none;filter:saturate(.4)}
+#pcView{position:absolute;inset:0;display:none;flex-direction:column}
+#pcView.zoom{animation:zoomIn .25s ease-out}
+@keyframes zoomIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+#netView.zoom{animation:fadeIn .25s ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* Vista de red */
+#net text{font-family:Ubuntu,system-ui,sans-serif}
+.cable{stroke:#4a4a55;stroke-width:3}
+.cable.dash{stroke-dasharray:7 6}
+.dname{font-weight:700;font-size:17px;fill:var(--txt)}
+.dip{font-family:"Ubuntu Mono",monospace;font-size:13px;fill:var(--muted)}
+.bdg{font-size:11.5px;font-weight:500}
+.hl{fill:transparent;stroke:transparent;stroke-width:2.5}
+.dev.open,.clk{cursor:pointer}
+.dev.open:hover .hl,.clk:hover>.hl{stroke:var(--orange)}
+.dev .abrir{opacity:0;fill:var(--orange2);font-size:12.5px;font-weight:700;transition:opacity .15s}
+.dev.open:hover .abrir{opacity:1}
+.beat .hl{stroke:var(--orange);animation:beat 1.1s ease-in-out infinite}
+@keyframes beat{0%,100%{stroke-opacity:1;stroke-width:2.5}50%{stroke-opacity:.25;stroke-width:7}}
+.appear{animation:appear .7s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes appear{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.flash{animation:flash 1.1s ease-in-out 1}
+@keyframes flash{0%,100%{fill:transparent}35%,65%{fill:rgba(78,201,49,.45)}}
+.glow{filter:drop-shadow(0 0 10px rgba(78,201,49,.9))}
+.envl{font-size:12.5px;font-weight:700;fill:#fff}
+
+/* Panel conceptual / casos */
+#panel{position:absolute;top:16px;bottom:16px;left:24px;right:408px;display:none;z-index:5}
+#stage.g-left #panel{left:408px;right:24px}
+#stage.g-min #panel{left:24px;right:24px}
+.pz-wrap{height:100%;display:flex;flex-direction:column;background:rgba(31,31,36,.97);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pz-top{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.pz-t{font-weight:700;font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.pz-t small{font-weight:400;color:var(--muted);font-size:12.5px}
+.pz-bar{display:flex;flex-wrap:wrap;gap:6px}
+.pz-btn{display:flex;align-items:center;gap:6px;background:#26262c;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.pz-btn:hover{border-color:var(--orange)}
+.pz-btn svg{flex:none}
+.pz-btn.used{opacity:.55;border-style:dashed}
+.pz-btn.used::after{content:"✓";color:var(--green);font-weight:700}
+.pz-draw{flex:1;min-height:0;padding:10px}
+.pz-draw svg{width:100%;height:100%}
+.pz-draw text{font-family:Ubuntu,system-ui,sans-serif}
+.pz-h{font-size:18px;font-weight:700;fill:#9cc7ff}
+.pz-l{font-size:14px;font-weight:700;fill:#ffd27a}
+.pz-ct{font-size:13.5px;font-weight:500;fill:var(--txt)}
+.pz-cs{font-size:12px;fill:var(--muted);font-family:"Ubuntu Mono",monospace}
+.pz-m{font-size:12px;fill:var(--muted)}
+.pz-dom{fill:rgba(74,144,240,.07);stroke:var(--blue);stroke-width:2}
+.pz-ou{fill:rgba(229,165,10,.06);stroke:var(--amber);stroke-width:1.6;stroke-dasharray:6 4}
+.pz-card{fill:#26262c;stroke:#3e3e48;stroke-width:1.2}
+.pz-grp{fill:#2b1d17;stroke:var(--orange2);stroke-width:1.5}
+.pz-link{stroke:var(--orange2);stroke-width:1.6;stroke-dasharray:5 4;fill:none}
+.pz-tree{fill:none;stroke:#7fe3f0;stroke-width:1.6;stroke-dasharray:7 5}
+.pz-forest{fill:rgba(78,201,49,.05);stroke:var(--green);stroke-width:2}
+.pz-tri{fill:rgba(74,144,240,.18);stroke:var(--blue);stroke-width:2}
+.pop{animation:pop .5s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.hiPulse{animation:hiP 1.6s ease-in-out 2}
+@keyframes hiP{50%{stroke:#fff;stroke-width:3}}
+.case{padding:22px;display:flex;flex-direction:column;gap:14px;height:100%;overflow:auto}
+.case h3{margin:0;font-size:18px}
+.case p{margin:0;color:var(--muted);font-size:14px}
+.pcgrid{display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start}
+.pcgrid.small{gap:5px}
+.chips{display:flex;flex-wrap:wrap;gap:12px}
+.ochip{display:flex;align-items:center;gap:10px;background:#26262c;border:1px solid #3e3e48;border-radius:10px;padding:12px 16px;font-size:15px}
+.ficha{background:#26262c;border:1px solid #3e3e48;border-radius:12px;padding:18px 20px;max-width:420px;font-size:15px;line-height:1.8}
+.ficha b{color:var(--muted);font-weight:400;display:inline-block;width:170px}
+
+/* ---------- Barra del equipo ---------- */
+#pcBar{height:38px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+#pcBar .sep{width:1px;height:20px;background:var(--line)}
+.back{background:#2a2a31;border:1px solid #3a3a44;color:var(--txt);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:13px}
+.back:hover{border-color:var(--orange)}
+.etq{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.etq.cli{background:#1f3a1c;color:#8fe07a;border:1px solid #2f5a2a}
+.etq.srv{background:#1d2a3a;color:#9cc7ff;border:1px solid #2c4a6e}
+#pcBar .mut{color:var(--muted)}
+#screenWrap{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+#screen{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;background:#000}
+
+/* ---------- Windows (tema claro) ---------- */
+.win{
+  --w-font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --w-mono:"Cascadia Mono",Consolas,"Courier New",monospace;
+  --w-bg:#f3f3f3; --w-surface:#ffffff; --w-classic:#f0f0f0;
+  --w-border:#e5e5e5; --w-border2:#d1d1d1;
+  --w-text:#1a1a1a; --w-text2:#5d5d5d; --w-disabled:#a0a0a0;
+  --w-accent:#0067c0; --w-accent-hover:#1975c5; --w-accent-text:#ffffff;
+  --w-hover:#e5f3ff; --w-select:#cce8ff; --w-select-border:#99d1ff;
+  --w-warn:#9d5d00; --w-error:#c42b1c; --w-success:#0f7b0f;
+  --w-taskbar:#eeeeee;
+  font-family:var(--w-font);color:var(--w-text);font-size:14px
+}
+.wall-pc{position:absolute;inset:0;background:linear-gradient(135deg,#4f8ff7 0%,#8e7cf0 100%)}
+.wall-pc svg{position:absolute;inset:0;width:100%;height:100%}
+.wall-pc.blur{filter:blur(18px);transform:scale(1.08)}
+.ls-dim{position:absolute;inset:0;background:rgba(10,20,60,.22)}
+.ls-center{position:absolute;left:50%;top:130px;transform:translateX(-50%);width:560px;text-align:center;color:#fff}
+.ls-av{width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.22);margin:0 auto 20px;display:grid;place-items:center}
+.ls-name{font-size:40px;font-weight:600;margin-bottom:26px;text-shadow:0 1px 3px rgba(0,0,0,.2)}
+.ls-in{display:block;width:400px;height:50px;margin:12px auto;border:1px solid rgba(255,255,255,.5);border-bottom:2px solid rgba(0,0,0,.45);border-radius:5px;background:rgba(255,255,255,.93);padding:0 56px 0 14px;font:20px var(--w-font);color:#1a1a1a;outline:none}
+.ls-in:focus{border-bottom-color:var(--w-accent);background:#fff}
+.ls-in[readonly]{cursor:default}
+.ls-pw{position:relative;width:400px;margin:12px auto}
+.ls-pw .ls-in{margin:0}
+.ls-go{position:absolute;right:4px;top:4px;width:44px;height:42px;border:none;border-radius:4px;background:var(--w-accent);color:#fff;cursor:pointer;display:grid;place-items:center}
+.ls-go:hover{background:var(--w-accent-hover)}
+.ls-on{display:inline-block;font-size:21px;margin-top:20px;padding:6px 14px;border-radius:8px;background:rgba(0,0,0,.18)}
+.ls-link{display:inline-block;font-size:18px;margin-top:14px;color:#fff;cursor:pointer;padding:2px 6px;border-radius:4px}
+.ls-link:hover{background:rgba(255,255,255,.15)}
+.ls-wait{display:flex;align-items:center;justify-content:center;gap:18px;font-size:30px;margin-top:10px}
+.spin{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ls-msg{font-size:24px;line-height:1.5;margin:110px auto 30px;max-width:520px}
+.ls-ok{min-width:160px;height:46px;border-radius:5px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.2);color:#fff;font:20px var(--w-font);cursor:pointer}
+.ls-ok:hover{background:rgba(255,255,255,.32)}
+.ls-users{position:absolute;left:30px;bottom:30px;display:flex;flex-direction:column;gap:6px}
+.ls-u{display:flex;align-items:center;gap:14px;padding:9px 22px 9px 9px;border-radius:8px;color:#fff;font-size:21px;cursor:pointer;min-width:300px}
+.ls-u:hover{background:rgba(255,255,255,.16)}
+.ls-u.sel{background:rgba(255,255,255,.28)}
+.ls-u .av{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.28);display:grid;place-items:center}
+.ls-tray{position:absolute;right:30px;bottom:30px;display:flex;gap:8px}
+.ls-tray div{width:46px;height:46px;border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.ls-tray div:hover{background:rgba(255,255,255,.16)}
+.desk-ic{position:absolute;width:100px;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.desk-ic svg{display:block;margin:0 auto 4px}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(238,238,238,.86);backdrop-filter:blur(20px);border-top:1px solid rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;gap:4px}
+.tb-ic{width:40px;height:40px;border-radius:5px;display:grid;place-items:center;cursor:pointer}
+.tb-ic:hover{background:rgba(255,255,255,.75)}
+.tb-tray{position:absolute;right:10px;top:0;height:48px;display:flex;align-items:center;gap:14px;font-size:12px;color:#1a1a1a}
+.tb-clock{text-align:right;line-height:1.3}
+.toast{position:absolute;right:14px;bottom:62px;width:470px;background:#f9f9f9;border:1px solid var(--w-border2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:18px 20px;font-size:17px;line-height:1.45;color:#1a1a1a}
+.toast b{display:block;font-size:18px;margin-bottom:6px}
+
+/* ---------- Guía ---------- */
+#guide{position:absolute;top:16px;right:24px;width:360px;max-height:calc(100% - 32px);overflow:auto;background:rgba(26,26,31,.96);border:1.5px solid var(--orange);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 32px rgba(0,0,0,.5);z-index:30;font-size:14px;line-height:1.45}
+#guide.left{right:auto;left:24px}
+#guide.decide{border-color:var(--blue)}
+#guide.done{border-color:var(--green)}
+#guide.min{width:auto;padding:8px 14px;cursor:pointer;font-weight:700;font-size:13px;border-radius:999px}
+.g-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.g-blk{font-weight:700;font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.chip.guided{background:#33231c;color:#ffb48f;border:1px solid #5a2f1d}
+.chip.decide{background:#1d2a3a;color:#9cc7ff;border:1px solid #2c4a6e}
+.g-ib{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:26px;height:24px;cursor:pointer;font-size:13px;line-height:1;padding:0}
+.g-ib:hover{color:var(--txt);border-color:#4a4a55}
+.g-count{font-size:12px;color:var(--muted);margin-bottom:5px}
+.g-bar{height:5px;background:#2e2e35;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+#guide.decide .g-bar i{background:var(--blue)}
+#guide.done .g-bar i{background:var(--green)}
+.g-text b{color:#fff}
+.g-lbl{margin-top:12px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--orange2)}
+.g-do{margin-top:5px;background:#121216;border:1px solid #3a2a22;border-radius:8px;padding:9px 11px;font-size:13.5px}
+.g-do code{color:#ffd27a;font-size:14px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.kv span{color:var(--muted)}
+.g-then{margin-top:6px;color:var(--muted);font-size:12.5px}
+.g-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.gb{background:#2a2a31;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
+.gb:hover{border-color:#5a5a66}
+.gb.pri{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.gb.pri:hover{background:var(--orange2)}
+.gb.blue{background:#2563c4;border-color:#2563c4;color:#fff;font-weight:700}
+.gb.green{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.gb:disabled{opacity:.4;cursor:default}
+.g-done-t{font-size:17px;font-weight:700;color:var(--green);margin-bottom:6px}
+.g-case{background:#14202e;border:1px solid #2c4a6e;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.g-q{font-weight:700;margin-bottom:8px}
+.opt{display:block;width:100%;text-align:left;background:#22222a;border:1px solid #3a3a44;color:var(--txt);border-radius:8px;padding:9px 11px;margin-bottom:6px;cursor:pointer;font-size:13.5px;line-height:1.35}
+.opt:hover{border-color:var(--blue)}
+label.opt{display:flex;gap:9px;align-items:flex-start}
+label.opt input{margin-top:2px;accent-color:var(--blue)}
+.g-val{width:100%;background:#121216;border:1px solid #3a3a44;border-radius:8px;color:var(--txt);padding:9px 11px;font:15px "Ubuntu Mono",monospace;outline:none}
+.g-val:focus{border-color:var(--blue)}
+.g-fb{background:#15291a;border:1px solid #2f5a2a;border-radius:8px;padding:10px 12px}
+.g-fb b{color:#8fe07a}
+
+/* ---------- Error ---------- */
+#err{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;min-width:360px;max-width:640px;background:#c62828;border:1.5px solid #ff8a80;border-radius:12px;padding:12px 44px 12px 16px;color:#fff;z-index:40;display:none;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.4}
+#err.show{display:block;animation:shake .45s}
+#err .et{font-weight:700;margin-bottom:2px}
+#err .x{position:absolute;right:8px;top:8px;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;opacity:.85}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 9px))}60%{transform:translateX(calc(-50% - 6px))}80%{transform:translateX(calc(-50% + 6px))}}
+
+.ring{position:fixed;border:3px solid var(--orange);border-radius:12px;pointer-events:none;z-index:60;box-shadow:0 0 0 6px rgba(233,84,32,.25);animation:ringA .5s ease-in-out infinite alternate}
+@keyframes ringA{from{transform:scale(1)}to{transform:scale(1.08)}}
+
+#small{display:none;position:absolute;inset:0;z-index:100;align-items:center;justify-content:center;text-align:center;padding:40px;font-size:18px;line-height:1.5;background:var(--page)}
+body.small #small{display:flex}
+body.small #guide,body.small #err{display:none!important}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="brand">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="8.5" y="2.5" width="7" height="5" rx="1"/><rect x="2.5" y="16.5" width="7" height="5" rx="1"/><rect x="14.5" y="16.5" width="7" height="5" rx="1"/><path d="M12 7.5v4.5M6 16.5v-2.5h12v2.5"/></svg></div>
+    <div><div class="ttl">Active Directory · 1. Qué es un dominio</div><div class="sub">Simulador de Windows Server</div></div>
+  </div>
+  <nav id="tabs"></nav>
+  <button id="btnReset" type="button">Reiniciar apartado</button>
+</header>
+<main id="stage">
+  <div id="netView"><svg id="net" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid meet"></svg><svg id="fxsvg" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div id="panel"></div>
+  <div id="pcView"><div id="pcBar"></div><div id="screenWrap"><div id="screen" class="win"></div></div></div>
+  <div id="guide"></div>
+  <div id="err"><button class="x" type="button" aria-label="Cerrar">✕</button><div class="et"></div><div class="em"></div></div>
+  <div id="small">Este simulador necesita una pantalla de ordenador (mínimo 1280 px de ancho).<br>Ábrelo desde un ordenador o un portátil.</div>
+</main>
+
+<script>
+/* =====================================================================
+   Simulador de Active Directory · 1. Qué es un dominio
+   Contrato SIM v1 · clave de almacenamiento simWin_AD1_v1
+   ===================================================================== */
+const STORE='simWin_AD1_v1';
+const PW='Rivera.2026';
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+const strip=s=>String(s||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------------------------------------------------------------------
+   SIMHOST · adaptador al anfitrión (paquete SCORM) o a localStorage
+   El hueco SIM:HOST_SLOT puede definir window.SIM_HOST. Si existe, el
+   estado y el progreso van al anfitrión y NO se usa localStorage.
+   --------------------------------------------------------------------- */
+const SIMHOST=(function(){
+  const H=()=>window.SIM_HOST||null;
+  return {
+    get inLMS(){return !!H()},
+    async ready(){const h=H();if(h&&h.ready){try{await (typeof h.ready==='function'?h.ready():h.ready)}catch(e){}}},
+    async load(){
+      const h=H();
+      if(h){const fn=h.load||h.getState||h.restore;if(!fn)return null;
+        try{const v=await fn.call(h,STORE);return v==null?null:(typeof v==='string'?v:JSON.stringify(v))}catch(e){return null}}
+      try{return localStorage.getItem(STORE)}catch(e){return null}
+    },
+    save(str){
+      const h=H();
+      if(h){const fn=h.save||h.setState||h.store;if(fn){try{fn.call(h,str,STORE)}catch(e){}}return}
+      try{localStorage.setItem(STORE,str)}catch(e){}
+    },
+    progress(p){const h=H();const fn=h&&(h.progress||h.setProgress||h.reportProgress);if(fn){try{fn.call(h,p)}catch(e){}}},
+    complete(){const h=H();if(h&&h.complete){try{h.complete()}catch(e){}}}
+  };
+})();
+
+/* ---------------------------------------------------------------------
+   Datos de la red
+   --------------------------------------------------------------------- */
+const PCS=['PC1','PC2','PC3'];
+const PCX={PC1:320,PC2:540,PC3:760};
+const PCN={PC1:'PC-01',PC2:'PC-02',PC3:'PC-03'};
+const PCIP={PC1:'192.168.50.101',PC2:'192.168.50.102',PC3:'192.168.50.103'};
+const LAST={PC1:['Luis','Luis Pérez'],PC2:['Javier','Javier Ruiz'],PC3:['Marta','Marta Gil']};
+const PT={SW:[540,252],SRV:[214,245]};
+const pcTop=pc=>[PCX[pc],350];
+
+function baseWorld(b){
+  const w={view:'NET',srv:false,srvOff:false,joined:false,adOpen:false,adPw:1,
+    pcs:{},nb:{
+      PC1:{open:false,acc:[{u:'Administrador'},{u:'luis'},{u:'ana',v:1}]},
+      PC2:{open:false,acc:[{u:'Administrador'},{u:'javier'}]},
+      PC3:{open:false,acc:[{u:'Administrador'},{u:'marta'}]}},
+    panel:null,pz:{},fresh:null,scene:null};
+  PCS.forEach(p=>w.pcs[p]={scr:'login',sess:null,who:null});
+  if(b>=3){w.srv=true;w.joined=true}
+  if(b===3)w.panel='pz';
+  return w;
+}
+
+/* ---------------------------------------------------------------------
+   Pasos
+   act.type: view | click | open | fill
+   pre(w): se aplica al llegar al paso · apply(w): al completarlo
+   enter: animación al llegar · anim: animación al completarlo
+   --------------------------------------------------------------------- */
+const fUser=(v,acc)=>({f:'user',label:'Nombre de usuario',v,accept:acc});
+const fPass={f:'pass',label:'Contraseña',v:PW};
+
+const B1=[
+ {on:'NET',act:{type:'view'},
+  text:'<b>Grupo de trabajo.</b> Así funcionaba Talleres Rivera antes de tener servidor: tres PC conectados al switch y cada uno por su cuenta. Ningún equipo manda sobre los demás.'},
+ {on:'NET',act:{type:'click',t:'nb.PC1'},todo:'Pulsa la <b>Libreta</b> que hay debajo de <b>PC-01</b>',
+  text:'<b>Cada PC guarda sus propias cuentas</b> en una base de datos local: la «libreta» del equipo. Ábrela para ver quién puede entrar en PC-01.',
+  apply:w=>{w.nb.PC1.open=true}},
+ {on:'NET',act:{type:'open',t:'dev.PC1'},todo:'Pulsa <b>PC-01</b> para abrir su pantalla',
+  text:'<b>Ana tiene cuenta en PC-01</b>: es la cuenta <b>ana</b> de su libreta. Va a iniciar sesión en él.',
+  apply:w=>{w.view='PC1'}},
+ {on:'PC1',act:{type:'click',t:'ls.other'},todo:'Pulsa <b>Otro usuario</b>, abajo a la izquierda',
+  text:'<b>La pantalla de inicio de sesión</b> muestra abajo a la izquierda las últimas cuentas usadas. Para escribir otro usuario se elige «Otro usuario».',
+  apply:w=>{w.pcs.PC1.scr='other'}},
+ {on:'PC1',act:{type:'fill',fields:[fUser('ana',['ana','.\\ana','pc-01\\ana']),fPass],confirm:'ls.go'},
+  text:'<b>Fíjate en «Iniciar sesión en: PC-01».</b> Quien comprobará la contraseña es el propio PC, mirando su libreta.',
+  apply:w=>{Object.assign(w.pcs.PC1,{scr:'desktop',sess:'PC-01\\ana',who:'ana'})},anim:'welcome:PC1:ana'},
+ {on:'PC1',act:{type:'click',t:'bar.back'},todo:'Pulsa <b>◀ Volver a la red</b>',
+  text:'<b>Ana ha entrado en PC-01.</b> El equipo ha encontrado «ana» en su libreta y la contraseña coincidía. Ahora Ana necesita usar PC-02.',
+  apply:w=>{w.view='NET'}},
+ {on:'NET',act:{type:'open',t:'dev.PC2'},todo:'Pulsa <b>PC-02</b> para abrir su pantalla',
+  text:'<b>Ana se sienta en PC-02.</b> Va a probar con el mismo usuario y la misma contraseña.',
+  apply:w=>{w.view='PC2'}},
+ {on:'PC2',act:{type:'click',t:'ls.other'},todo:'Pulsa <b>Otro usuario</b>, abajo a la izquierda',
+  text:'<b>Misma pantalla, otro equipo.</b> Elige «Otro usuario» para escribir la cuenta de Ana.',
+  apply:w=>{w.pcs.PC2.scr='other'}},
+ {on:'PC2',act:{type:'fill',fields:[fUser('ana',['ana','.\\ana','pc-02\\ana']),fPass],confirm:'ls.go'},
+  text:'<b>Ahora pone «Iniciar sesión en: PC-02».</b> Esta vez quien comprueba es PC-02, con su propia libreta. Escribe lo mismo que antes.',
+  apply:w=>{w.pcs.PC2.scr='error'},anim:'fail:PC2:ana'},
+ {on:'PC2',act:{type:'click',t:'ls.ok'},todo:'Pulsa <b>Aceptar</b>',
+  text:'<b>PC-02 no conoce a Ana.</b> En su libreta no hay ninguna cuenta «ana», así que rechaza el inicio de sesión aunque la contraseña sea la buena.',
+  apply:w=>{w.pcs.PC2.scr='other'}},
+ {on:'PC2',act:{type:'click',t:'bar.back'},todo:'Pulsa <b>◀ Volver a la red</b>',
+  text:'<b>En un grupo de trabajo</b>, para que Ana entre en PC-02 hay que crearle una cuenta en PC-02. Vuelve a la red para hacerlo.',
+  apply:w=>{w.view='NET';w.pcs.PC2.scr='login';w.nb.PC2.open=true}},
+ {on:'NET',act:{type:'click',t:'nb.PC2.add'},todo:'Pulsa <b>+ Crear cuenta de Ana</b> en la libreta de PC-02',
+  text:'<b>Una cuenta más.</b> Alguien tiene que ir a PC-02 y crear allí la cuenta de Ana, con su contraseña.',
+  apply:w=>{w.nb.PC2.acc.push({u:'ana',v:1});w.nb.PC3.open=true}},
+ {on:'NET',act:{type:'click',t:'nb.PC3.add'},todo:'Pulsa <b>+ Crear cuenta de Ana</b> en la libreta de PC-03',
+  text:'<b>Y otra en PC-03.</b> Con 3 PC, Ana tiene 3 cuentas. En un instituto con 60 PC serían 60 cuentas por cada persona.',
+  apply:w=>{w.nb.PC3.acc.push({u:'ana',v:1})}},
+ {on:'NET',act:{type:'click',t:'nb.PC1.pw'},todo:'Pulsa <b>Cambiar</b> junto a «ana» en la libreta de <b>PC-01</b>',
+  text:'<b>Ana cambia su contraseña en PC-01.</b> El cambio se guarda solo en la libreta de PC-01.',
+  apply:w=>{w.nb.PC1.acc.find(a=>a.u==='ana').v=2}},
+ {on:'NET',act:{type:'view'},
+  text:'<b>Los otros PC no se han enterado.</b> En PC-02 y PC-03 Ana sigue con la contraseña antigua: ahora tiene que recordar dos. Administrar equipo a equipo <b>no escala</b>.'}
+];
+const B1_END='En un <b>grupo de trabajo</b> cada equipo se administra por separado: cuentas repetidas, contraseñas que no coinciden y mucho trabajo cuando la empresa crece. En el siguiente apartado verás cómo lo resuelve un <b>dominio</b>.';
+
+const B2=[
+ {on:'NET',act:{type:'view'},pre:w=>{w.srv=true},enter:'srvIn',
+  text:'<b>Llega el servidor.</b> Talleres Rivera instala <b>SRV-DC01</b> y lo convierte en <b>controlador de dominio</b>: el equipo que guarda las cuentas de toda la empresa y comprueba quién es quién.'},
+ {on:'NET',act:{type:'click',t:'ad.db'},todo:'Pulsa el cilindro <b>Active Directory</b>, encima de SRV-DC01',
+  text:'<b>Active Directory</b> es la base de datos del dominio y vive en el controlador. Ábrela para ver qué guarda.',
+  apply:w=>{w.adOpen=true}},
+ {on:'NET',act:{type:'view'},pre:w=>{w.joined=true},enter:'join',
+  text:'<b>Una sola base de datos para todos:</b> las cuentas de toda la plantilla y también los equipos. Los PC se han unido al dominio <b>rivera.local</b> (lo harás tú en el archivo 5) y ya no usan su libreta para el día a día.'},
+ {on:'NET',act:{type:'open',t:'dev.PC1'},todo:'Pulsa <b>PC-01</b> para abrir su pantalla',
+  text:'<b>Ana vuelve a PC-01</b>, que ahora es miembro del dominio.',
+  apply:w=>{w.view='PC1'}},
+ {on:'PC1',act:{type:'click',t:'ls.other'},todo:'Pulsa <b>Otro usuario</b>, abajo a la izquierda',
+  text:'<b>Misma pantalla, distinto dueño.</b> Elige «Otro usuario» y fíjate en lo que pone debajo de los campos.',
+  apply:w=>{w.pcs.PC1.scr='other'}},
+ {on:'PC1',act:{type:'fill',fields:[fUser('atorres',['atorres','rivera\\atorres','atorres@rivera.local']),fPass],confirm:'ls.go'},
+  text:'<b>Ahora pone «Iniciar sesión en: RIVERA».</b> RIVERA es el dominio: ya no comprueba PC-01. Ana usa su cuenta del dominio, <b>atorres</b>.',
+  apply:w=>{Object.assign(w.pcs.PC1,{scr:'pending',who:'atorres'})}},
+ {on:'PC1',act:{type:'click',t:'bar.back'},todo:'Pulsa <b>◀ Volver a la red</b>',
+  text:'<b>PC-01 está esperando una respuesta.</b> Mientras pone «Te damos la bienvenida», le pregunta al controlador si la contraseña es buena. Vuelve a la red para verlo.',
+  apply:w=>{w.view='NET'}},
+ {on:'NET',act:{type:'view'},pre:w=>{Object.assign(w.pcs.PC1,{scr:'desktop',sess:'RIVERA\\atorres'})},enter:'auth:PC1:1',replay:true,
+  text:'<b>Ida y vuelta.</b> PC-01 envía la petición; SRV-DC01 busca a atorres en Active Directory, comprueba la contraseña y responde «válida». Entonces PC-01 abre la sesión.'},
+ {on:'NET',act:{type:'open',t:'dev.PC2'},todo:'Pulsa <b>PC-02</b> para abrir su pantalla',
+  text:'<b>Ahora Ana va a PC-02</b>, donde en el grupo de trabajo no tenía cuenta.',
+  apply:w=>{w.view='PC2'}},
+ {on:'PC2',act:{type:'click',t:'ls.other'},todo:'Pulsa <b>Otro usuario</b>, abajo a la izquierda',
+  text:'<b>Debajo pondrá «Iniciar sesión en: RIVERA»</b>, igual que en PC-01: los dos equipos preguntan al mismo controlador.',
+  apply:w=>{w.pcs.PC2.scr='other'}},
+ {on:'PC2',act:{type:'fill',fields:[fUser('atorres',['atorres','rivera\\atorres','atorres@rivera.local']),fPass],confirm:'ls.go'},
+  text:'<b>La misma cuenta en otro equipo.</b> Escribe el usuario y la contraseña de Ana. No hace falta crear nada en PC-02.',
+  apply:w=>{Object.assign(w.pcs.PC2,{scr:'desktop',sess:'RIVERA\\atorres',who:'atorres'})},anim:'welcome:PC2:atorres'},
+ {on:'PC2',act:{type:'click',t:'bar.back'},todo:'Pulsa <b>◀ Volver a la red</b>',
+  text:'<b>¡Ha entrado!</b> La cuenta está en el controlador y vale en cualquier equipo del dominio. Una persona, una cuenta.',
+  apply:w=>{w.view='NET'}},
+ {on:'NET',act:{type:'click',t:'ad.pw'},todo:'Pulsa <b>Cambiar</b> junto a «atorres» en Active Directory',
+  text:'<b>Ana cambia su contraseña.</b> Ahora el cambio se guarda en un único sitio: la base de datos del controlador.',
+  apply:w=>{w.adPw=2}},
+ {on:'NET',act:{type:'view'},pre:w=>{Object.assign(w.pcs.PC3,{scr:'desktop',sess:'RIVERA\\atorres',who:'atorres'})},enter:'auth:PC3:2',replay:true,
+  text:'<b>Vale en todos a la vez.</b> Ana entra en PC-03 con la contraseña nueva: el controlador la comprueba y responde «válida». Esto es la <b>administración centralizada</b>.'}
+];
+const B2_END='Con un <b>dominio</b> hay una cuenta por persona, guardada en el <b>controlador de dominio</b>. Se crea una vez, vale en todos los equipos y los cambios llegan a todas partes. Siguiente: las piezas de Active Directory.';
+
+const PZ=[
+ ['user','Usuario','user'],['computer','Equipo','pc'],['group','Grupo','group'],['ou','Unidad organizativa','ou'],
+ ['group2','Otro grupo','group'],['ourest','Más UO','ou'],['domain','Dominio','tri'],['names','Nombres','tag'],
+ ['tree','Árbol','tree'],['forest','Bosque','forest']];
+const pzStep=(k,todo,text)=>({on:'NET',act:{type:'click',t:'pz.'+k},todo,text,apply:w=>{w.pz[k]=true;w.fresh=k}});
+const B3=[
+ {on:'NET',act:{type:'view'},
+  text:'<b>Active Directory por dentro.</b> Vas a dibujar, pieza a pieza, cómo guarda Active Directory la información de Talleres Rivera. Las piezas están en la barra de arriba del dibujo.'},
+ pzStep('user','Pulsa la pieza <b>Usuario</b>','<b>Todo es un objeto.</b> Cada cosa que guarda Active Directory es un objeto con sus datos (atributos). Empieza por la usuaria Ana Torres.'),
+ pzStep('computer','Pulsa la pieza <b>Equipo</b>','<b>Los equipos también son objetos.</b> Cuando un PC se une al dominio, se crea su objeto. Añade PC-02, el equipo de la Oficina.'),
+ pzStep('group','Pulsa la pieza <b>Grupo</b>','<b>Un grupo reúne usuarios</b> para darles permisos a la vez, por ejemplo sobre la carpeta compartida de la Oficina. Añade el grupo G_Oficina.'),
+ pzStep('ou','Pulsa la pieza <b>Unidad organizativa</b>','<b>Una unidad organizativa (UO)</b> es como una carpeta: ordena los objetos y permite aplicarles directivas (lo verás en el archivo 7). Mete a la Oficina en su UO.'),
+ pzStep('group2','Pulsa la pieza <b>Otro grupo</b>','<b>Un usuario puede estar en varios grupos.</b> Ana es encargada, así que también entra en G_Encargados, junto a Marta Gil, que es del Taller.'),
+ {on:'NET',act:{type:'view'},
+  text:'<b>UO o grupo.</b> Ana está en <b>una sola UO</b> (Oficina), pero en <b>dos grupos</b>. La UO sirve para organizar y aplicar directivas; el grupo, para dar permisos.'},
+ pzStep('ourest','Pulsa la pieza <b>Más UO</b>','<b>Las UO se pueden anidar.</b> Completa la estructura: una UO Rivera para toda la empresa y, dentro, Taller, Oficina y Direccion.'),
+ pzStep('domain','Pulsa la pieza <b>Dominio</b>','<b>El dominio</b> lo contiene todo: es el límite de administración, con su controlador y su base de datos. El de la empresa es rivera.local.'),
+ pzStep('names','Pulsa la pieza <b>Nombres</b>','<b>Un dominio tiene dos nombres:</b> el nombre DNS, largo y con punto, y el nombre NetBIOS, corto y sin punto.'),
+ {on:'NET',act:{type:'view'},
+  text:'<b>rivera.local y RIVERA.</b> Ana puede escribir su usuario como <b>RIVERA\\atorres</b> (con el nombre NetBIOS) o como <b>atorres@rivera.local</b> (con el nombre DNS). Las dos formas llevan a la misma cuenta.'},
+ pzStep('tree','Pulsa la pieza <b>Árbol</b>','<b>El árbol.</b> Si la empresa abriera una sede en Canarias con su propio dominio, sería canarias.rivera.local, un dominio hijo. Los dominios que comparten el nombre forman un árbol.'),
+ pzStep('forest','Pulsa la pieza <b>Bosque</b>','<b>El bosque</b> es la pieza más grande: uno o varios árboles que confían entre sí. Si Talleres Rivera comprara Motos Sur (motossur.local), sería otro árbol del mismo bosque.'),
+ {on:'NET',act:{type:'view'},
+  text:'<b>De menor a mayor:</b> objeto › unidad organizativa › dominio › árbol › bosque. Talleres Rivera solo necesita un dominio, que es a la vez su árbol y su bosque: rivera.local es la <b>raíz del bosque</b>.'}
+];
+const B3_END='Ya conoces las piezas: <b>objetos</b> (usuarios, equipos, grupos), <b>unidades organizativas</b>, <b>dominio</b>, <b>árbol</b> y <b>bosque</b>. Recuerda: la UO sirve para organizar y aplicar directivas; el grupo, para dar permisos.';
+
+/* ---------------------------------------------------------------------
+   Apartado 4 · Decide
+   --------------------------------------------------------------------- */
+const Q4=[
+ {scene:'shop',type:'choice',
+  q:'Una tienda de ropa tiene <b>3 PC</b>. No comparten archivos y cada dependienta usa siempre el mismo. ¿Qué le conviene?',
+  opts:[{id:'wg',t:'Grupo de trabajo',ok:true},
+        {id:'dom',t:'Dominio',why:'Un dominio necesita un servidor y alguien que lo mantenga. Para 3 PC que no comparten nada, no compensa.'}],
+  okText:'Con tan pocos equipos y sin nada compartido, el servidor solo añadiría coste y trabajo. El grupo de trabajo basta.'},
+ {scene:'school',type:'choice',
+  q:'Un instituto tiene <b>60 PC</b> repartidos por las aulas. El alumnado cambia de aula cada hora y debe entrar con su usuario en cualquier PC. ¿Qué le conviene?',
+  opts:[{id:'wg',t:'Grupo de trabajo',why:'Habría que crear cada cuenta en los 60 PC: con 500 alumnos, 30 000 cuentas que mantener a mano.'},
+        {id:'dom',t:'Dominio',ok:true}],
+  okText:'Cada alumno tiene una sola cuenta en el controlador y le vale en cualquier PC del instituto.'},
+ {scene:'office',type:'choice',
+  q:'Una gestoría con <b>12 PC</b> comparte las carpetas de los clientes. Los empleados cambian a veces de mesa y quieren conservar sus permisos. ¿Qué le conviene?',
+  opts:[{id:'wg',t:'Grupo de trabajo',why:'Cada PC tendría sus propias cuentas y habría que repetir los permisos en cada uno. Con 12 equipos compartiendo archivos ya es inmanejable.'},
+        {id:'dom',t:'Dominio',ok:true}],
+  okText:'Cuentas y permisos centralizados: da igual en qué PC se siente cada uno.'},
+ {scene:'tree',type:'choice',
+  q:'Los <b>4 encargados</b> de la empresa (del Taller y de la Oficina) necesitan permiso sobre la carpeta «Pedidos». ¿Qué pieza usas?',
+  opts:[{id:'grp',t:'Un grupo',ok:true},
+        {id:'ou',t:'Una unidad organizativa',why:'La UO sirve para organizar y aplicar directivas, no para dar permisos. Además, cada usuario está en una sola UO: no puedes sacar a los encargados del Taller y de la Oficina.'},
+        {id:'dom',t:'Un dominio nuevo',why:'Un dominio nuevo es muchísimo más de lo necesario: tendría su propio controlador y su propia base de datos.'},
+        {id:'bos',t:'Un bosque',why:'El bosque es la pieza más grande de todas; no sirve para dar permisos a cuatro personas.'}],
+  okText:'Un grupo reúne usuarios de cualquier UO para darles permisos a la vez, como G_Encargados.'},
+ {scene:'tree',type:'choice',
+  q:'Quieres que todos los usuarios y equipos del <b>Taller</b> tengan un fondo de escritorio concreto mediante una directiva. ¿Dónde los colocas?',
+  opts:[{id:'ou',t:'En una unidad organizativa Taller',ok:true},
+        {id:'grp',t:'En un grupo G_Taller',why:'Los grupos sirven para dar permisos. Las directivas no se enlazan a grupos, sino a unidades organizativas.'},
+        {id:'users',t:'En el contenedor por defecto Users',why:'A los contenedores por defecto (Users, Computers) no se les pueden enlazar directivas. Por eso se crean unidades organizativas.'}],
+  okText:'Las directivas se enlazan a una unidad organizativa y afectan a los usuarios y equipos que hay dentro.'},
+ {scene:'objects',type:'multi',
+  q:'¿Cuáles de estos son <b>objetos de Active Directory</b>? Marca todos los que lo sean.',
+  opts:[{id:'lp',t:'La usuaria Marta Gil',ok:true},
+        {id:'pc',t:'El equipo PC-01, unido al dominio',ok:true},
+        {id:'g',t:'El grupo G_Taller',ok:true},
+        {id:'r1',t:'El router R1',why:'R1 es un aparato de red: no está unido al dominio ni se guarda en Active Directory.'},
+        {id:'ip',t:'La dirección IP 192.168.50.10',why:'Una dirección IP es un dato de la configuración de red, no un objeto de Active Directory.'}],
+  missing:'Te falta alguno. Recuerda: usuarios, equipos unidos y grupos son objetos.',
+  okText:'Usuarios, equipos unidos al dominio y grupos son objetos. El router y las IP son cosas de la red.'},
+ {scene:'off',type:'choice',
+  q:'Una mañana <b>SRV-DC01 se apaga</b> por una avería. Es el único controlador de la empresa. ¿Qué pasa?',
+  opts:[{id:'a',t:'Los PC se apagan también.',why:'Los PC siguen funcionando: el controlador no les da corriente ni red, solo valida las cuentas.'},
+        {id:'b',t:'Nadie puede validar su contraseña en el dominio; solo entra quien tenga la sesión guardada en caché en ese PC.',ok:true},
+        {id:'c',t:'No pasa nada: cada PC tiene una copia de Active Directory.',why:'La base de datos solo está en los controladores de dominio. Los PC no guardan una copia.'},
+        {id:'d',t:'Los usuarios entran automáticamente con su cuenta local.',why:'Las cuentas locales son otras distintas, de la libreta de cada PC. No hay ningún cambio automático.'}],
+  okText:'Sin controlador no hay quien compruebe las contraseñas. Por eso las empresas suelen tener dos controladores de dominio.'},
+ {scene:'ana',type:'value',
+  q:'Ana Torres tiene el usuario <b>atorres</b> en el dominio <b>rivera.local</b>. ¿Cómo escribe su usuario con el formato <b>NetBIOS</b> (DOMINIO\\usuario)?',
+  ph:'DOMINIO\\usuario',answer:'RIVERA\\atorres',
+  check:v=>{
+    const s=v.trim().toLowerCase();
+    if(s==='rivera\\atorres')return null;
+    if(!s)return 'Escribe el usuario en el cuadro.';
+    if(s.includes('@'))return 'Ese es el formato con el nombre DNS (atorres@rivera.local). Se pide el NetBIOS: DOMINIO\\usuario.';
+    if(s.startsWith('rivera.local'))return 'rivera.local es el nombre DNS. El nombre NetBIOS es el corto, sin «.local».';
+    if(s.includes('/'))return 'La barra tiene que ser la invertida: \\ (en el teclado español, AltGr + º).';
+    if(s==='atorres')return 'Falta el nombre del dominio delante, separado con una barra invertida (\\).';
+    if(s.startsWith('rivera\\'))return 'El dominio está bien, pero el usuario de Ana es atorres.';
+    return 'El nombre NetBIOS es el nombre corto del dominio. Después va una barra invertida y el usuario.';
+  },
+  okText:'RIVERA es el nombre NetBIOS de rivera.local. Windows no distingue mayúsculas en el usuario: rivera\\atorres también vale.'}
+];
+const B4_END='Has decidido sin ayuda cuándo conviene un dominio, qué pieza de Active Directory usar en cada caso y qué hace el controlador. En el siguiente archivo prepararás la red de Talleres Rivera.';
+
+const BLOCKS=[
+ {id:1,name:'Grupo de trabajo',phase:'guided',steps:B1,end:B1_END},
+ {id:2,name:'El dominio y el controlador',phase:'guided',steps:B2,end:B2_END},
+ {id:3,name:'Las piezas de Active Directory',phase:'guided',steps:B3,end:B3_END},
+ {id:4,name:'Decide',phase:'decide',qs:Q4,end:B4_END}
+];
+const total=b=>b.phase==='decide'?b.qs.length:b.steps.length;
+
+/* ---------------------------------------------------------------------
+   Estado
+   --------------------------------------------------------------------- */
+let S=freshState();
+let W=null;            // mundo (no se guarda: se reconstruye)
+let ov=null;           // pantalla transitoria (animaciones)
+let animTok=0;
+let guideSide='right', guideMin=false, lastView=null, fb=null, completeSent=false;
+
+function freshState(){const b={};BLOCKS.forEach(x=>b[x.id]={step:0,max:0});return {cur:1,b}}
+const blk=()=>BLOCKS[S.cur-1];
+const bs=()=>S.b[S.cur];
+function curStep(){const b=blk();if(b.phase!=='guided')return null;return b.steps[bs().step]||null}
+function curQ(){const b=blk();if(b.phase!=='decide')return null;return b.qs[bs().step]||null}
+
+function rebuild(){
+  const b=blk(), s=bs();
+  W=baseWorld(b.id);
+  if(b.phase==='guided'){
+    for(let i=0;i<s.step&&i<b.steps.length;i++){const st=b.steps[i];st.pre&&st.pre(W);st.apply&&st.apply(W)}
+    const st=b.steps[s.step];if(st&&st.pre)st.pre(W);
+  }else{
+    const q=curQ();W.scene=q?q.scene:'tree';
+    if(W.scene==='off')W.srvOff=true;
+    if(W.scene!=='off')W.panel='case';
+  }
+  W.fresh=null;
+}
+
+function save(){SIMHOST.save(JSON.stringify(S));reportProgress()}
+function reportProgress(){
+  let done=0,tot=0,all=true;
+  BLOCKS.forEach(b=>{const t=total(b),m=Math.min(S.b[b.id].max,t);done+=m;tot+=t;if(m<t)all=false});
+  SIMHOST.progress(tot?done/tot:0);
+  if(all){document.documentElement.setAttribute('data-sim-done','1');if(!completeSent){completeSent=true;SIMHOST.complete()}}
+  return {done,total:tot,all};
+}
+
+/* ---------------------------------------------------------------------
+   Iconos SVG propios
+   --------------------------------------------------------------------- */
+const ic={
+  user:(x,y,c='#7fe3f0',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><circle cx="9" cy="5.5" r="5" fill="${c}"/><path d="M0,19 C0,11.5 18,11.5 18,19 Z" fill="${c}"/></g>`,
+  pc:(x,y,c='#8fe07a',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><rect x="0.5" y="0.5" width="19" height="13" rx="2" fill="none" stroke="${c}" stroke-width="2"/><path d="M7 18h6M10 14v4" stroke="${c}" stroke-width="2"/></g>`,
+  group:(x,y,c='#ff9a6b',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><circle cx="7" cy="5" r="4" fill="${c}"/><path d="M0,17 C0,10 14,10 14,17Z" fill="${c}"/><circle cx="15" cy="6" r="3.5" fill="${c}" opacity=".7"/><path d="M10,17 C10,11 22,11 22,17Z" fill="${c}" opacity=".7"/></g>`,
+  ou:(x,y,c='#e5a50a',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M0,3 Q0,1 2,1 H7 L9,3.5 H18 Q20,3.5 20,5.5 V15 Q20,17 18,17 H2 Q0,17 0,15Z" fill="${c}"/></g>`,
+  tri:(x,y,c='#4a90f0',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M10,1 L19,17 H1Z" fill="${c}"/></g>`,
+  key:(x,y,c='#ffd27a',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><circle cx="5" cy="7" r="4" fill="none" stroke="${c}" stroke-width="2"/><path d="M9 7h9M15 7v3M18 7v3" stroke="${c}" stroke-width="2"/></g>`,
+  book:(x,y,c='#9cc7ff',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><rect x="1" y="1" width="14" height="17" rx="2" fill="none" stroke="${c}" stroke-width="1.8"/><path d="M4 1v17M7 6h5M7 9h5" stroke="${c}" stroke-width="1.6"/></g>`,
+  check:(x,y,c='#4ec931',s=1)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M2 9l5 5 10-11" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`
+};
+const icHTML=(k,c,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 22 20">${(ic[k]||ic.tri)(0,0,c)}</svg>`;
+const PZIC={user:['user','#7fe3f0'],pc:['pc','#8fe07a'],group:['group','#ff9a6b'],ou:['ou','#e5a50a'],tri:['tri','#4a90f0'],tag:['key','#ffd27a'],tree:['tri','#7fe3f0'],forest:['tri','#4ec931']};
+
+/* ---------------------------------------------------------------------
+   Vista de red
+   --------------------------------------------------------------------- */
+function pill(cx,y,text,kind,id){
+  const K={wg:['#2c2c33','#a6a6af','#3d3d46'],dom:['#1f3a1c','#8fe07a','#2f5a2a'],ad:['#1d2a3a','#9cc7ff','#2c4a6e'],
+           sess:['#0f3439','#7fe3f0','#1f5a62'],pend:['#3a2e10','#ffd27a','#6a5420'],off:['#3a1d1d','#ff9b9b','#6a2c2c']}[kind];
+  const w=Math.round(text.length*6.5+20);
+  return `<g ${id?`id="${id}"`:''}><rect x="${cx-w/2}" y="${y}" width="${w}" height="19" rx="9.5" fill="${K[0]}" stroke="${K[2]}"/><text class="bdg" x="${cx}" y="${y+13.5}" text-anchor="middle" fill="${K[1]}">${text}</text></g>`;
+}
+function cloud(x,y){
+  return `<path d="M${x-56},${y+20} C${x-76},${y+20} ${x-72},${y-6} ${x-48},${y-6} C${x-46},${y-30} ${x-12},${y-34} ${x-2},${y-14} C${x+10},${y-32} ${x+46},${y-28} ${x+46},${y-4} C${x+72},${y-4} ${x+74},${y+20} ${x+52},${y+20} Z" fill="#23232a" stroke="#4a4a55" stroke-width="2"/>
+  <text x="${x}" y="${y+10}" text-anchor="middle" class="dip" style="fill:#c8c8d0">Internet</text>`;
+}
+function router(x,y){
+  return `<ellipse cx="${x}" cy="${y+9}" rx="36" ry="11" fill="#202027" stroke="#5a5a66" stroke-width="2"/>
+  <rect x="${x-36}" y="${y-9}" width="72" height="18" fill="#202027"/><path d="M${x-36},${y-9} v18 M${x+36},${y-9} v18" stroke="#5a5a66" stroke-width="2"/>
+  <ellipse cx="${x}" cy="${y-9}" rx="36" ry="11" fill="#2e2e36" stroke="#5a5a66" stroke-width="2"/>
+  <path d="M${x-14},${y-9} h28 M${x+8},${y-14} l6,5 -6,5 M${x-8},${y-4} l-6,-5" stroke="#9cc7ff" stroke-width="2" fill="none"/>
+  <text x="${x+50}" y="${y-2}" class="dname">R1</text><text x="${x+50}" y="${y+15}" class="dip">192.168.50.1</text>`;
+}
+function switchDev(x,y){
+  let p='';for(let i=0;i<8;i++)p+=`<rect x="${x-50+i*12.5}" y="${y+2}" width="8" height="6" rx="1" fill="#4ec931" opacity="${i<5?.9:.25}"/>`;
+  return `<rect x="${x-60}" y="${y-14}" width="120" height="28" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>${p}
+  <text x="${x+72}" y="${y+6}" class="dname">SW1</text>`;
+}
+function server(w){
+  const x=190,y=245,off=w.srvOff;
+  let s=`<g data-g="SRV" ${interactive()?'data-t="dev.SRV"':''} style="${off?'opacity:.35':''}">
+    <rect class="hl" x="${x-34}" y="${y-42}" width="68" height="84" rx="10"/>
+    <rect x="${x-23}" y="${y-33}" width="46" height="66" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>`;
+  for(let i=0;i<3;i++)s+=`<rect x="${x-15}" y="${y-24+i*12}" width="30" height="6" rx="2" fill="#3c3c46"/>`;
+  s+=`<circle cx="${x+12}" cy="${y+22}" r="3.2" fill="${off?'#555':'#4ec931'}"/></g>
+    <text x="${x}" y="${y+56}" text-anchor="middle" class="dname" style="${off?'opacity:.5':''}">SRV-DC01</text>
+    <text x="${x}" y="${y+73}" text-anchor="middle" class="dip">192.168.50.10</text>
+    ${off?pill(x,y+81,'Apagado','off'):pill(x,y+81,'AD DS','ad')}`;
+  /* base de datos de Active Directory */
+  const t=interactive()?'data-t="ad.db"':'';
+  s+=`<path d="M${x},178 V${y-36}" stroke="#4a90f0" stroke-width="2" stroke-dasharray="3 4" style="${off?'opacity:.3':''}"/>
+   <g data-g="AD" class="${interactive()?'clk':''}" ${t} style="${off?'opacity:.3':''}">
+    <rect class="hl" x="${x-36}" y="68" width="72" height="110" rx="10"/>
+    <path d="M${x-28},86 v44 a28,9 0 0 0 56,0 v-44" fill="#1d2a3a" stroke="#4a90f0" stroke-width="2"/>
+    <ellipse cx="${x}" cy="86" rx="28" ry="9" fill="#2c4a6e" stroke="#4a90f0" stroke-width="2"/>
+    <path d="M${x-28},101 a28,9 0 0 0 56,0 M${x-28},116 a28,9 0 0 0 56,0" fill="none" stroke="#4a90f0" stroke-opacity=".55" stroke-width="1.5"/>
+    <text x="${x}" y="157" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#9cc7ff">Active</text><text x="${x}" y="172" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#9cc7ff">Directory</text>
+   </g>`;
+  return s;
+}
+function adCard(w){
+  const x=226,y=14,wd=272;
+  const users=[['atorres','Ana Torres'],['lperez','Luis Pérez'],['mgil','Marta Gil'],['jruiz','Javier Ruiz'],['erivera','Elena Rivera']];
+  const h=30+18+users.length*21+(w.joined?40:0)+8;
+  let s=`<g class="adcard"><rect x="${x}" y="${y}" width="${wd}" height="${h}" rx="10" fill="#1a2230" stroke="#2c4a6e" stroke-width="1.5"/>
+   ${ic.tri(x+12,y+9,'#4a90f0',.8)}<text x="${x+32}" y="${y+22}" style="font-size:13px;font-weight:700;fill:#cfe2ff">Active Directory · rivera.local</text>
+   <text x="${x+12}" y="${y+44}" style="font-size:10.5px;font-weight:700;letter-spacing:.08em;fill:#7f8ba0">USUARIOS</text>`;
+  users.forEach(([u,n],i)=>{
+    const ry=y+50+i*21;
+    s+=`<rect data-row="${u}" x="${x+6}" y="${ry}" width="${wd-12}" height="20" rx="4" fill="transparent"/>
+     ${ic.user(x+12,ry+3,'#7fe3f0',.75)}<text x="${x+32}" y="${ry+14}" style="font-family:'Ubuntu Mono',ui-monospace,monospace;font-size:12.5px;fill:#e8e8ea">${u}</text>
+     <text x="${x+93}" y="${ry+14}" style="font-size:12px;fill:#9a9aa3">${n}</text>`;
+    if(u==='atorres'){
+      s+=`${ic.key(x+164,ry+3,'#ffd27a',.75)}<text x="${x+180}" y="${ry+14}" style="font-size:11.5px;fill:#ffd27a">clave ${w.adPw}</text>
+       <g class="${interactive()?'clk':''}" ${interactive()?'data-t="ad.pw"':''}><rect class="hl" x="${x+222}" y="${ry}" width="45" height="19" rx="5" style="fill:#2c4a6e;stroke:#4a90f0;stroke-width:1"/>
+       <text x="${x+244.5}" y="${ry+13.5}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#fff">Cambiar</text></g>`;
+    }
+  });
+  if(w.joined){
+    const ry=y+50+users.length*21+4;
+    s+=`<text x="${x+12}" y="${ry+12}" style="font-size:10.5px;font-weight:700;letter-spacing:.08em;fill:#7f8ba0">EQUIPOS</text>`;
+    ['PC-01','PC-02','PC-03'].forEach((p,i)=>{s+=`${ic.pc(x+12+i*80,ry+18,'#8fe07a',.7)}<text x="${x+30+i*80}" y="${ry+29}" style="font-family:'Ubuntu Mono',ui-monospace,monospace;font-size:12.5px;fill:#e8e8ea">${p}</text>`});
+  }
+  return s+'</g>';
+}
+function monitor(x,y){
+  return `<rect x="${x-38}" y="${y-28}" width="76" height="52" rx="5" fill="#2a2a31" stroke="#5a5a66" stroke-width="2"/>
+  <rect x="${x-32}" y="${y-22}" width="64" height="40" rx="2" fill="#1d3b5e"/>
+  <rect x="${x-18}" y="${y-14}" width="36" height="24" rx="2" fill="#4a90f0" opacity=".9"/><rect x="${x-18}" y="${y-14}" width="36" height="6" rx="2" fill="#9cc7ff"/>
+  <rect x="${x-6}" y="${y+24}" width="12" height="8" fill="#5a5a66"/><rect x="${x-20}" y="${y+32}" width="40" height="5" rx="2" fill="#5a5a66"/>`;
+}
+function pcDev(pc,w){
+  const x=PCX[pc],st=w.pcs[pc],it=interactive();
+  let s=`<g class="dev${it?' open':''}" data-g="${pc}" ${it?`data-t="dev.${pc}"`:''}>
+    <rect class="hl" x="${x-48}" y="342" width="96" height="84" rx="10"/>${monitor(x,380)}
+    <text class="abrir" x="${x}" y="334" text-anchor="middle">Abrir pantalla</text></g>
+    <text x="${x}" y="442" text-anchor="middle" class="dname">${PCN[pc]}</text>
+    <text x="${x}" y="459" text-anchor="middle" class="dip">${PCIP[pc]}</text>
+    ${w.joined?pill(x,467,'rivera.local','dom'):pill(x,467,'Grupo de trabajo','wg')}`;
+  if(st.scr==='pending')s+=pill(x,490,'Iniciando sesión…','pend','sess-'+pc);
+  else if(st.sess)s+=pill(x,490,'Sesión: '+st.sess,'sess','sess-'+pc);
+  else s+=`<g id="sess-${pc}"></g>`;
+  return s;
+}
+function libreta(pc,w){
+  const x=PCX[pc],nb=w.nb[pc],it=interactive();
+  if(w.joined){
+    return `<g style="opacity:.45">${'<rect x="'+(x-62)+'" y="518" width="124" height="24" rx="6" fill="#222228" stroke="#3a3a44"/>'}${ic.book(x-52,521,'#8a8a94',.85)}
+      <text x="${x-34}" y="535" style="font-size:12px;fill:#9a9aa3">Cuentas locales</text></g>`;
+  }
+  if(!nb.open){
+    return `<g class="${it?'clk':''}" ${it?`data-t="nb.${pc}"`:''}><rect class="hl" x="${x-54}" y="518" width="108" height="26" rx="6" style="fill:#25252b;stroke:#3a3a44"/>
+      ${ic.book(x-44,522,'#9cc7ff',.85)}<text x="${x-24}" y="535.5" style="font-size:12.5px;fill:#cfd6e4">Libreta (${nb.acc.length})</text></g>`;
+  }
+  const hasAna=nb.acc.some(a=>a.u==='ana');
+  const maxV=Math.max(...PCS.flatMap(p=>w.nb[p].acc.filter(a=>a.u==='ana').map(a=>a.v)));
+  const h=24+nb.acc.length*19+(hasAna?0:26)+8;
+  let s=`<g><rect x="${x-92}" y="514" width="184" height="${h}" rx="8" fill="#1d1d23" stroke="#3a4a66" stroke-width="1.4"/>
+   <g class="${it?'clk':''}" ${it?`data-t="nb.${pc}"`:''}>${ic.book(x-82,518,'#9cc7ff',.75)}<text x="${x-64}" y="530" style="font-size:12px;font-weight:700;fill:#cfe2ff">Libreta de ${PCN[pc]}</text></g>`;
+  nb.acc.forEach((a,i)=>{
+    const ry=538+i*19;
+    s+=`${ic.user(x-82,ry+1,'#7fe3f0',.68)}<text x="${x-64}" y="${ry+12}" style="font-family:'Ubuntu Mono',ui-monospace,monospace;font-size:12.5px;fill:#e8e8ea">${a.u}</text>`;
+    if(a.u==='ana'){
+      const old=a.v<maxV;
+      s+=`${ic.key(x-20,ry+1,old?'#ff8a80':'#ffd27a',.7)}<text x="${x-2}" y="${ry+12}" style="font-size:11.5px;fill:${old?'#ff8a80':'#ffd27a'}">clave ${a.v}${old?' ⚠':''}</text>`;
+      if(pc==='PC1')s+=`<g class="${it?'clk':''}" ${it?'data-t="nb.PC1.pw"':''}><rect class="hl" x="${x+42}" y="${ry-1}" width="46" height="17" rx="5" style="fill:#2c4a6e;stroke:#4a90f0;stroke-width:1"/><text x="${x+65}" y="${ry+11}" text-anchor="middle" style="font-size:10.5px;font-weight:700;fill:#fff">Cambiar</text></g>`;
+    }
+  });
+  if(!hasAna){
+    const ry=538+nb.acc.length*19+2;
+    s+=`<g class="${it?'clk':''}" ${it?`data-t="nb.${pc}.add"`:''}><rect class="hl" x="${x-84}" y="${ry}" width="168" height="21" rx="5" style="fill:#1f3a1c;stroke:#2f5a2a"/>
+      <text x="${x}" y="${ry+14.5}" text-anchor="middle" style="font-size:12px;font-weight:700;fill:#8fe07a">+ Crear cuenta de Ana</text></g>`;
+  }
+  return s+'</g>';
+}
+const interactive=()=>blk().phase==='guided'&&!W.panel;
+function vb(){return (guideSide==='left'&&!guideMin)?'-330 0 1200 640':'0 0 1200 640'}
+
+function renderNet(){
+  const w=W,s=[];
+  s.push(`<line class="cable dash" x1="568" y1="140" x2="664" y2="84"/>`);
+  s.push(`<line class="cable" x1="540" y1="162" x2="540" y2="231"/>`);
+  PCS.forEach(p=>s.push(`<line class="cable" x1="540" y1="259" x2="${PCX[p]}" y2="350"/>`));
+  if(w.srv)s.push(`<line class="cable" x1="214" y1="245" x2="480" y2="245"/>`);
+  s.push(cloud(712,62),router(540,150),switchDev(540,245));
+  if(w.srv)s.push(server(w));
+  PCS.forEach(p=>{s.push(pcDev(p,w));s.push(libreta(p,w))});
+  if(w.srv&&w.adOpen)s.push(adCard(w));
+  const net=$('#net');net.innerHTML=s.join('');
+  net.setAttribute('viewBox',vb());$('#fxsvg').setAttribute('viewBox',vb());
+  $('#netView').classList.toggle('dim',!!w.panel);
+}
+
+/* ---------------------------------------------------------------------
+   Dibujo de las piezas de Active Directory (apartado 3 y casos)
+   --------------------------------------------------------------------- */
+function card(x,y,wd,kind,t,sub){
+  const icon=kind==='pc'?ic.pc(x+10,y+15,'#8fe07a',.9):ic.user(x+10,y+13,'#7fe3f0',.9);
+  return `<rect x="${x}" y="${y}" width="${wd}" height="46" rx="8" class="pz-card"/>${icon}
+   <text x="${x+36}" y="${y+20}" class="pz-ct">${t}</text><text x="${x+36}" y="${y+36}" class="pz-cs">${sub}</text>`;
+}
+function pzSVG(f,fresh){
+  const P=k=>k===fresh?' class="pop"':'';
+  let s='';
+  if(!f.tree){
+    if(f.domain)s+=`<g${P('domain')}><rect x="6" y="6" width="808" height="528" rx="14" class="pz-dom"/>${ic.tri(20,16,'#4a90f0')}<text x="46" y="32" class="pz-h">Dominio rivera.local</text></g>`;
+    if(f.ourest)s+=`<g${P('ourest')}>
+      <rect x="22" y="48" width="430" height="472" rx="10" class="pz-ou"/>${ic.ou(34,58)}<text x="60" y="72" class="pz-l">UO Rivera</text>
+      <rect x="38" y="90" width="174" height="166" rx="8" class="pz-ou"/>${ic.ou(48,99,'#e5a50a',.85)}<text x="72" y="113" class="pz-l">Taller</text>
+      ${card(50,128,150,'user','Luis Pérez','lperez')}${card(50,182,150,'user','Marta Gil','mgil')}
+      <rect x="38" y="272" width="174" height="112" rx="8" class="pz-ou"/>${ic.ou(48,281,'#e5a50a',.85)}<text x="72" y="295" class="pz-l">Direccion</text>
+      ${card(50,312,150,'user','Elena Rivera','erivera')}</g>`;
+    if(f.ou)s+=`<g${P('ou')}><rect x="226" y="90" width="208" height="296" rx="8" class="pz-ou"/>${ic.ou(236,99,'#e5a50a',.85)}<text x="260" y="113" class="pz-l">UO Oficina</text></g>`;
+    if(f.group)s+=`<g${P('group')}>
+      <path class="pz-link" d="M612,152 L420,151"/><path class="pz-link" d="M612,158 L420,211"/>
+      ${card(240,188,180,'user','Javier Ruiz','jruiz')}
+      <rect x="612" y="126" width="192" height="52" rx="10" class="pz-grp"/>${ic.group(624,142)}
+      <text x="654" y="148" class="pz-ct">G_Oficina</text><text x="654" y="166" class="pz-m">Ana Torres, Javier Ruiz</text></g>`;
+    if(f.group2)s+=`<g${P('group2')}>
+      <path class="pz-link" d="M612,240 L420,162"/>
+      ${f.ourest?'<path class="pz-link" d="M612,256 H602 V490 H219 V205 H200"/>':''}
+      <rect x="612" y="216" width="192" height="52" rx="10" class="pz-grp"/>${ic.group(624,232)}
+      <text x="654" y="238" class="pz-ct">G_Encargados</text><text x="654" y="256" class="pz-m">Ana Torres, Marta Gil</text></g>`;
+    if(f.user)s+=`<g${P('user')}>${card(240,128,180,'user','Ana Torres','atorres')}</g>`;
+    if(f.computer)s+=`<g${P('computer')}>${card(240,320,180,'pc','PC-02','equipo')}</g>`;
+    if(f.names)s+=`<g${P('names')}><rect x="612" y="306" width="192" height="206" rx="10" fill="#1a2230" stroke="#2c4a6e"/>
+      <text x="626" y="330" class="pz-m">Nombre DNS</text><text x="626" y="352" style="font-family:'Ubuntu Mono',ui-monospace,monospace;font-size:19px;font-weight:700;fill:#cfe2ff">rivera.local</text>
+      <text x="626" y="382" class="pz-m">Nombre NetBIOS</text><text x="626" y="404" style="font-family:'Ubuntu Mono',ui-monospace,monospace;font-size:19px;font-weight:700;fill:#ffd27a">RIVERA</text>
+      <line x1="626" y1="420" x2="790" y2="420" stroke="#2c4a6e"/>
+      <text x="626" y="442" class="pz-cs" style="fill:#ffd27a">RIVERA\\atorres</text><text x="626" y="464" class="pz-cs" style="fill:#cfe2ff">atorres@rivera.local</text>
+      <text x="626" y="490" class="pz-m">(la misma cuenta)</text></g>`;
+    if(!Object.keys(f).some(k=>f[k]))s+=`<text x="410" y="270" text-anchor="middle" class="pz-m" style="font-size:15px">El dibujo está vacío. Ve añadiendo las piezas de la barra de arriba.</text>`;
+  }else{
+    if(f.forest)s+=`<g${P('forest')}><rect x="60" y="14" width="720" height="512" rx="22" class="pz-forest"/>${ic.tri(78,26,'#4ec931')}
+      <text x="104" y="42" style="font-size:17px;font-weight:700;fill:#8fe07a">Bosque · raíz: rivera.local</text></g>`;
+    s+=`<g${P('tree')}><rect x="110" y="58" width="280" height="420" rx="14" class="pz-tree"/>
+      <text x="128" y="84" style="font-size:14px;font-weight:700;fill:#7fe3f0">Árbol rivera.local</text>
+      <polygon points="250,100 160,250 340,250" class="pz-tri"/><text x="250" y="228" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#fff">rivera.local</text>
+      <line x1="250" y1="250" x2="250" y2="300" stroke="#4a90f0" stroke-width="2"/>
+      <polygon points="250,300 182,416 318,416" class="pz-tri"/><text x="250" y="398" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#fff">canarias</text>
+      <text x="250" y="440" text-anchor="middle" class="pz-cs" style="fill:#cfe2ff">canarias.rivera.local</text>
+      <text x="410" y="${f.forest?506:470}" text-anchor="${f.forest?'middle':'start'}" class="pz-m">Cada triángulo es un dominio completo, como el que acabas de dibujar.</text></g>`;
+    if(f.forest)s+=`<g class="pop">
+      <line x1="392" y1="200" x2="458" y2="200" stroke="#8fe07a" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="425" y="190" text-anchor="middle" class="pz-m" style="fill:#8fe07a">confianza</text>
+      <rect x="460" y="96" width="280" height="226" rx="14" class="pz-tree"/>
+      <text x="478" y="120" style="font-size:14px;font-weight:700;fill:#7fe3f0">Árbol motossur.local</text>
+      <polygon points="600,140 510,292 690,292" class="pz-tri"/><text x="600" y="268" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#fff">motossur.local</text></g>`;
+  }
+  return `<svg viewBox="0 0 820 540" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+}
+
+function pcGrid(n,size){let h='';for(let i=0;i<n;i++)h+=`<svg width="${size}" height="${size*.85}" viewBox="0 0 22 19">${ic.pc(1,1,'#9cc7ff')}</svg>`;return h}
+function caseHTML(scene){
+  const wrap=(t,sub,body)=>`<div class="pz-wrap"><div class="pz-top"><div class="pz-t">${t} <small>${sub}</small></div></div><div class="case">${body}</div></div>`;
+  switch(scene){
+    case 'shop':return wrap('Caso','Tienda de ropa',`<h3>3 PC · no comparten archivos</h3><div class="pcgrid">${pcGrid(3,90)}</div><p>Cada dependienta usa siempre el mismo equipo.</p>`);
+    case 'school':return wrap('Caso','Instituto',`<h3>60 PC en las aulas</h3><div class="pcgrid small">${pcGrid(60,40)}</div><p>El alumnado cambia de aula cada hora.</p>`);
+    case 'office':return wrap('Caso','Gestoría',`<h3>12 PC · carpetas compartidas</h3><div class="pcgrid">${pcGrid(12,62)}</div><p style="display:flex;align-items:center;gap:8px">${icHTML('ou','#e5a50a',26)} Carpeta «Clientes» compartida por todos.</p>`);
+    case 'tree':return `<div class="pz-wrap"><div class="pz-top"><div class="pz-t">Talleres Rivera <small>estructura del dominio</small></div></div><div class="pz-draw">${pzSVG({user:1,computer:1,group:1,ou:1,group2:1,ourest:1,domain:1})}</div></div>`;
+    case 'objects':return wrap('Caso','¿Objeto o no?',`<div class="chips">
+      <div class="ochip">${icHTML('user','#7fe3f0')} Marta Gil</div><div class="ochip">${icHTML('pc','#8fe07a')} PC-01</div>
+      <div class="ochip">${icHTML('group','#ff9a6b')} G_Taller</div><div class="ochip">${icHTML('tri','#9a9aa3')} Router R1</div>
+      <div class="ochip"><span class="mono">192.168.50.10</span></div></div>`);
+    case 'ana':return wrap('Caso','Cuenta de Ana',`<div class="ficha"><div><b>Nombre</b>Ana Torres</div><div><b>Inicio de sesión</b><span class="mono">atorres</span></div><div><b>Dominio (nombre DNS)</b><span class="mono">rivera.local</span></div><div><b>Formato NetBIOS</b><span class="mono">¿?</span></div></div>`);
+  }
+  return '';
+}
+function renderPanel(){
+  const p=$('#panel');
+  if(W.view!=='NET'||!W.panel){p.style.display='none';p.innerHTML='';return}
+  p.style.display='block';
+  if(W.panel==='pz'){
+    const used=k=>W.pz[k]?' used':'';
+    p.innerHTML=`<div class="pz-wrap"><div class="pz-top"><div class="pz-t">Las piezas de Active Directory <small>· Talleres Rivera</small></div>
+      <div class="pz-bar">${PZ.map(([k,l,i])=>`<button type="button" class="pz-btn${used(k)}" data-t="pz.${k}">${icHTML(PZIC[i][0],PZIC[i][1],16)}${l}</button>`).join('')}</div></div>
+      <div class="pz-draw">${pzSVG(W.pz,W.fresh)}</div></div>`;
+  }else p.innerHTML=caseHTML(W.scene);
+}
+
+/* ---------------------------------------------------------------------
+   Vista de equipo (Windows 11 · inicio de sesión)
+   --------------------------------------------------------------------- */
+const AV=(s=96)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4.2"/><path d="M4 20.5c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>`;
+const WAVES=`<svg viewBox="0 0 1600 900" preserveAspectRatio="none"><path d="M0,610 C300,510 620,720 920,600 C1160,505 1400,640 1600,560 L1600,900 L0,900Z" fill="rgba(255,255,255,.12)"/><path d="M0,700 C360,620 660,800 1000,690 C1250,610 1450,720 1600,660 L1600,900 L0,900Z" fill="rgba(255,255,255,.10)"/><path d="M0,260 C380,180 700,330 1050,230 C1300,160 1480,220 1600,190" stroke="rgba(255,255,255,.18)" stroke-width="3" fill="none"/></svg>`;
+const ARROW=`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><path d="M2 8h11M9 4l4 4-4 4"/></svg>`;
+function trayIcons(){
+  return `<div class="ls-tray"><div data-t="ls.net"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg></div>
+   <div data-t="ls.acc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="4.5" r="2"/><path d="M5 8l7 2 7-2M12 10v5l-3 6M12 15l3 6"/></svg></div>
+   <div data-t="ls.power"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg></div></div>`;
+}
+function loginScreen(pc,scr){
+  const w=W,st=curStep();
+  const fillOn=st&&st.act.type==='fill'&&st.on===pc&&scr==='other';
+  const ro=fillOn?'':'readonly';
+  const last=LAST[pc][w.joined?1:0];
+  const dom=w.joined?'RIVERA':PCN[pc];
+  let c='';
+  if(scr==='login'){
+    c=`<div class="ls-av">${AV()}</div><div class="ls-name">${last}</div>
+      <div class="ls-pw"><input class="ls-in" type="password" placeholder="Contraseña" readonly data-t="ls.lastpass"><button type="button" class="ls-go" data-t="ls.lastgo">${ARROW}</button></div>
+      <div><span class="ls-link" data-t="ls.opts">Opciones de inicio de sesión</span></div>`;
+  }else if(scr==='other'){
+    c=`<div class="ls-av">${AV()}</div><div class="ls-name">Otro usuario</div>
+      <input class="ls-in" type="text" placeholder="Nombre de usuario" data-t="ls.user" data-f="user" ${ro} autocomplete="off" spellcheck="false">
+      <div class="ls-pw"><input class="ls-in" type="password" placeholder="Contraseña" data-t="ls.pass" data-f="pass" ${ro} autocomplete="new-password"><button type="button" class="ls-go" data-t="ls.go" aria-label="Iniciar sesión">${ARROW}</button></div>
+      <div class="ls-on">Iniciar sesión en: <b>${dom}</b></div>
+      ${w.joined?'<div><span class="ls-link" data-t="ls.how">¿Cómo inicio sesión en otro dominio?</span></div>':''}
+      <div><span class="ls-link" data-t="ls.opts">Opciones de inicio de sesión</span></div>`;
+  }else if(scr==='welcome'||scr==='pending'){
+    const who=(ov&&ov.pc===pc&&ov.name)||w.pcs[pc].who||'';
+    c=`<div class="ls-av">${AV()}</div><div class="ls-name">${who}</div><div class="ls-wait"><span class="spin"></span>Te damos la bienvenida</div>`;
+  }else if(scr==='error'){
+    c=`<div class="ls-msg">El nombre de usuario o la contraseña no son correctos. Inténtelo de nuevo.</div><button type="button" class="ls-ok" data-t="ls.ok">Aceptar</button>`;
+  }
+  const otherSel=scr!=='login';
+  const users=(scr==='welcome'||scr==='pending')?'':`<div class="ls-users">
+    <div class="ls-u${otherSel?'':' sel'}" data-t="ls.last"><div class="av">${AV(26)}</div>${last}</div>
+    <div class="ls-u${otherSel?' sel':''}" data-t="ls.other"><div class="av">${AV(26)}</div>Otro usuario</div></div>`;
+  return `<div class="ls-dim"></div><div class="ls-center">${c}</div>${users}${trayIcons()}`;
+}
+function desktop(pc){
+  const st=W.pcs[pc];
+  const tb=`<div class="taskbar">
+    <div class="tb-ic" data-t="tb.start"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="9" height="9" rx="2" fill="#0067c0"/><rect x="12" y="1" width="9" height="9" rx="2" fill="#0067c0"/><rect x="1" y="12" width="9" height="9" rx="2" fill="#0067c0"/><rect x="12" y="12" width="9" height="9" rx="2" fill="#0067c0"/></svg></div>
+    <div class="tb-ic" data-t="tb.search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></div>
+    <div class="tb-ic" data-t="tb.files"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M2 6.5Q2 5 3.5 5H9l2 2h9.5Q22 7 22 8.5V18q0 1.5-1.5 1.5h-17Q2 19.5 2 18z" fill="#f4c542"/><path d="M2 9h20v9q0 1.5-1.5 1.5h-17Q2 19.5 2 18z" fill="#ffd866"/></svg></div>
+    <div class="tb-ic" data-t="tb.settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5d5d5d" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></div>
+    <div class="tb-tray"><span>ESP</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
+      <div class="tb-clock">10:42<br>20/11/2026</div></div></div>`;
+  return `<div class="desk-ic" style="left:16px;top:14px"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><path d="M5 7h14l-1.3 13H6.3z" fill="rgba(255,255,255,.25)"/><path d="M3.5 7h17M9 7V4.5h6V7"/></svg>Papelera de reciclaje</div>
+    <div class="toast"><b>Sesión iniciada</b>${st.sess&&st.sess.startsWith('RIVERA')?'Cuenta del dominio <b style="display:inline">'+st.sess+'</b>, validada por el controlador de dominio.':'Cuenta local <b style="display:inline">'+(st.sess||'')+'</b>, validada por este equipo.'}</div>${tb}`;
+}
+function renderPC(){
+  const pc=W.view,st=W.pcs[pc];
+  const scr=(ov&&ov.pc===pc)?ov.scr:st.scr;
+  const sess=(scr==='desktop'&&st.sess)?st.sess:'Sin sesión iniciada';
+  $('#pcBar').innerHTML=`<button type="button" class="back" data-t="bar.back">◀ Volver a la red</button><span class="sep"></span>
+    <span>🖥 <b>${PCN[pc]}</b></span><span class="etq cli">Cliente</span><span class="mut">Windows 11 · <span class="mono">${PCIP[pc]}</span></span>
+    <span class="sep"></span><span class="mut">Sesión: <b style="color:var(--txt)">${sess}</b></span>`;
+  $('#screen').innerHTML=`<div class="wall-pc${scr==='desktop'?'':' blur'}">${WAVES}</div>`+(scr==='desktop'?desktop(pc):loginScreen(pc,scr));
+  fitScreen();
+}
+function fitScreen(){
+  const r=$('#screenWrap').getBoundingClientRect();if(!r.width)return;
+  const s=Math.min(r.width/1600,r.height/900);
+  $('#screen').style.transform=`translate(${(r.width-1600*s)/2}px,${(r.height-900*s)/2}px) scale(${s})`;
+}
+
+/* ---------------------------------------------------------------------
+   Pestañas
+   --------------------------------------------------------------------- */
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(b=>{
+    const s=S.b[b.id],t=total(b),done=s.max>=t;
+    return `<button type="button" class="tab${b.id===S.cur?' on':''}${done?' done':''}" data-blk="${b.id}" title="${b.id} - ${b.name}">
+      <span class="n">${done?'✓':b.id}</span><span class="nm">${b.id} - ${b.name}</span><span class="pg">${Math.min(s.max,t)}/${t}</span></button>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------
+   Guía
+   --------------------------------------------------------------------- */
+function doBox(st){
+  const a=st.act;
+  if(a.type==='fill'){
+    return `<div class="g-lbl">HAZ ESTO</div><div class="g-do">${a.fields.map(f=>`<div class="kv"><span>${f.label}</span><code>${f.v}</code></div>`).join('')}
+      <div class="g-then">y pulsa la flecha <b>→</b> o Enter.</div></div>`;
+  }
+  return `<div class="g-lbl">HAZ ESTO</div><div class="g-do">${st.todo}</div>`;
+}
+function renderGuide(){
+  const g=$('#guide'),b=blk(),s=bs(),t=total(b);
+  g.className='';
+  if(guideSide==='left')g.classList.add('left');
+  if(b.phase==='decide')g.classList.add('decide');
+  const doneBlk=s.step>=t;
+  if(doneBlk)g.classList.add('done');
+  $('#stage').classList.toggle('g-left',guideSide==='left'&&!guideMin);
+  $('#stage').classList.toggle('g-min',guideMin);
+  if(guideMin){
+    g.classList.add('min');
+    g.innerHTML=doneBlk?'✓ Apartado completado ▸':(b.phase==='decide'?`Pregunta ${s.step+1} de ${t} ▸`:`Paso ${s.step+1} de ${t} ▸`);
+    return;
+  }
+  const head=`<div class="g-head"><span class="g-blk">${b.id} - ${b.name}</span>
+    <span class="chip ${b.phase==='decide'?'decide':'guided'}">${b.phase==='decide'?'Decide':'Paso a paso'}</span>
+    <button type="button" class="g-ib" data-g="side" title="Cambiar de lado">⇄</button><button type="button" class="g-ib" data-g="min" title="Minimizar">–</button></div>`;
+  const pct=Math.round(Math.min(s.step,t)/t*100);
+  if(doneBlk){
+    const last=S.cur===BLOCKS.length;
+    const allDone=BLOCKS.every(x=>S.b[x.id].max>=total(x));
+    g.innerHTML=head+(fb?`<div class="g-fb" style="margin-bottom:10px"><b>✓ Correcto.</b> ${fb}</div>`:'')+`<div class="g-bar"><i style="width:100%"></i></div>
+      <div class="g-done-t">¡Apartado completado!</div><div class="g-text">${b.end}</div>
+      <div class="g-btns">${last?(allDone?'<span style="color:#8fe07a;font-weight:700">Has terminado este simulador.</span>':'<button type="button" class="gb pri" data-g="pending">Ir al apartado pendiente ▸</button>'):'<button type="button" class="gb pri" data-g="nextblk">Ir al apartado siguiente ▸</button>'}</div>`;
+    return;
+  }
+  if(b.phase==='decide'){
+    const q=curQ();
+    let body=`<div class="g-count">Pregunta ${s.step+1} de ${t}</div><div class="g-bar"><i style="width:${pct}%"></i></div>`;
+    if(fb)body+=`<div class="g-fb" style="margin-bottom:10px"><b>✓ Correcto.</b> ${fb}</div>`;
+    body+=`<div class="g-case">${q.q}</div>`;
+    if(q.type==='choice')body+=q.opts.map(o=>`<button type="button" class="opt" data-o="${o.id}">${o.t}</button>`).join('');
+    if(q.type==='multi')body+=q.opts.map(o=>`<label class="opt"><input type="checkbox" value="${o.id}"> <span>${o.t}</span></label>`).join('')+`<div class="g-btns"><button type="button" class="gb blue" data-g="check">Comprobar</button></div>`;
+    if(q.type==='value')body+=`<input class="g-val" id="gval" placeholder="${q.ph}" autocomplete="off" spellcheck="false"><div class="g-btns"><button type="button" class="gb blue" data-g="check">Comprobar</button></div>`;
+    g.innerHTML=head+body;
+    const gv=$('#gval');if(gv)gv.addEventListener('keydown',e=>{if(e.key==='Enter')checkAnswer()});
+    return;
+  }
+  const st=curStep();
+  let body=`<div class="g-count">Paso ${s.step+1} de ${t}</div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="g-text">${st.text}</div>`;
+  if(st.act.type==='view'){
+    body+=`<div class="g-btns"><button type="button" class="gb" data-g="prev" ${s.step===0?'disabled':''}>◀ Anterior</button>
+      <button type="button" class="gb pri" data-g="next" id="g-next">Siguiente ▶</button>${st.replay?'<button type="button" class="gb" data-g="replay">↻ Repetir animación</button>':''}</div>`;
+  }else{
+    body+=doBox(st)+`<div class="g-btns"><button type="button" class="gb" data-g="show">👁 Mostrar dónde</button></div>`;
+  }
+  g.innerHTML=head+body;
+}
+$('#guide').addEventListener('click',e=>{
+  const g=$('#guide');
+  if(g.classList.contains('min')){guideMin=false;render();return}
+  const btn=e.target.closest('[data-g],[data-o]');if(!btn)return;
+  if(btn.dataset.o){answer(btn.dataset.o);return}
+  const k=btn.dataset.g;
+  if(k==='min'){guideMin=true;render()}
+  else if(k==='side'){guideSide=guideSide==='right'?'left':'right';render()}
+  else if(k==='next'){completeStep()}
+  else if(k==='prev'){const s=bs();if(s.step>0){s.step--;rebuild();save();render();runEnter()}}
+  else if(k==='replay'){runEnter()}
+  else if(k==='show'){showWhere()}
+  else if(k==='nextblk'){enter(S.cur+1)}
+  else if(k==='pending'){const p=BLOCKS.find(x=>S.b[x.id].max<total(x));if(p)enter(p.id)}
+  else if(k==='check'){checkAnswer()}
+});
+
+/* ---------------------------------------------------------------------
+   Error
+   --------------------------------------------------------------------- */
+let errTimer=null;
+function showErr(title,msg){
+  const e=$('#err');e.querySelector('.et').textContent='✗ '+title;e.querySelector('.em').innerHTML=msg;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');
+  clearTimeout(errTimer);errTimer=setTimeout(hideErr,7000);
+}
+function hideErr(){$('#err').classList.remove('show');clearTimeout(errTimer)}
+$('#err .x').addEventListener('click',hideErr);
+
+/* ---------------------------------------------------------------------
+   Render general
+   --------------------------------------------------------------------- */
+function render(){
+  const v=W.view;
+  const nv=$('#netView'),pv=$('#pcView');
+  nv.style.display=v==='NET'?'block':'none';
+  pv.style.display=v==='NET'?'none':'flex';
+  renderGuide();
+  if(v==='NET')renderNet();else renderPC();
+  renderPanel();renderTabs();
+  if(lastView!==null&&lastView!==v){const el=v==='NET'?nv:pv;el.classList.remove('zoom');void el.offsetWidth;el.classList.add('zoom')}
+  lastView=v;
+  afterRender();
+}
+function targetEl(){
+  const st=curStep();if(!st)return null;
+  const a=st.act;
+  if(a.type==='fill'){
+    const inputs=[...document.querySelectorAll('#screen [data-f]')];
+    return inputs.find(i=>!i.value)||document.querySelector(`[data-t="${a.confirm}"]`);
+  }
+  if(a.t)return document.querySelector(`#stage [data-t="${a.t}"]`);
+  return null;
+}
+function afterRender(){
+  document.querySelectorAll('.beat').forEach(e=>e.classList.remove('beat'));
+  const st=curStep();
+  if(st&&st.act.type==='open'){const el=document.querySelector(`[data-t="${st.act.t}"]`);el&&el.classList.add('beat')}
+  /* la guía nunca tapa el objetivo */
+  if(guideMin)return;
+  const el=targetEl();if(!el)return;
+  const a=el.getBoundingClientRect(),g=$('#guide').getBoundingClientRect();
+  const hit=!(a.right<g.left||a.left>g.right||a.bottom<g.top||a.top>g.bottom);
+  if(hit&&!afterRender._flip){afterRender._flip=true;guideSide=guideSide==='right'?'left':'right';render();afterRender._flip=false}
+}
+function showWhere(){
+  const el=targetEl();if(!el)return;
+  document.querySelectorAll('.ring').forEach(r=>r.remove());
+  const r=el.getBoundingClientRect(),d=document.createElement('div');
+  d.className='ring';const p=6;
+  Object.assign(d.style,{left:(r.left-p)+'px',top:(r.top-p)+'px',width:(r.width+2*p)+'px',height:(r.height+2*p)+'px'});
+  document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
+}
+
+/* ---------------------------------------------------------------------
+   Validación de acciones
+   --------------------------------------------------------------------- */
+function hintOf(st){
+  if(st.act.type==='view')return 'En este paso solo tienes que leer. Pulsa <b>Siguiente ▶</b> en la guía.';
+  if(st.act.type==='fill')return 'Escribe en los dos campos lo que indica la guía y pulsa la flecha <b>→</b>.';
+  return st.todo+'.';
+}
+function handleTarget(t,el){
+  const b=blk();if(b.phase!=='guided')return false;
+  const st=curStep();if(!st)return true;
+  const a=st.act;
+  if(a.type==='fill'){
+    if(el&&el.dataset.f&&a.fields.some(f=>f.f===el.dataset.f)&&st.on===W.view)return false; // escribir en los campos
+    if(t===a.confirm&&st.on===W.view){doFill();return true}
+  }else if((a.type==='click'||a.type==='open')&&t===a.t){completeStep();return true}
+  const where=W.view==='NET'?'':` en ${PCN[W.view]}`;
+  if(t==='bar.back')showErr('Ahí no',`Todavía no has terminado${where}: ${hintOf(st)}`);
+  else showErr('Ahí no',hintOf(st));
+  return true;
+}
+$('#stage').addEventListener('click',e=>{
+  if(e.target.closest('#guide')||e.target.closest('#err'))return;
+  const el=e.target.closest('[data-t]');if(!el)return;
+  const handled=handleTarget(el.dataset.t,el);
+  if(handled){e.preventDefault();e.stopPropagation()}
+},true);
+$('#stage').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  const el=e.target.closest('#screen [data-f]');if(!el)return;
+  e.preventDefault();handleTarget('ls.go',document.querySelector('[data-t="ls.go"]'));
+});
+const normUser=v=>v.trim().toLowerCase().replace(/\s+/g,'');
+function doFill(){
+  const st=curStep(),a=st.act;
+  for(const f of a.fields){
+    const inp=document.querySelector(`#screen [data-f="${f.f}"]`);
+    const v=inp?inp.value:'';
+    if(f.f==='user'){
+      if(!v.trim()){showErr('Falta un dato','Escribe el <b>Nombre de usuario</b>: <code>'+f.v+'</code>.');inp&&inp.focus();return}
+      if(!(f.accept||[f.v]).includes(normUser(v))){showErr('Ese usuario no es','En <b>Nombre de usuario</b> tienes que escribir <code>'+f.v+'</code>.');inp&&inp.select();return}
+    }else{
+      if(!v){showErr('Falta un dato','Escribe la <b>Contraseña</b>: <code>'+f.v+'</code>.');inp&&inp.focus();return}
+      if(v!==f.v){showErr('Esa contraseña no es','La contraseña es <code>'+f.v+'</code>: con <b>R</b> mayúscula y un punto antes de 2026.');inp&&inp.select();return}
+    }
+  }
+  completeStep();
+}
+function completeStep(){
+  const b=blk();if(b.phase!=='guided')return;
+  const s=bs(),st=curStep();if(!st)return;
+  W.fresh=null;
+  st.apply&&st.apply(W);
+  s.step++;if(s.step>s.max)s.max=s.step;
+  const nx=curStep();if(nx&&nx.pre)nx.pre(W);
+  hideErr();document.querySelectorAll('.ring').forEach(r=>r.remove());
+  animTok++;clearFx();ov=null;
+  save();render();
+  if(st.anim)runAnim(st.anim);
+  if(nx&&nx.enter)runAnim(nx.enter);
+}
+
+/* ---------------------------------------------------------------------
+   Apartado Decide
+   --------------------------------------------------------------------- */
+function answer(v){
+  const q=curQ();if(!q)return;
+  let err=null;
+  if(q.type==='choice'){const o=q.opts.find(x=>x.id===v);if(!o)return;if(!o.ok)err=o.why}
+  else if(q.type==='multi'){
+    const sel=Array.isArray(v)?v:[];
+    const bad=q.opts.find(o=>sel.includes(o.id)&&!o.ok);
+    if(bad)err=bad.why;else if(q.opts.some(o=>o.ok&&!sel.includes(o.id)))err=q.missing;
+  }else if(q.type==='value')err=q.check(String(v||''));
+  if(err){fb=null;showErr('Respuesta incorrecta',err);return}
+  hideErr();
+  const s=bs();fb=q.okText;s.step++;if(s.step>s.max)s.max=s.step;
+  rebuild();save();render();
+}
+function checkAnswer(){
+  const q=curQ();if(!q)return;
+  if(q.type==='multi')answer([...document.querySelectorAll('#guide input[type=checkbox]:checked')].map(i=>i.value));
+  else if(q.type==='value')answer(($('#gval')||{}).value||'');
+}
+
+/* ---------------------------------------------------------------------
+   Animaciones (no bloquean; se cancelan al cambiar de paso)
+   --------------------------------------------------------------------- */
+function clearFx(){$('#fxsvg').innerHTML=''}
+function envelope(pts,label,col,tok){
+  return new Promise(res=>{
+    const fx=$('#fxsvg'),g=document.createElementNS(NS,'g');
+    const w=Math.round(label.length*7.4+22),bg=col==='#4ec931'?'#173a14':'#3a1f12';
+    g.innerHTML=`<rect x="-15" y="-10" width="30" height="20" rx="3" fill="#fff" stroke="${col}" stroke-width="2"/><path d="M-15,-10 L0,2 L15,-10" fill="none" stroke="${col}" stroke-width="2"/>
+      <g transform="translate(0,-26)"><rect x="${-w/2}" y="-13" width="${w}" height="24" rx="12" fill="${bg}" stroke="${col}" stroke-width="1.5"/><text x="0" y="4" text-anchor="middle" class="envl">${label}</text></g>`;
+    fx.appendChild(g);
+    const seg=[];let L=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);L+=d}
+    const dur=L/430*1000,t0=performance.now();
+    const at=d=>{for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const k=seg[i]?Math.min(1,d/seg[i]):1;return [pts[i][0]+(pts[i+1][0]-pts[i][0])*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*k]}d-=seg[i]}};
+    const f=now=>{
+      if(tok!==animTok){g.remove();return res(false)}
+      const p=Math.min(1,(now-t0)/dur),[x,y]=at(p*L);g.setAttribute('transform',`translate(${x},${y})`);
+      if(p<1)requestAnimationFrame(f);else setTimeout(()=>{g.remove();res(true)},180);
+    };
+    requestAnimationFrame(f);
+  });
+}
+function setBadge(pc,text,kind){const el=document.getElementById('sess-'+pc);if(!el)return;const x=PCX[pc];el.outerHTML=pill(x,490,text,kind,'sess-'+pc)}
+async function runAnim(name){
+  const tok=animTok;
+  const [kind,a1,a2]=name.split(':');
+  if(kind==='welcome'||kind==='fail'){
+    ov={pc:a1,scr:'welcome',name:a2};if(W.view===a1)renderPC();
+    await sleep(kind==='fail'?900:1300);
+    if(tok!==animTok)return;ov=null;if(W.view===a1)renderPC();
+  }
+  if(kind==='srvIn'){
+    document.querySelectorAll('#net [data-g="SRV"],#net [data-g="AD"]').forEach(e=>{e.classList.remove('appear');void e.getBBox();e.classList.add('appear')});
+  }
+  if(kind==='join'){
+    await Promise.all(PCS.map(p=>envelope([PT.SRV,PT.SW,pcTop(p)],'rivera.local','#4ec931',tok)));
+  }
+  if(kind==='auth'){
+    const pc=a1,v=a2;
+    setBadge(pc,'Iniciando sesión…','pend');
+    const path=[pcTop(pc),PT.SW,PT.SRV];
+    if(!await envelope(path,`atorres · clave ${v} ¿válida?`,'#E95420',tok))return;
+    const row=document.querySelector('#net [data-row="atorres"]'),srv=document.querySelector('#net [data-g="SRV"]');
+    row&&row.classList.add('flash');srv&&srv.classList.add('glow');
+    await sleep(900);if(tok!==animTok)return;
+    srv&&srv.classList.remove('glow');
+    if(!await envelope(path.slice().reverse(),'✓ Válida','#4ec931',tok))return;
+    renderNet();afterRender();
+  }
+}
+function runEnter(){const st=curStep();animTok++;clearFx();ov=null;if(st&&st.enter){render();runAnim(st.enter)}}
+
+/* ---------------------------------------------------------------------
+   Navegación entre apartados
+   --------------------------------------------------------------------- */
+function enter(n){
+  if(n<1||n>BLOCKS.length)return;
+  S.cur=n;fb=null;animTok++;ov=null;clearFx();hideErr();
+  rebuild();save();render();
+  const st=curStep();if(st&&st.enter)runAnim(st.enter);
+}
+$('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-blk]');if(t)enter(+t.dataset.blk)});
+let armT=null;
+$('#btnReset').addEventListener('click',()=>{
+  const btn=$('#btnReset');
+  if(!btn.classList.contains('armed')){btn.classList.add('armed');btn.textContent='¿Seguro? Pulsa otra vez';clearTimeout(armT);armT=setTimeout(()=>{btn.classList.remove('armed');btn.textContent='Reiniciar apartado'},3000);return}
+  clearTimeout(armT);btn.classList.remove('armed');btn.textContent='Reiniciar apartado';
+  S.b[S.cur]={step:0,max:0};enter(S.cur);
+});
+function onResize(){
+  document.body.classList.toggle('small',window.innerWidth<1280);
+  if(W&&W.view!=='NET')fitScreen();
+}
+window.addEventListener('resize',onResize);
+
+/* ---------------------------------------------------------------------
+   Pruebas automáticas
+   --------------------------------------------------------------------- */
+window.__SIM={
+  state(){
+    const b=blk(),s=bs(),st=curStep(),q=curQ();
+    const a=st?st.act:null;
+    return {block:S.cur,step:s.step,max:s.max,total:total(b),on:st?st.on:(b.phase==='decide'?'NET':null),
+      act:a?a.type:(q?q.type:null),target:a?(a.t||a.confirm||null):null,
+      values:a&&a.fields?Object.fromEntries(a.fields.map(f=>[f.f,f.v])):null,
+      question:q?strip(q.q):null,options:q&&q.opts?q.opts.map(o=>o.id):null,
+      answer:q?(q.type==='choice'?q.opts.find(o=>o.ok).id:q.type==='multi'?q.opts.filter(o=>o.ok).map(o=>o.id):q.answer):null,
+      objs:null,text:st?strip(st.text):(q?strip(q.q):null)};
+  },
+  enter(n){enter(n)},
+  do(){
+    const st=curStep();
+    if(st){
+      if(st.act.type==='fill'){st.act.fields.forEach(f=>{const i=document.querySelector(`#screen [data-f="${f.f}"]`);if(i)i.value=f.v});doFill()}
+      else completeStep();
+      return;
+    }
+    const q=curQ();if(q)answer(this.state().answer);
+  },
+  answer(v){answer(v)},
+  progress(){return reportProgress()},
+  world(){return JSON.parse(JSON.stringify(W))}
+};
+
+/* ---------------------------------------------------------------------
+   Arranque
+   --------------------------------------------------------------------- */
+async function simBoot(){
+  onResize();
+  await SIMHOST.ready();
+  const raw=await SIMHOST.load();
+  if(raw){
+    try{
+      const o=JSON.parse(raw);
+      if(o&&o.b){
+        BLOCKS.forEach(b=>{const x=o.b[b.id];if(x){const t=total(b);S.b[b.id]={step:Math.max(0,Math.min(+x.step||0,t)),max:Math.max(0,Math.min(+x.max||0,t))}}});
+        if(o.cur>=1&&o.cur<=BLOCKS.length)S.cur=o.cur;
+      }
+    }catch(e){}
+  }
+  rebuild();render();reportProgress();
+  const st=curStep();if(st&&st.enter)runAnim(st.enter);
+}
+simBoot();
+</script>
+</body>
+</html>

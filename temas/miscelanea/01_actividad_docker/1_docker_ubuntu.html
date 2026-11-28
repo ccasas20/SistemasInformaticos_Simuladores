@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker en Ubuntu Server · Simulador de terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;--yellow:#e5c07b;
+  --ok:#2ea043;--err:#c62828;
+  --ui:'Ubuntu',system-ui,sans-serif;--mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:var(--ui)}
+body{display:flex;flex-direction:column;min-height:100vh}
+button{font-family:var(--ui);cursor:pointer}
+/* Cabecera */
+.top{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--orange);color:#fff;font:700 15px var(--mono);display:grid;place-items:center;flex:none}
+.t1{font-size:15px;font-weight:500;white-space:nowrap}
+.t2{font-size:12px;color:var(--muted);white-space:nowrap}
+#tabs{display:flex;gap:6px;flex:1;min-width:0;justify-content:center;flex-wrap:nowrap}
+.tab{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:#191920;color:var(--muted);font-size:13px;white-space:nowrap;min-width:0}
+.tab:hover{border-color:#44444d;color:var(--txt)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#2c2c33;color:var(--txt);font-weight:700;font-size:12px;flex:none}
+.tab .lb{overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.tab .pg{font-size:11px;color:#77777f}
+.tab.active{border-color:var(--orange);color:#fff;background:#2a1d17}
+.tab.active .n{background:var(--orange)}
+.tab.done .n{background:var(--ok);color:#fff}
+.actions{display:flex;gap:8px}
+.btn{background:#26262c;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px}
+.btn:hover{border-color:#55555e}
+.btn.warn{background:#5a1d1d;border-color:#a33}
+/* Ventana */
+main{flex:1;display:flex;padding:14px 16px 16px;min-height:0}
+.win{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);min-height:480px}
+.titlebar{height:36px;background:#2b2b2b;color:#ddd;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.titlebar .wb{position:absolute;right:10px;display:flex;gap:7px}
+.titlebar .wb i{width:13px;height:13px;border-radius:50%;background:#5a5a5a;display:block}
+.titlebar .wb i.o{background:var(--orange)}
+.termwrap{position:relative;flex:1;min-height:0;display:flex}
+.term{flex:1;overflow:auto;padding:10px 12px 14px;font:16px/1.28 var(--mono);color:var(--term-fg);white-space:pre-wrap;word-break:break-all;cursor:text}
+.termwrap.gopen .term{padding-right:440px}
+.termwrap.gopen #nta{padding-right:440px}
+.term .l{min-height:1.28em}
+.term .o{white-space:pre;word-break:normal;width:max-content;min-width:100%}
+.term .e{color:var(--term-fg)}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+.inl{display:flex;align-items:baseline}
+.inl #prompt{white-space:pre;flex:none}
+#cmd{flex:1;min-width:40px;background:transparent;border:0;outline:0;color:var(--term-fg);font:16px/1.28 var(--mono);padding:0;margin:0;caret-color:var(--term-fg)}
+#cmd::selection{background:#5a3a2a}
+.inl.busy{visibility:hidden}
+.c-dir{color:var(--blue);font-weight:700}.c-ln{color:var(--cyan);font-weight:700}.c-ex{color:var(--green);font-weight:700}
+.c-so{color:var(--mag);font-weight:700}.c-ar{color:var(--red);font-weight:700}.c-dev{color:var(--yellow);font-weight:700;background:#000}
+.c-m{color:var(--red);font-weight:700}.c-f{color:var(--mag)}.c-s{color:var(--cyan)}.c-n{color:var(--green)}
+.c-ok{color:var(--green);font-weight:700}.c-bad{color:var(--red);font-weight:700}.c-b{font-weight:700}.c-dim{color:#8a8a8a}
+/* Guía */
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 15px 15px;font-size:14px;line-height:1.45;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.guide.min{width:auto;padding:8px 12px;cursor:pointer}
+.guide.done{border-color:var(--ok)}
+.guide.reading{border-color:var(--blue)}
+.ghead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.gblk{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:500}
+.gmin{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:24px;height:22px;line-height:18px;font-size:14px;padding:0;flex:none}
+.gmeta{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:20px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.gstep{font-size:12.5px;color:var(--muted)}
+.gbar{height:4px;background:#2e2e35;border-radius:3px;overflow:hidden;margin-bottom:10px}
+.gbar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .gbar i{background:var(--ok)}
+.gtext{color:#dcdce0}
+.gtext b{color:#fff}
+.gtext code,.gtext pre{font-family:var(--mono);background:#0f0f12;border:1px solid #2a2a31;border-radius:4px;padding:0 4px;font-size:14px;color:#f0d9c9}
+.gtext pre{display:block;padding:7px 9px;margin:8px 0 2px;white-space:pre-wrap;color:#e8e8ea;font-size:14px;line-height:1.3}
+.glabel{margin-top:12px;font-size:11px;letter-spacing:.08em;color:var(--orange2);font-weight:700}
+.gcmd{margin-top:5px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:8px 10px;font:17px/1.3 var(--mono);color:#fff;overflow-wrap:anywhere;white-space:pre-wrap}
+.gcmd .dol{color:#777}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.gdone{color:#bfe8c6}
+.gdone h3{margin:6px 0 6px;color:#7ee28f;font-size:17px}
+.gnext{margin-top:12px;background:var(--ok);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px}
+.gpill{font-size:13px;color:var(--txt)}
+.gpill b{color:var(--orange2)}
+/* Error */
+.err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 14px;font-size:14px;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.err.info{background:#1d3b5c;border-color:#5c9ce6}
+.err.shake{animation:shk .4s}
+@keyframes shk{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 9px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 3px))}}
+.err .et{font-weight:700;margin-bottom:4px}
+.err .ec{margin-top:7px;background:rgba(0,0,0,.35);border-radius:6px;padding:6px 9px;font:15px/1.3 var(--mono);word-break:break-all;white-space:pre-wrap}
+.err ul{margin:6px 0 0;padding-left:20px}
+.err code{font-family:var(--mono);background:rgba(0,0,0,.3);padding:0 3px;border-radius:3px}
+.err .x{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:18px;opacity:.8}
+.hidden{display:none!important}
+/* nano */
+.nano{position:absolute;inset:0;background:var(--term-bg);display:flex;flex-direction:column;font:16px/1.28 var(--mono);color:var(--term-fg);z-index:4}
+.nbar{background:#d3d7cf;color:#000;display:flex;justify-content:space-between;padding:0 8px;white-space:pre}
+.nbar span:nth-child(2){flex:1;text-align:center}
+#nta{flex:1;background:transparent;color:var(--term-fg);border:0;outline:0;resize:none;font:16px/1.28 var(--mono);padding:4px 8px;caret-color:#fff}
+.nstatus{text-align:center;min-height:1.28em;white-space:pre}
+.nstatus span{background:#d3d7cf;color:#000;padding:0 2px}
+.nprompt{display:flex;background:#d3d7cf;color:#000;padding:0 4px;white-space:pre}
+.nprompt input{flex:1;background:transparent;border:0;outline:0;font:16px/1.28 var(--mono);color:#000;padding:0}
+.nkeys{display:grid;grid-template-columns:repeat(6,1fr);padding:0 2px 2px;white-space:pre;overflow:hidden}
+.nkeys div{cursor:pointer;overflow:hidden;text-overflow:clip}
+.nkeys b{background:#d3d7cf;color:#000;font-weight:400;margin-right:4px}
+.nkeys div:hover{color:#fff}
+/* Responsive */
+@media (max-width:1550px) and (min-width:821px){
+  .tab:not(.active) .lb{display:none}
+}
+@media (max-width:820px){
+  .top{gap:8px}
+  #tabs{order:3;flex-basis:100%;justify-content:flex-start;overflow-x:auto}
+  .tab .lb,.tab .pg{display:none}
+  .t2{display:none}
+  main{padding:8px}
+  .termwrap{flex-direction:column}
+  .guide{position:static;width:auto;max-height:none;margin:8px;order:-1;flex:none}
+  .termwrap.gopen .term{padding-right:12px}
+  .termwrap.gopen #nta{padding-right:8px}
+  .nano{position:fixed;z-index:20}
+  .term{min-height:320px}
+  .actions .btn{padding:6px 8px;font-size:12px}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">&gt;_</div><div><div class="t1">Docker en Ubuntu Server</div><div class="t2">Simulador de terminal · Ubuntu Server</div></div></div>
+  <nav id="tabs"></nav>
+  <div class="actions"><button class="btn" id="btnReset">Reiniciar bloque</button><button class="btn" id="btnDl">Descargar registro</button></div>
+</header>
+<main>
+  <div class="win">
+    <div class="titlebar"><span id="wtitle">alumno@ubuntu-server: ~</span><div class="wb"><i></i><i></i><i class="o"></i></div></div>
+    <div class="termwrap gopen" id="termwrap">
+      <div class="term" id="term"><div id="lines"></div><div class="inl" id="inl"><span id="prompt"></span><input id="cmd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Línea de comandos"></div></div>
+      <div class="nano hidden" id="nano">
+        <div class="nbar"><span>  GNU nano 7.2</span><span id="nfile"></span><span id="nmod">         </span></div>
+        <textarea id="nta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+        <div class="nstatus" id="nstatus"></div>
+        <div class="nprompt hidden" id="nprompt"><span id="nplabel"></span><input id="npin" autocomplete="off" spellcheck="false"></div>
+        <div class="nkeys" id="nkeys"></div>
+      </div>
+      <aside class="guide" id="guide"></aside>
+      <div class="err hidden" id="err"></div>
+    </div>
+  </div>
+</main>
+<script>
+// =====================================================================
+//  MOTOR DEL SIMULADOR: utilidades, léxico, forma canónica, FS y shell
+// =====================================================================
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let NOW=Date.now(), RNG=Math.random;
+function seedRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}let a=h>>>0;
+  RNG=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hex(n){let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(RNG()*16)];return s;}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=n=>String(n).padStart(2,'0');
+function fmtLs(ms){const d=new Date(ms);const old=NOW-ms>182*864e5||ms>NOW+3600e3;
+  return MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2)+' '+(old?' '+d.getUTCFullYear():p2(d.getUTCHours())+':'+p2(d.getUTCMinutes()));}
+function fmtSys(ms){const d=new Date(ms);return `${DAY[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} UTC ${d.getUTCFullYear()}`;}
+function fmtJ(ms){const d=new Date(ms);return `${MON[d.getUTCMonth()]} ${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;}
+function fmtSd(ms){const d=new Date(ms);return `${DAY[d.getUTCDay()]} ${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} UTC`;}
+function iso(ms,frac){const s=new Date(ms).toISOString();return frac?s.replace('Z',String(Math.floor(RNG()*1e6)).padStart(6,'0')+'Z').replace(/\.(\d{3})(\d{6})Z/,'.$1$2Z'):s;}
+function humanDur(ms){const s=Math.floor(ms/1000);if(s<1)return'Less than a second';if(s===1)return'1 second';if(s<60)return s+' seconds';
+  const m=Math.floor(s/60);if(m===1)return'About a minute';if(m<60)return m+' minutes';const h=Math.floor(ms/3600e3+0.5);if(h===1)return'About an hour';
+  if(h<48)return h+' hours';if(h<24*14)return Math.floor(h/24)+' days';if(h<24*60)return Math.floor(h/24/7)+' weeks';if(h<24*730)return Math.floor(h/24/30)+' months';return Math.floor(ms/3600e3/24/365)+' years';}
+function sdDur(ms){let s=Math.max(0,Math.floor(ms/1000));if(s<60)return s+'s';let m=Math.floor(s/60);s%=60;if(m<60)return m+'min'+(s?' '+s+'s':'');const h=Math.floor(m/60);m%=60;return h+'h'+(m?' '+m+'min':'');}
+function hsize(n){const u=['B','kB','MB','GB'];let i=0;while(n>=1000&&i<3){n/=1000;i++;}return Number(n.toPrecision(3))+u[i];}
+function lsH(n){if(n<1024)return String(n);const u=['K','M','G'];let i=-1;do{n/=1024;i++;}while(n>=1024&&i<2);return(n<10?(Math.ceil(n*10)/10).toFixed(1):String(Math.ceil(n)))+u[i];}
+function table(rows){const w=[];rows.forEach(r=>r.forEach((c,i)=>{w[i]=Math.max(w[i]||0,c.length)}));
+  return rows.map(r=>r.map((c,i)=>i<r.length-1?c.padEnd(Math.max(w[i]+3,10)):c).join('').replace(/\s+$/,'')).join('\n')+'\n';}
+
+// ---------------------------------------------------------------- léxico
+const OPS=['2>&1','&>','2>>','>>','2>','&&','||','|',';','>','<','&'];
+function findClose(src,i){let d=1;while(i<src.length){const c=src[i];
+  if(c==='\\'){i+=2;continue;}
+  if(c==="'"){const j=src.indexOf("'",i+1);if(j<0)return-1;i=j+1;continue;}
+  if(c==='"'){i++;while(i<src.length&&src[i]!=='"'){if(src[i]==='\\')i++;else if(src[i]==='$'&&src[i+1]==='('){const k=findClose(src,i+2);if(k<0)return-1;i=k;}i++;}i++;continue;}
+  if(c==='$'&&src[i+1]==='('){const k=findClose(src,i+2);if(k<0)return-1;i=k+1;continue;}
+  if(c==='(')d++;else if(c===')'){d--;if(!d)return i;}i++;}return-1;}
+function lexDollar(src,i,parts){ // src[i]==='$'
+  if(src[i+1]==='('){const k=findClose(src,i+2);if(k<0)throw{bash:'unexpected EOF while looking for matching `)\''};parts.push({k:'cmd',v:src.slice(i+2,k)});return k+1;}
+  if(src[i+1]==='{'){const k=src.indexOf('}',i+2);if(k<0)throw{bash:'bad substitution'};parts.push({k:'var',v:src.slice(i+2,k)});return k+1;}
+  const m=/^([A-Za-z_]\w*|[?$#0-9])/.exec(src.slice(i+1));if(m){parts.push({k:'var',v:m[1]});return i+1+m[1].length;}
+  parts.push({k:'lit',v:'$'});return i+1;}
+function lex(src){const toks=[];let i=0;const n=src.length;
+  while(i<n){const c=src[i];
+    if(c===' '||c==='\t'){i++;continue;}
+    let op=null;for(const o of OPS)if(src.startsWith(o,i)){op=o;break;}
+    if(op){toks.push({t:'op',v:op});i+=op.length;continue;}
+    const parts=[];const start=i;let lit='';const flush=()=>{if(lit){parts.push({k:'lit',v:lit});lit='';}};
+    while(i<n&&!/[ \t|;&<>]/.test(src[i])){const ch=src[i];
+      if(ch==='\\'){lit+=src[i+1]||'';i+=2;continue;}
+      if(ch==="'"){flush();const j=src.indexOf("'",i+1);if(j<0)throw{bash:"unexpected EOF while looking for matching `''"};parts.push({k:'sq',v:src.slice(i+1,j)});i=j+1;continue;}
+      if(ch==='"'){flush();const inner=[];let l2='';i++;
+        while(i<n&&src[i]!=='"'){const d=src[i];
+          if(d==='\\'&&'$`"\\'.includes(src[i+1])){l2+=src[i+1];i+=2;continue;}
+          if(d==='$'){if(l2){inner.push({k:'lit',v:l2});l2='';}i=lexDollar(src,i,inner);continue;}
+          l2+=d;i++;}
+        if(i>=n)throw{bash:'unexpected EOF while looking for matching `"\''};
+        if(l2)inner.push({k:'lit',v:l2});parts.push({k:'dq',parts:inner});i++;continue;}
+      if(ch==='$'){flush();i=lexDollar(src,i,parts);continue;}
+      lit+=ch;i++;}
+    flush();toks.push({t:'w',parts,raw:src.slice(start,i)});}
+  return toks;}
+function parse(toks){ // -> [{pipe:[{words,redirs}], op}]
+  const list=[];let pipe=[],cmd={words:[],redirs:[]};
+  const endCmd=tok=>{if(!cmd.words.length&&!cmd.redirs.length)throw{bash:"syntax error near unexpected token `"+tok+"'"};pipe.push(cmd);cmd={words:[],redirs:[]};};
+  for(let i=0;i<toks.length;i++){const t=toks[i];
+    if(t.t==='w'){cmd.words.push(t);continue;}
+    if(t.v==='|'){endCmd('|');continue;}
+    if(['&&','||',';'].includes(t.v)){endCmd(t.v);list.push({pipe,op:t.v});pipe=[];continue;}
+    if(t.v==='&')throw{bash:'los procesos en segundo plano (&) no están disponibles en este simulador'};
+    if(t.v==='2>&1'){cmd.redirs.push({op:'2>&1'});continue;}
+    const nx=toks[i+1];if(!nx||nx.t!=='w')throw{bash:"syntax error near unexpected token `"+(nx?nx.v:'newline')+"'"};
+    cmd.redirs.push({op:t.v,word:nx});i++;}
+  if(cmd.words.length||cmd.redirs.length)pipe.push(cmd);
+  if(pipe.length)list.push({pipe,op:null});else if(list.length&&list[list.length-1].op!==';')throw{bash:'syntax error: unexpected end of file'};
+  return list;}
+
+// ---------------------------------------------------- forma canónica
+const VALUED={cut:'dfc',head:'n',tail:'n',grep:'efm',sort:'tk',install:'mogt',curl:'oHXduAew',usermod:'Gdgsucl',chmod:'',tee:'',sed:'e',ls:''};
+const LONGS={ls:{'--all':'-a','--almost-all':'-A','--human-readable':'-h'},grep:{'--ignore-case':'-i','--invert-match':'-v','--count':'-c','--line-number':'-n'},
+  apt:{'--yes':'-y','--assume-yes':'-y'},'apt-get':{'--yes':'-y','--assume-yes':'-y'},mkdir:{'--parents':'-p'},rm:{'--recursive':'-r','--force':'-f'},
+  curl:{'--fail':'-f','--silent':'-s','--show-error':'-S','--location':'-L','--output':'-o'},install:{'--mode':'-m','--directory':'-d'},
+  usermod:{'--append':'-a','--groups':'-G'},tee:{'--append':'-a'},ss:{'--tcp':'-t','--listening':'-l','--numeric':'-n'}};
+const RAW=new Set(['echo','find','alias','unalias','printf']);
+const DOCKER_VALUED={run:['-p','--name','-e','-v','--publish','--env','--volume','--restart'],create:['-p','--name','-e','-v'],build:['-t','-f','--tag','--file'],
+  save:['-o','--output'],load:['-i','--input'],inspect:['-f','--format','--type'],ps:['-f','--filter','--format','-n'],images:['-f','--filter','--format'],
+  logs:['-n','--tail','--since'],search:['--limit','-f','--filter','--format'],rmi:[],pull:[],port:[],history:['--format']};
+const DOCKER_LONGS={'--publish':'-p','--tag':'-t','--output':'-o','--input':'-i','--format':'-f','--detach':'-d','--all':'-a','--file':'-f','--quiet':'-q','--env':'-e','--volume':'-v','--interactive':'-i','--tty':'-t'};
+function plainParts(parts){return parts.map(p=>p.k==='lit'||p.k==='sq'?p.v:p.k==='dq'?plainParts(p.parts):p.k==='var'?(/^\w+$/.test(p.v)?'$'+p.v:'${'+p.v+'}'):'$('+canonTokens(p.v).join(' ')+')').join('');}
+function normPos(s){if(s.length>2&&s.startsWith('./'))s=s.slice(2);if(s.length>1&&s.endsWith('/')&&!s.endsWith('//'))s=s.replace(/\/+$/,'')||'/';return s;}
+function optKey(o){const i=o.indexOf('=');return i<0?o:o.slice(0,i);}
+function canonCmd(w){
+  if(!w.length)return[];
+  if(w[0]==='sudo')return['sudo',...canonCmd(w.slice(1))];
+  const name=w[0];
+  if(RAW.has(name))return w.slice();
+  if(name==='docker')return canonDocker(w);
+  const val=VALUED[name]||'',longs=LONGS[name]||{};const opts=[],pos=[];
+  for(let i=1;i<w.length;i++){let a=w[i];
+    if(a==='--'){pos.push(...w.slice(i+1).map(normPos));break;}
+    if(a.startsWith('--')&&a.length>2){let k=a,v=null;const e=a.indexOf('=');if(e>0){k=a.slice(0,e);v=a.slice(e+1);}k=longs[k]||k;
+      if(k.length===2&&val.includes(k[1])&&v===null){v=w[++i]??'';}opts.push(v===null?k:k+'='+v);continue;}
+    if(/^-\d+$/.test(a)&&(name==='head'||name==='tail')){opts.push('-n='+a.slice(1));continue;}
+    if(a.startsWith('-')&&a.length>1){for(let j=1;j<a.length;j++){const ch=a[j];
+        if(val.includes(ch)){let v=a.slice(j+1);if(!v)v=w[++i]??'';opts.push('-'+ch+'='+v);break;}opts.push('-'+ch);}continue;}
+    pos.push(normPos(a));}
+  if((name==='head'||name==='tail')&&!opts.some(o=>o.startsWith('-n=')))opts.push('-n=10');
+  const uniq=[...new Set(opts)];uniq.sort((a,b)=>optKey(a)<optKey(b)?-1:optKey(a)>optKey(b)?1:0);
+  return[name,...uniq,...pos];}
+function canonDocker(w){
+  const out=['docker'];let i=1;
+  while(i<w.length&&w[i].startsWith('-')){out.push(w[i]);i++;}
+  if(i>=w.length)return out;
+  let sub=w[i++];
+  if((sub==='container'||sub==='image')&&i<w.length){const s2=w[i++];const map={'container ls':'ps','container list':'ps','container ps':'ps','image ls':'images','image list':'images','container inspect':'inspect','image inspect':'inspect','container run':'run','image build':'build','image pull':'pull','container logs':'logs','container port':'port','image rm':'rmi','image save':'save','image load':'load','image history':'history'};sub=map[sub+' '+s2]||sub+' '+s2;}
+  out.push(sub);
+  const valued=DOCKER_VALUED[sub]||[];const inter=!['run','create','exec'].includes(sub);
+  const opts=[],pos=[];let stop=false;
+  for(;i<w.length;i++){const a=w[i];
+    if(stop){pos.push(a);continue;}
+    if(a.startsWith('--')&&a.length>2){let k=a,v=null;const e=a.indexOf('=');if(e>0){k=a.slice(0,e);v=a.slice(e+1);}
+      const isVal=valued.includes(k);k=DOCKER_LONGS[k]||k;if(isVal&&v===null)v=w[++i]??'';opts.push(v===null?k:k+'='+v);continue;}
+    if(a.startsWith('-')&&a.length>1&&!/^-\d/.test(a)){for(let j=1;j<a.length;j++){const o='-'+a[j];
+        if(valued.includes(o)){let v=a.slice(j+1);if(v.startsWith('='))v=v.slice(1);if(!v)v=w[++i]??'';opts.push(o+'='+v);break;}opts.push(o);}continue;}
+    pos.push(sub==='build'?normPos(a):a);if(!inter)stop=true;}
+  const uniq=[...new Set(opts)];uniq.sort((a,b)=>optKey(a)<optKey(b)?-1:optKey(a)>optKey(b)?1:0);
+  return[...out,...uniq,...pos];}
+function canonTokens(line){
+  line=line.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  let toks;try{toks=lex(line);}catch(e){return['\u0000invalid'];}
+  const out=[];let words=[],redirs=[];
+  const flush=()=>{out.push(...canonCmd(words));out.push(...redirs);words=[];redirs=[];};
+  for(let i=0;i<toks.length;i++){const t=toks[i];
+    if(t.t==='w'){words.push(plainParts(t.parts));continue;}
+    if(['|','&&','||',';'].includes(t.v)){flush();out.push(t.v);continue;}
+    if(t.v==='2>&1'){redirs.push('2>&1');continue;}
+    const nx=toks[i+1];redirs.push(t.v);if(nx&&nx.t==='w'){redirs.push(normPos(plainParts(nx.parts)));i++;}}
+  flush();return out;}
+
+// ---------------------------------------------------- sistema de archivos
+const T_BASE=Date.UTC(2026,8,12,10,4,0);
+function nD(uid='root',gid='root',mode=0o755,mtime=T_BASE){return{type:'d',uid,gid,mode,mtime,ch:{}};}
+function nF(c='',uid='root',gid='root',mode=0o644,mtime=T_BASE){return{type:'f',uid,gid,mode,mtime,c};}
+function nL(target){return{type:'l',uid:'root',gid:'root',mode:0o777,mtime:T_BASE,target};}
+function normPath(p,cwd){if(!p.startsWith('/'))p=cwd+'/'+p;const out=[];for(const s of p.split('/')){if(!s||s==='.')continue;if(s==='..')out.pop();else out.push(s);}return'/'+out.join('/');}
+const dirname=a=>a.replace(/\/[^/]*$/,'')||'/';const basename=a=>a.replace(/\/+$/,'').split('/').pop()||'/';
+const ROOT={name:'root',uid:0,gid:'root',groups:['root']};
+function can(node,u,b){if(u.name==='root')return true;let m;if(node.uid===u.name)m=(node.mode>>6)&7;else if(u.groups.includes(node.gid))m=(node.mode>>3)&7;else m=node.mode&7;return(m&b)===b;}
+function modeStr(n){const t={d:'d',l:'l',s:'s',c:'c',f:'-'}[n.type];const m=n.mode;let s='';for(let i=2;i>=0;i--){const b=(m>>(i*3))&7;s+=(b&4?'r':'-')+(b&2?'w':'-')+(b&1?'x':'-');}
+  if(m&0o1000)s=s.slice(0,8)+(s[8]==='x'?'t':'T');return t+s;}
+function fsize(n){return n.type==='d'?4096:n.type==='l'?n.target.length:n.type==='f'?(n.size??new TextEncoder().encode(n.c).length):0;}
+
+// --------------------------------------------------------------- datos
+const UBU_OSREL=`PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.1 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+`;
+const GROUP_BASE=`root:x:0:
+daemon:x:1:
+bin:x:2:
+sys:x:3:
+adm:x:4:syslog,alumno
+tty:x:5:
+disk:x:6:
+lp:x:7:
+mail:x:8:
+news:x:9:
+uucp:x:10:
+man:x:12:
+proxy:x:13:
+kmem:x:15:
+dialout:x:20:
+fax:x:21:
+voice:x:22:
+cdrom:x:24:alumno
+floppy:x:25:
+tape:x:26:
+sudo:x:27:alumno
+audio:x:29:
+dip:x:30:alumno
+www-data:x:33:
+backup:x:34:
+operator:x:37:
+list:x:38:
+irc:x:39:
+src:x:40:
+shadow:x:42:
+utmp:x:43:
+video:x:44:
+sasl:x:45:
+plugdev:x:46:alumno
+staff:x:50:
+games:x:60:
+users:x:100:
+nogroup:x:65534:
+systemd-journal:x:999:
+systemd-network:x:998:
+systemd-timesync:x:997:
+input:x:996:
+sgx:x:995:
+kvm:x:994:
+render:x:993:
+lxd:x:101:alumno
+messagebus:x:102:
+systemd-resolve:x:992:
+syslog:x:103:
+_ssh:x:104:
+crontab:x:991:
+polkitd:x:990:
+fwupd-refresh:x:989:
+uuidd:x:105:
+tcpdump:x:106:
+landscape:x:107:
+alumno:x:1000:
+`;
+const PASSWD=`root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sys:x:3:3:sys:/dev:/usr/sbin/nologin
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
+syslog:x:102:102::/nonexistent:/usr/sbin/nologin
+_apt:x:42:65534::/nonexistent:/usr/sbin/nologin
+sshd:x:105:65534::/run/sshd:/usr/sbin/nologin
+alumno:x:1000:1000:alumno:/home/alumno:/bin/bash
+`;
+const UBU_SOURCES=`Types: deb
+URIs: http://es.archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates noble-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+`;
+const DOCKER_GPG=`-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mQINBFit2ioBEADhWpZ8/wvZ6hUTiXOwQHXMAlaFHcPH9hAtr4F1y2+OYdbtMuth
+lqqwp028AqyY+PRfVMtSYMbjuQuu5byyKR01BbqYhuS3jtqQmljZ/bJvXqnmiVXh
+38UuLa+z077PxyxQhu5BbqntTPQMfiyqEiU+BKbq2WmANUKQf+1AmZY/IruOXbnq
+L4C1+gJ8vfmXQt99npCaxEjaNRVYfOS8QcixNzHUYnb6emjlANyEVlZzeqo7XKl7
+UrwV5inawTSzWNvtjEjj4nJL8NsLwscpLPQUhTQ+7BbQXAwAmeHCUTQIvvWXqw0N
+cmhh4HgeQscQHYgOJjjDVfoY5MucvglbIgCqfzAHW9jxmRL4qbMZj+b1XoePEtht
+ku4bIQN1X5P07fNWzlgaRL5Z4POXDDZTlIQ/El58j9kp4bnWRCJW0lya+f8ocodo
+vZZ+Doi+fy4D5ZGrL4XEcIQP/Lv5uFyf+kQtl/94VFYVJOleAv8W92KdgDkhTcTD
+G7c0tIkVEKNUq48b3aQ64NOZQW7fVjfoKwEZdOqPE72Pa45jrZzvUFxSpdiNk2tZ
+XYukHjlxxEgBdC/J3cMMNRE1F4NCA3ApfV1Y7/hTeOnmDuDYwr9/obA8t016Yljj
+q5rdkywPf4JF8mXUW5eCN1vAFHxeg9ZWemhBtQmGxXnw9M+z6hWwc6ahmwARAQAB
+tCtEb2NrZXIgUmVsZWFzZSAoQ0UgZGViKSA8ZG9ja2VyQGRvY2tlci5jb20+iQI3
+=0YYh
+-----END PGP PUBLIC KEY BLOCK-----
+`;
+const DEB_LINE='deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable';
+const BIN_CMDS=['ls','cat','echo','mkdir','touch','rm','rmdir','cp','mv','grep','head','tail','wc','sort','cut','tee','chmod','install','curl','gpg','dpkg','apt','apt-get','apt-cache','systemctl','groups','id','newgrp','ss','uname','whoami','hostname','which','sudo','nano','clear','man','less','date','bash','journalctl','lsb_release','ip','pwd'];
+const SBIN_CMDS=['usermod','groupadd','useradd','ip'];
+const DV='5:27.5.1-1~ubuntu.24.04~noble';
+const DOCKER_PKGS={'containerd.io':['1.7.25-1','An open and reliable container runtime','29.6 MB'],'docker-buildx-plugin':['0.20.0-1~ubuntu.24.04~noble','Docker Buildx cli plugin.','32.6 MB'],
+  'docker-ce':[DV,'Docker: the open-source application container engine','25.8 MB'],'docker-ce-cli':[DV,'Docker CLI: the open-source application container engine','15.1 MB'],
+  'docker-ce-rootless-extras':[DV,'Rootless support for Docker.','9604 kB'],'docker-compose-plugin':['2.32.4-1~ubuntu.24.04~noble','Docker Compose (V2) plugin for the Docker CLI.','12.7 MB']};
+
+// Catálogo de imágenes "remotas" (Docker Hub)
+const CAT={
+ 'hello-world:latest':{fam:'hello',id:'74cc54e27dc41bb10dc4b2226072d469509f2f22f1a3ce74f4a59661a1d44602',created:Date.UTC(2025,0,21,23,32,32),size:10072,layers:['e6590344b1a5'],cmd:['/hello'],dig:'e0b569a5163a5e6be84e210a2587e7d447e08f87a0e90798363fa44a0464a1e8'},
+ 'nginx:latest':{fam:'nginx',id:'9bea9f2796e236cb18c2b3ad561ff29f655d1001f9ec7247a0bc5e08d25652a1',created:Date.UTC(2026,9,28,18,12,0),size:192004242,layers:['fd674058ff8f','566e42bcee1c','2b99b9c5d9e5','bd98674871f5','1e109dd2a0d7','da8cc133ff82','c44f27309ea1'],cmd:['nginx','-g','daemon off;'],entry:['/docker-entrypoint.sh'],expose:['80/tcp'],dig:'0a399eb16751829e1af26fea27b20c3ec28d7ab1fb72182879dcae1cca21206a'},
+ 'nginx:alpine':{fam:'nginx',id:'1ff4bb4faebcfb1f7e01144fa9904a570ab9bab88694457855feb6c6bba3fa07',created:Date.UTC(2026,9,28,18,15,0),size:52480181,layers:['f18232174bc9','61ca4f733c80','b464cfdf2a63','d7e507024086','81bd8ed7ec67','197eb75867ef','34a64644b756','39c2ddfd6010'],cmd:['nginx','-g','daemon off;'],entry:['/docker-entrypoint.sh'],expose:['80/tcp'],dig:'4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591'},
+ 'alpine:latest':{fam:'alpine',id:'aded1e1a5b3705116fa0a92ba074a5e0b0031647d9c315983ccba2ee5428ec8b',created:Date.UTC(2026,9,8,11,2,0),size:8312406,layers:['f18232174bc9'],cmd:['/bin/sh'],dig:'a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c'},
+ 'httpd:latest':{fam:'httpd',id:'4ce4bd1fa8d6c4d1a0fbe3bcea0a2b6c6cfd30bc2ae7f9e3dbb7d0fbb2da4e0c',created:Date.UTC(2026,9,22,9,40,0),size:148114810,layers:['7cf63256a31a','8ed5a5bba5a8','6f4d3c3c1f0e','2b9e1b4b6f7d','b7c3e1a4b5d2','4f4fb700ef54'],cmd:['httpd-foreground'],expose:['80/tcp'],dig:'f9f9e43a1d8b5d6f9e7f6f2b1c7b98b3dfa2b1e0e7f3c1a9f8e8d9c0b1a2f3e4'},
+ 'httpd:alpine':{fam:'httpd',id:'52c2f6e02e8e4a6c1b9b1d1e2a2ae7c5b3f1c49b9d2fa0ac1e64f3c9e1a8d7b2',created:Date.UTC(2026,9,22,9,45,0),size:62699501,layers:['f18232174bc9','5c3e1d0a8b27','d4a1f2b3c4e5','9e8d7c6b5a41','4f4fb700ef54'],cmd:['httpd-foreground'],expose:['80/tcp'],dig:'2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819'},
+ 'busybox:latest':{fam:'alpine',id:'af47096251092caf59498806ab8d58e8173ecf5a182f024ce9d635b5b4a55d66',created:Date.UTC(2026,8,26,21,31,0),size:4277910,layers:['9ad63333ebc9'],cmd:['sh'],dig:'37f7b378a29ceb4c551b1b5582e27747b855bbfaa73fa11914fe0df028dc581f'},
+ 'ubuntu:latest':{fam:'alpine',id:'b1d9df8ab81559494794e522b380878cf9ba82d4c1fb67293bcf931c3aa69ae4',created:Date.UTC(2026,9,10,8,0,0),size:78121344,layers:['de44b265507a'],cmd:['/bin/bash'],dig:'80dd3c3b9c6cecb9f1667e9290b3bc61b78c2678c02cbdae5f0fea92cc6734ab'},
+};
+const SEARCH={nginx:[['nginx','Official build of Nginx.','20925','[OK]'],['nginx/nginx-ingress','NGINX and  NGINX Plus Ingress Controllers fo…','105',''],['nginx/nginx-prometheus-exporter','NGINX Prometheus Exporter for NGINX and NGIN…','46',''],['nginx/unit','This repository is retired, use the Docker o…','65',''],['bitnami/nginx','Bitnami container image for NGINX','199',''],['ubuntu/nginx','Nginx, a high-performance reverse proxy & we…','131',''],['nginxinc/nginx-unprivileged','Unprivileged NGINX Dockerfiles','169',''],['rancher/nginx','','2','']],
+ httpd:[['httpd','The Apache HTTP Server Project','4878','[OK]'],['ubuntu/apache2','Apache, a secure & extensible open-source HT…','93',''],['bitnami/apache','Bitnami container image for Apache','30','']],
+ alpine:[['alpine','A minimal Docker image based on Alpine Linux…','11478','[OK]'],['alpine/git','A  simple git container running in alpine li…','248',''],['alpine/curl','','12','']]};
+const NGINX_PAGE=`<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and
+working. Further configuration is required.</p>
+
+<p>For online documentation and support please refer to
+<a href="http://nginx.org/">nginx.org</a>.<br/>
+Commercial support is available at
+<a href="http://nginx.com/">nginx.com</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+`;
+const HTTPD_PAGE='<html><body><h1>It works!</h1></body></html>\n';
+const NGINX_404=`<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx/1.29.3</center>
+</body>
+</html>
+`;
+const HELLO_MSG=`
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+
+To generate this message, Docker took the following steps:
+ 1. The Docker client contacted the Docker daemon.
+ 2. The Docker daemon pulled the "hello-world" image from the Docker Hub.
+    (amd64)
+ 3. The Docker daemon created a new container from that image which runs the
+    executable that produces the output you are currently reading.
+ 4. The Docker daemon streamed that output to the Docker client, which sent it
+    to your terminal.
+
+To try something more ambitious, you can run an Ubuntu container with:
+ $ docker run -it ubuntu bash
+
+Share images, automate workflows, and more with a free Docker ID:
+ https://hub.docker.com/
+
+For more examples and ideas, visit:
+ https://docs.docker.com/get-started/
+
+`;
+const ALPINE_OSREL=`NAME="Alpine Linux"
+ID=alpine
+VERSION_ID=3.22.2
+PRETTY_NAME="Alpine Linux v3.22"
+HOME_URL="https://alpinelinux.org/"
+BUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"
+`;
+const ADJ=['admiring','brave','clever','dazzling','eager','festive','gifted','happy','jolly','keen','lucid','nifty','optimistic','quirky','relaxed','sharp','trusting','vibrant','wonderful','zealous'];
+const SUR=['turing','hopper','lovelace','curie','tesla','noether','torvalds','ritchie','thompson','hamilton','franklin','meitner','goldwasser','montalcini','ochoa','cajal','margulis','bardeen','kapitsa','shannon'];
+
+// =====================================================================
+//  ENGINE
+// =====================================================================
+function newShell(){return{user:'alumno',uid:1000,gid:'alumno',groups:['alumno','adm','cdrom','sudo','dip','plugdev','lxd'],
+  cwd:'/home/alumno',env:{HOME:'/home/alumno',USER:'alumno',LOGNAME:'alumno',SHELL:'/bin/bash',SHLVL:'1',LANG:'en_US.UTF-8',
+  PATH:'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin','?':'0'}};}
+function baseFS(){
+  const r=nD();const fs={root:r};
+  const put=(abs,node)=>{const ps=abs.split('/').filter(Boolean);let d=r;for(let i=0;i<ps.length-1;i++){d.ch[ps[i]]=d.ch[ps[i]]||nD();d=d.ch[ps[i]];}d.ch[ps[ps.length-1]]=node;return node;};
+  fs.put=put;
+  ['bin','sbin','lib'].forEach(x=>put('/'+x,nL('usr/'+x)));
+  put('/usr/lib',nD());put('/usr/libexec',nD());
+  BIN_CMDS.forEach(c=>put('/usr/bin/'+c,nF('\u007fELF',  'root','root',0o755)));
+  SBIN_CMDS.forEach(c=>put('/usr/sbin/'+c,nF('\u007fELF','root','root',0o755)));
+  put('/usr/bin/sudo',nF('\u007fELF','root','root',0o4755));
+  put('/etc/os-release',nF(UBU_OSREL));put('/etc/hostname',nF('ubuntu-server\n'));
+  put('/etc/hosts',nF('127.0.0.1 localhost\n127.0.1.1 ubuntu-server\n\n::1     ip6-localhost ip6-loopback\nfe00::0 ip6-localnet\nff00::0 ip6-mcastprefix\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n'));
+  put('/etc/group',nF(GROUP_BASE));put('/etc/passwd',nF(PASSWD));
+  put('/etc/apt/sources.list',nF('# Ubuntu sources have moved to /etc/apt/sources.list.d/ubuntu.sources\n'));
+  put('/etc/apt/sources.list.d/ubuntu.sources',nF(UBU_SOURCES));put('/etc/apt/keyrings',nD());
+  put('/etc/systemd/system',nD());
+  const h=put('/home/alumno',nD('alumno','alumno',0o750,Date.UTC(2026,10,19,15,58)));
+  h.ch['.bashrc']=nF('# ~/.bashrc: executed by bash(1) for non-login shells.\n','alumno','alumno',0o644);h.ch['.bashrc'].size=3771;
+  h.ch['.profile']=nF('# ~/.profile: executed by the command interpreter for login shells.\n','alumno','alumno',0o644);h.ch['.profile'].size=807;
+  h.ch['.bash_logout']=nF('# ~/.bash_logout: executed by bash(1) when login shell exits.\n','alumno','alumno',0o644);h.ch['.bash_logout'].size=220;
+  h.ch['.cache']=nD('alumno','alumno',0o700);h.ch['.cache'].ch['motd.legal-displayed']=nF('','alumno','alumno',0o644);
+  put('/root',nD('root','root',0o700));const tmp=put('/tmp',nD());tmp.mode=0o1777;
+  put('/run',nD());put('/var/run',nL('/run'));put('/var/lib/apt/lists',nD());put('/var/log',nD('root','syslog',0o775));put('/var/www/html',nD());
+  put('/dev/null',{type:'c',uid:'root',gid:'root',mode:0o666,mtime:T_BASE});
+  return fs;}
+function baseWorld(){return{pkgs:new Set(['ca-certificates','curl','gpg','sudo','nano']),aptDocker:false,svc:{},daemonCfg:{},images:[],containers:[],nextPid:2154};}
+
+class Engine{
+  constructor(B,bs){this.B=B;this.bs=bs;this.fs=baseFS();this.W=baseWorld();this.t0=bs.t0||Date.now();this.shells=[newShell()];this.cols=90;
+    NOW=this.t0-3600e3;seedRng('setup:'+B.id+':'+this.t0);
+    if(B.setup)B.setup(this,bs.vars);
+    NOW=this.t0;}
+  get sh(){return this.shells[this.shells.length-1];}
+  userOf(sh){return{name:sh.user,uid:sh.uid,gid:sh.gid,groups:sh.groups};}
+  abs(p,sh=this.sh){return normPath(p,sh.cwd);}
+  walk(abs,follow=true,depth=0){const parts=abs.split('/').filter(Boolean);let node=this.fs.root;const cur=[];
+    for(let i=0;i<parts.length;i++){if(node.type!=='d')return null;const nx=node.ch[parts[i]];if(!nx)return null;
+      if(nx.type==='l'&&(i<parts.length-1||follow)){if(depth>20)return null;const tgt=nx.target.startsWith('/')?nx.target:'/'+cur.join('/')+'/'+nx.target;
+        const rest=parts.slice(i+1).join('/');return this.walk(normPath(tgt+(rest?'/'+rest:''),'/'),follow,depth+1);}
+      node=nx;cur.push(parts[i]);}return node;}
+  // permisos para atravesar directorios
+  reach(abs,u){const parts=abs.split('/').filter(Boolean);let p='';for(let i=0;i<parts.length-1;i++){p+='/'+parts[i];const n=this.walk(p);if(n&&n.type==='d'&&!can(n,u,1))return false;}return true;}
+  promptPath(sh=this.sh){const h=sh.env.HOME;return sh.cwd===h?'~':sh.cwd.startsWith(h+'/')?'~'+sh.cwd.slice(h.length):sh.cwd;}
+  mkdirp(abs,uid='root',gid='root',mode=0o755){const ps=abs.split('/').filter(Boolean);let d=this.fs.root;let p='';
+    for(const s of ps){p+='/'+s;let n=d.ch[s];if(n&&n.type==='l')n=this.walk(p);if(!n){n=d.ch[s]=nD(uid,gid,mode,NOW);d.mtime=NOW;}d=n;}return d;}
+  putFile(abs,c,uid='root',gid='root',mode=0o644){const d=this.mkdirp(dirname(abs));const f=nF(c,uid,gid,mode,NOW);d.ch[basename(abs)]=f;d.mtime=NOW;return f;}
+  // abrir para escritura (redirecciones, tee, nano, curl -o)
+  openWrite(abs,append,u){
+    const node=this.walk(abs);
+    if(node&&node.type==='c')return{write(){}};
+    if(node&&node.type==='d')return{error:'Is a directory'};
+    if(!this.reach(abs,u))return{error:'Permission denied'};
+    const dir=this.walk(dirname(abs));if(!dir||dir.type!=='d')return{error:'No such file or directory'};
+    let f=node;
+    if(f){if(!can(f,u,2))return{error:'Permission denied'};if(!append){f.c='';delete f.size;}f.mtime=NOW;}
+    else{if(!can(dir,u,2))return{error:'Permission denied'};const um=u.name==='root'?0o022:0o002;f=nF('',u.name,u.gid,0o666&~um,NOW);dir.ch[basename(abs)]=f;dir.mtime=NOW;}
+    return{node:f,write(s){f.c+=s;delete f.size;}};}
+  groupFile(){return this.walk('/etc/group').c;}
+  groupMembers(g){const l=this.groupFile().split('\n').find(x=>x.split(':')[0]===g);return l?l.split(':')[3].split(',').filter(Boolean):null;}
+  gidOf(g){const l=this.groupFile().split('\n').find(x=>x.split(':')[0]===g);return l?l.split(':')[2]:'?';}
+  // ------------------------------------------------------- ejecución
+  exec(line,idx,t,nanoReplay){
+    NOW=t;seedRng(this.B.id+':'+idx+':'+t);
+    const chunks=[];this.term={out:(s,o)=>chunks.push({text:s,html:o&&o.html,delay:o&&o.delay}),err:s=>chunks.push({text:s,err:1})};
+    this.pendingUI=null;this.nanoReplay=nanoReplay;this.special=null;let code=0;
+    try{code=this.runList(parse(lex(line)),this.term,this.sh);}
+    catch(e){if(e&&e.bash){chunks.push({text:'-bash: '+e.bash+'\n',err:1});code=2;}else{console.error(e);chunks.push({text:'-bash: internal simulator error\n',err:1});code=1;}}
+    this.sh.env['?']=String(code);
+    return{chunks,ui:this.pendingUI,code,special:this.special};}
+  runList(list,sink,sh){let code=0,skip=false;
+    for(const it of list){if(!skip)code=this.runPipe(it.pipe,sink,sh);
+      if(it.op==='&&')skip=code!==0;else if(it.op==='||')skip=code===0;else skip=false;}
+    return code;}
+  runPipe(pipe,sink,sh){let input=null,code=0;
+    for(let k=0;k<pipe.length;k++){const last=k===pipe.length-1;let buf='';
+      const s=last?sink:{out:x=>{buf+=x;},err:sink.err,pipe:true};
+      code=this.runCmd(pipe[k],input,s,sh);input=last?null:buf;}
+    return code;}
+  runCmd(cmd,stdin,sink,sh){
+    const argv=[];for(const w of cmd.words)argv.push(...this.expand(w,sh));
+    let out=sink.out,err=sink.err,tty=!sink.pipe&&!sink.capture;const u=this.userOf(sh);
+    for(const r of cmd.redirs){
+      if(r.op==='2>&1'){err=out;continue;}
+      const target=this.expand(r.word,sh).join(' ');const abs=this.abs(target,sh);
+      if(r.op==='<'){const n=this.walk(abs);if(!n){sink.err(`-bash: ${target}: No such file or directory\n`);return 1;}if(!can(n,u,4)){sink.err(`-bash: ${target}: Permission denied\n`);return 1;}stdin=n.c||'';continue;}
+      const res=this.openWrite(abs,r.op.includes('>>'),u);
+      if(res.error){sink.err(`-bash: ${target}: ${res.error}\n`);return 1;}
+      const w=s=>res.write(s);
+      if(r.op==='>'||r.op==='>>'){out=w;tty=false;}else if(r.op==='2>'||r.op==='2>>')err=w;else{out=w;err=w;tty=false;}}
+    if(!argv.length)return 0;
+    const o=out;const outF=(s,opt)=>{if(o===sink.out&&tty)sink.out(s,opt);else o(s);};
+    return this.invoke(argv,{stdin,out:outF,err,tty,sh,user:u,E:this});}
+  expand(w,sh){let fields=[''];let quoted=false;
+    const add=(s,split)=>{if(!split){fields[fields.length-1]+=s;return;}const ps=s.split(/[ \t\n]+/);ps.forEach((p,i)=>{if(i>0)fields.push('');fields[fields.length-1]+=p;});};
+    w.parts.forEach((p,pi)=>{
+      if(p.k==='lit'){let v=p.v;if(pi===0&&(v==='~'||v.startsWith('~/')))v=sh.env.HOME+v.slice(1);add(v,false);}
+      else if(p.k==='sq'){add(p.v,false);quoted=true;}
+      else if(p.k==='dq'){add(p.parts.map(q=>q.k==='lit'?q.v:q.k==='var'?this.varVal(q.v,sh):this.capture(q.v,sh).replace(/\n+$/,'')).join(''),false);quoted=true;}
+      else if(p.k==='var')add(this.varVal(p.v,sh),true);
+      else if(p.k==='cmd')add(this.capture(p.v,sh).replace(/\n+$/,''),true);});
+    return fields.filter(f=>f!==''||quoted);}
+  varVal(e,sh){
+    if(/^(\w+|\?)$/.test(e))return sh.env[e]??'';
+    if(e.startsWith('#'))return String((sh.env[e.slice(1)]??'').length);
+    const m=/^(\w+)(:?)([-=+])(.*)$/.exec(e);
+    if(m){const v=sh.env[m[1]];const empty=m[2]?!v:v===undefined;const def=()=>m[4].replace(/\$\{?(\w+)\}?/g,(_,n)=>sh.env[n]??'');
+      if(m[3]==='-')return empty?def():v;if(m[3]==='='){if(empty)sh.env[m[1]]=def();return sh.env[m[1]];}return empty?'':def();}
+    throw{bash:'${'+e+'}: bad substitution'};}
+  capture(line,sh){const sub={...sh,env:{...sh.env}};let buf='';
+    try{this.runList(parse(lex(line)),{out:s=>{buf+=s;},err:this.term.err,capture:true},sub);}catch(e){if(e&&e.bash)this.term.err('-bash: '+e.bash+'\n');else throw e;}
+    return buf;}
+  findCmd(name,path){if(name.includes('/')){const n=this.walk(this.abs(name));return n&&n.type==='f'?name:null;}
+    for(const d of path.split(':')){if(!d)continue;const n=this.walk(d+'/'+name);if(n&&n.type==='f')return d+'/'+name;}return null;}
+  invoke(argv,ctx){
+    const name=argv[0];ctx.argv=argv;
+    if(name==='sudo'){
+      const rest=argv.slice(1);if(!rest.length){ctx.err('usage: sudo -h | -K | -k | -V\nusage: sudo -v [-ABkNnS] [-g group] [-h host] [-p prompt] [-u user]\n');return 1;}
+      if(!ctx.sh.groups.includes('sudo')&&ctx.user.name!=='root'){ctx.err(`${ctx.user.name} is not in the sudoers file.\n`);return 1;}
+      const p=this.findCmd(rest[0],'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin');
+      if(!p||!C[basename(rest[0])]){ctx.err(`sudo: ${rest[0]}: command not found\n`);return 1;}
+      return C[basename(rest[0])]({...ctx,argv:rest,user:ROOT,sudo:true});}
+    if(BUILTIN[name])return BUILTIN[name](ctx);
+    const p=this.findCmd(name,ctx.sh.env.PATH||'');
+    if(!p||!C[basename(name)]){
+      if(name==='docker'){ctx.err("Command 'docker' not found, but can be installed with:\n\nsudo snap install docker         # version 27.2.0, or\nsudo apt  install docker.io      # version 26.1.3-0ubuntu1~24.04.1\nsudo apt  install podman-docker  # version 4.9.3+ds1-1ubuntu0.2\n\nSee 'snap info docker' for additional versions.\n");return 127;}
+      ctx.err(`${name}: command not found\n`);return 127;}
+    return C[basename(name)](ctx);}
+}
+
+// ---------------------------------------------------------- getopts
+function getopts(args,valued='',longs={}){const f={},v={},pos=[];
+  for(let i=0;i<args.length;i++){const a=args[i];
+    if(a==='--'){pos.push(...args.slice(i+1));break;}
+    if(a.startsWith('--')&&a.length>2){let k=a.slice(2),val=null;const e=k.indexOf('=');if(e>=0){val=k.slice(e+1);k=k.slice(0,e);}
+      const s=longs[k]||k;if(valued.includes(s)&&s.length===1&&val===null)val=args[++i];if(val!==null)v[s]=val;else f[s]=true;continue;}
+    if(a.startsWith('-')&&a.length>1){for(let j=1;j<a.length;j++){const ch=a[j];if(valued.includes(ch)){v[ch]=a.slice(j+1)||args[++i];break;}f[ch]=true;}continue;}
+    pos.push(a);}
+  return{f,v,pos};}
+// =====================================================================
+//  COMANDOS
+// =====================================================================
+const BUILTIN={},C={};
+BUILTIN.cd=ctx=>{const{sh,E}=ctx;const a=ctx.argv[1]??sh.env.HOME;const target=a==='-'?(sh.env.OLDPWD||sh.cwd):a;
+  const abs=E.abs(target,sh);const n=E.walk(abs);
+  if(!n){ctx.err(`-bash: cd: ${a}: No such file or directory\n`);return 1;}
+  if(n.type!=='d'){ctx.err(`-bash: cd: ${a}: Not a directory\n`);return 1;}
+  if(!can(n,ctx.user,1)||!E.reach(abs,ctx.user)){ctx.err(`-bash: cd: ${a}: Permission denied\n`);return 1;}
+  sh.env.OLDPWD=sh.cwd;sh.cwd=abs;sh.env.PWD=abs;return 0;};
+BUILTIN.pwd=ctx=>{ctx.out(ctx.sh.cwd+'\n');return 0;};
+BUILTIN.echo=C.echo=ctx=>{let a=ctx.argv.slice(1),nl=true;while(a[0]==='-n'||a[0]==='-e'){if(a[0]==='-n')nl=false;a=a.slice(1);}ctx.out(a.join(' ')+(nl?'\n':''));return 0;};
+BUILTIN.true=()=>0;BUILTIN.false=()=>1;
+BUILTIN.export=ctx=>{for(const a of ctx.argv.slice(1)){const e=a.indexOf('=');if(e>0)ctx.sh.env[a.slice(0,e)]=a.slice(e+1);}return 0;};
+BUILTIN['.']=BUILTIN.source=ctx=>{const f=ctx.argv[1];if(!f){ctx.err('-bash: .: filename argument required\n');return 2;}
+  const n=ctx.E.walk(ctx.E.abs(f,ctx.sh));if(!n||n.type!=='f'){ctx.err(`-bash: ${f}: No such file or directory\n`);return 1;}
+  for(const l of n.c.split('\n')){const m=/^\s*(?:export\s+)?([A-Za-z_]\w*)=(.*)$/.exec(l);if(m){let v=m[2].trim();if(/^".*"$|^'.*'$/.test(v))v=v.slice(1,-1);ctx.sh.env[m[1]]=v;}}return 0;};
+BUILTIN.newgrp=ctx=>{const{E,sh}=ctx;const g=ctx.argv[1];
+  if(!g){E.shells.push({...sh,env:{...sh.env,SHLVL:String(+sh.env.SHLVL+1)},groups:sh.groups.slice()});return 0;}
+  const mem=E.groupMembers(g);
+  if(mem===null){ctx.err(`newgrp: group '${g}' does not exist\n`);return 1;}
+  if(!mem.includes(sh.user)&&sh.user!=='root'){ctx.err('Password: \nInvalid password.\n');return 1;}
+  const others=sh.groups.filter(x=>x!==g&&x!==sh.user);
+  E.shells.push({...sh,env:{...sh.env,SHLVL:String(+sh.env.SHLVL+1)},gid:g,groups:[g,...others,sh.user]});E.special='newshell';return 0;};
+BUILTIN.exit=BUILTIN.logout=ctx=>{const E=ctx.E;if(E.shells.length>1){E.shells.pop();E.special='exitshell';return 0;}
+  ctx.out('logout\n');E.shells=[newShell()];E.special='relogin';return 0;};
+BUILTIN.clear=()=>0;
+
+// --------------------------------------------------------------- ls
+function lsColor(name,n,E,abs){
+  if(n.type==='d')return n.mode&0o002&&n.mode&0o1000?'c-dir':'c-dir';
+  if(n.type==='l')return E.walk(abs)?'c-ln':'c-bad';
+  if(n.type==='s')return'c-so';if(n.type==='c')return'c-dev';
+  if(n.mode&0o111)return'c-ex';if(/\.(tar|tgz|gz|zip|xz)$/.test(name))return'c-ar';return'';}
+C.ls=ctx=>{const{E,sh,user}=ctx;const{f,pos}=getopts(ctx.argv.slice(1),'',{all:'a','almost-all':'A','human-readable':'h'});
+  const targets=pos.length?pos:['.'];let code=0;const files=[],dirs=[];
+  for(const t of targets){const abs=E.abs(t,sh);const ln=E.walk(abs,false);const n=f.l||f.d?ln:E.walk(abs);
+    if(!n||!E.reach(abs,user)&&!n){ctx.err(`ls: cannot access '${t}': No such file or directory\n`);code=2;continue;}
+    if(!E.reach(abs,user)){ctx.err(`ls: cannot access '${t}': Permission denied\n`);code=2;continue;}
+    const real=E.walk(abs);
+    if(real&&real.type==='d'&&!f.d&&!(f.l&&ln.type==='l'))dirs.push({t,abs,n:real});else files.push({name:t,n,abs});}
+  const html=[],txt=[];
+  const fmtName=(name,n,abs)=>{const c=lsColor(name,n,E,abs);let h=c?`<span class="${c}">${esc(name)}</span>`:esc(name);let t=name;
+    if(f.l&&n.type==='l'){const tc=E.walk(abs);const tabs=n.target.startsWith('/')?n.target:normPath(n.target,dirname(abs));const cc=tc?lsColor(n.target,tc,E,tabs):'c-bad';h+=' -> '+(cc?`<span class="${cc}">${esc(n.target)}</span>`:esc(n.target));t+=' -> '+n.target;}
+    return{h,t};};
+  const longRows=items=>{const rows=items.map(({name,n,abs})=>{const links=n.type==='d'?2+Object.values(n.ch).filter(x=>x.type==='d').length:1;
+      const sz=n.type==='c'?'1, 3':f.h?lsH(fsize(n)):String(fsize(n));return{m:modeStr(n),k:String(links),u:n.uid,g:n.gid,s:sz,d:fmtLs(n.mtime),...fmtName(name,n,abs)};});
+    const w=k=>Math.max(0,...rows.map(r=>r[k].length));const wk=w('k'),wu=w('u'),wg=w('g'),ws=w('s');
+    rows.forEach(r=>{const pre=`${r.m} ${r.k.padStart(wk)} ${r.u.padEnd(wu)} ${r.g.padEnd(wg)} ${r.s.padStart(ws)} ${r.d} `;txt.push(pre+r.t);html.push(esc(pre)+r.h);});};
+  const shortRows=items=>{if(!items.length)return;const names=items.map(it=>({...it,...fmtName(it.name,it.n,it.abs)}));
+    if(!ctx.tty){names.forEach(x=>{txt.push(x.t);html.push(x.h);});return;}
+    const cols=E.cols||90;let best=1;
+    for(let c=names.length;c>=1;c--){const rows=Math.ceil(names.length/c);const ws=[];for(let i=0;i<c;i++){const col=names.slice(i*rows,(i+1)*rows);if(!col.length)continue;ws.push(Math.max(...col.map(x=>x.t.length))+2);}
+      if(ws.reduce((a,b)=>a+b,0)-2<=cols){best=c;break;}}
+    const rows=Math.ceil(names.length/best);const ws=[];for(let i=0;i<best;i++){const col=names.slice(i*rows,(i+1)*rows);ws.push(col.length?Math.max(...col.map(x=>x.t.length))+2:0);}
+    for(let r=0;r<rows;r++){let t='',h='';for(let c=0;c<best;c++){const x=names[c*rows+r];if(!x)continue;const last=c===best-1||!names[(c+1)*rows+r];const pad=last?'':' '.repeat(ws[c]-x.t.length);t+=x.t+pad;h+=x.h+pad;}txt.push(t);html.push(h);}};
+  const sortN=a=>a.sort((x,y)=>{const k=s=>s.replace(/^\.+/,'').toLowerCase();return k(x.name).localeCompare(k(y.name))||x.name.localeCompare(y.name);});
+  if(files.length){sortN(files);f.l?longRows(files):shortRows(files);}
+  dirs.forEach((d,i)=>{
+    if(files.length||dirs.length>1){if(files.length||i>0){txt.push('');html.push('');}txt.push(d.t+':');html.push(esc(d.t)+':');}
+    if(!can(d.n,user,4)){ctx.err(`ls: cannot open directory '${d.t}': Permission denied\n`);code=2;return;}
+    let items=Object.entries(d.n.ch).filter(([k])=>f.a||f.A||!k.startsWith('.')).map(([k,n])=>({name:k,n,abs:(d.abs==='/'?'':d.abs)+'/'+k}));
+    sortN(items);if(f.a)items=[{name:'.',n:d.n,abs:d.abs},{name:'..',n:E.walk(dirname(d.abs)),abs:dirname(d.abs)},...items];
+    if(f.l){const tot=items.reduce((s,it)=>s+(it.n.type==='f'||it.n.type==='d'?Math.ceil(fsize(it.n)/4096)*4:0),0);txt.push('total '+(f.h?lsH(tot*1024):tot));html.push(esc(txt[txt.length-1]));longRows(items);}
+    else shortRows(items);});
+  if(txt.length)ctx.out(txt.join('\n')+'\n',{html:html.join('\n')+'\n'});
+  return code;};
+
+// --------------------------------------------------------- archivos
+function readable(ctx,t,cmd){const{E,sh,user}=ctx;const abs=E.abs(t,sh);const n=E.walk(abs);
+  if(!n){ctx.err(`${cmd}: ${t}: No such file or directory\n`);return null;}
+  if(n.type==='d'){ctx.err(`${cmd}: ${t}: Is a directory\n`);return null;}
+  if(!E.reach(abs,user)||!can(n,user,4)){ctx.err(`${cmd}: ${t}: Permission denied\n`);return null;}
+  return n.type==='c'?'':n.c;}
+C.cat=ctx=>{const a=ctx.argv.slice(1);if(!a.length){ctx.out(ctx.stdin||'');return 0;}let code=0;
+  for(const t of a){const c=readable(ctx,t,'cat');if(c===null){code=1;continue;}ctx.out(c);}return code;};
+C.mkdir=ctx=>{const{E,sh,user}=ctx;const{f,pos}=getopts(ctx.argv.slice(1),'m',{parents:'p'});if(!pos.length){ctx.err("mkdir: missing operand\nTry 'mkdir --help' for more information.\n");return 1;}let code=0;
+  for(const t of pos){const abs=E.abs(t,sh);const ex=E.walk(abs);
+    if(ex){if(!f.p){ctx.err(`mkdir: cannot create directory ‘${t}’: File exists\n`);code=1;}continue;}
+    const par=E.walk(dirname(abs));
+    if(!par&&!f.p){ctx.err(`mkdir: cannot create directory ‘${t}’: No such file or directory\n`);code=1;continue;}
+    if(par&&(!can(par,user,2)||!E.reach(abs,user))){ctx.err(`mkdir: cannot create directory ‘${t}’: Permission denied\n`);code=1;continue;}
+    const um=user.name==='root'?0o022:0o002;E.mkdirp(abs,user.name,user.gid,0o777&~um);}
+  return code;};
+C.touch=ctx=>{const{E,sh,user}=ctx;let code=0;for(const t of ctx.argv.slice(1)){const abs=E.abs(t,sh);const n=E.walk(abs);if(n){n.mtime=NOW;continue;}
+  const r=E.openWrite(abs,true,user);if(r.error){ctx.err(`touch: cannot touch '${t}': ${r.error}\n`);code=1;}}return code;};
+C.tee=ctx=>{const{E,sh,user}=ctx;const{f,pos}=getopts(ctx.argv.slice(1),'',{append:'a'});const data=ctx.stdin||'';let code=0;
+  for(const t of pos){const r=E.openWrite(E.abs(t,sh),!!f.a,user);if(r.error){ctx.err(`tee: ${t}: ${r.error}\n`);code=1;continue;}r.write(data);}
+  ctx.out(data);return code;};
+C.chmod=ctx=>{const{E,sh,user}=ctx;const a=ctx.argv.slice(1);if(a.length<2){ctx.err("chmod: missing operand\nTry 'chmod --help' for more information.\n");return 1;}
+  const mode=a[0];let code=0;
+  for(const t of a.slice(1)){const n=E.walk(E.abs(t,sh));if(!n){ctx.err(`chmod: cannot access '${t}': No such file or directory\n`);code=1;continue;}
+    if(user.name!=='root'&&n.uid!==user.name){ctx.err(`chmod: changing permissions of '${t}': Operation not permitted\n`);code=1;continue;}
+    if(/^[0-7]+$/.test(mode)){n.mode=parseInt(mode,8);continue;}
+    for(const cl of mode.split(',')){const m=/^([ugoa]*)([+\-=])([rwxt]*)$/.exec(cl);if(!m){ctx.err(`chmod: invalid mode: ‘${mode}’\n`);return 1;}
+      const who=m[1]||'a';let bits=0;for(const ch of m[3]){const b=ch==='r'?4:ch==='w'?2:ch==='x'?1:0;if(who.includes('u')||who.includes('a'))bits|=b<<6;if(who.includes('g')||who.includes('a'))bits|=b<<3;if(who.includes('o')||who.includes('a'))bits|=b;}
+      if(m[2]==='+')n.mode|=bits;else if(m[2]==='-')n.mode&=~bits;else{let mask=0;if(who.includes('u')||who.includes('a'))mask|=0o700;if(who.includes('g')||who.includes('a'))mask|=0o070;if(who.includes('o')||who.includes('a'))mask|=0o007;n.mode=(n.mode&~mask)|bits;}}}
+  return code;};
+C.install=ctx=>{const{E,sh,user}=ctx;const{f,v,pos}=getopts(ctx.argv.slice(1),'mogt',{mode:'m',directory:'d'});
+  if(!f.d){ctx.err('install: este simulador solo admite install -d\n');return 1;}
+  for(const t of pos){const abs=E.abs(t,sh);const par=E.walk(dirname(abs));
+    if(user.name!=='root'&&(!par||!can(par,user,2))){ctx.err(`install: cannot create directory '${t}': Permission denied\n`);return 1;}
+    const d=E.mkdirp(abs,user.name,user.gid);if(v.m)d.mode=parseInt(v.m,8);}
+  return 0;};
+C.grep=ctx=>{const{f,v,pos}=getopts(ctx.argv.slice(1),'e',{'ignore-case':'i','invert-match':'v',count:'c','line-number':'n',quiet:'q'});
+  let pat=v.e??pos.shift();if(pat===undefined){ctx.err("Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.\n");return 2;}
+  let re;try{const src=f.E?pat:pat.replace(/\\([+?|(){}])/g,'\u0001$1').replace(/[+?|(){}]/g,'\\$&').replace(/\u0001(.)/g,'$1');re=new RegExp(src,f.i?'gi':'g');}catch(e){re=new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),f.i?'gi':'g');}
+  const srcs=pos.length?pos:[null];let any=false,code=0;const multi=srcs.length>1;let txt='',html='';
+  for(const s of srcs){let c;if(s===null)c=ctx.stdin||'';else{c=readable(ctx,s,'grep');if(c===null){code=2;continue;}}
+    const lines=c.split('\n');if(lines[lines.length-1]==='')lines.pop();let cnt=0;
+    lines.forEach((l,i)=>{re.lastIndex=0;const m=re.test(l);if(m===!!f.v)return;cnt++;any=true;if(f.c||f.q)return;
+      let pt='',ph='';if(multi){pt+=s+':';ph+=`<span class="c-f">${esc(s)}</span><span class="c-s">:</span>`;}
+      if(f.n){pt+=(i+1)+':';ph+=`<span class="c-n">${i+1}</span><span class="c-s">:</span>`;}
+      re.lastIndex=0;const hl=f.v?esc(l):esc(l).replace(new RegExp(re.source.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),re.flags),x=>x?`<span class="c-m">${x}</span>`:x);
+      txt+=pt+l+'\n';html+=ph+hl+'\n';});
+    if(f.c){const p=multi?s+':':'';txt+=p+cnt+'\n';html+=esc(p+cnt)+'\n';}}
+  if(!f.q&&txt)ctx.out(txt,{html});
+  return code||(any?0:1);};
+C.head=C.tail=ctx=>{const name=ctx.argv[0];const a=ctx.argv.slice(1).map(x=>/^-\d+$/.test(x)?'-n'+x.slice(1):x);const{v,pos}=getopts(a,'n',{lines:'n'});
+  const n=parseInt(v.n??'10',10);const c=pos.length?readable(ctx,pos[0],name):ctx.stdin||'';if(c===null)return 1;
+  const lines=c.split('\n');if(lines[lines.length-1]==='')lines.pop();const sel=name==='head'?lines.slice(0,n):lines.slice(-n);if(sel.length)ctx.out(sel.join('\n')+'\n');return 0;};
+C.wc=ctx=>{const c=ctx.argv[2]?readable(ctx,ctx.argv[2],'wc'):ctx.stdin||'';if(c===null)return 1;const l=(c.match(/\n/g)||[]).length;ctx.out((ctx.argv[1]==='-l'?String(l):`${l} ${c.split(/\s+/).filter(Boolean).length} ${c.length}`)+(ctx.argv[2]?' '+ctx.argv[2]:'')+'\n');return 0;};
+C.pwd=BUILTIN.pwd;
+C.whoami=ctx=>{ctx.out(ctx.user.name+'\n');return 0;};
+C.hostname=ctx=>{ctx.out('ubuntu-server\n');return 0;};
+C.uname=ctx=>{const a=ctx.argv.slice(1).join('');const parts={s:'Linux',n:'ubuntu-server',r:'6.8.0-48-generic',v:'#48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024',m:'x86_64',o:'GNU/Linux'};
+  if(a.includes('a')){ctx.out('Linux ubuntu-server 6.8.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux\n');return 0;}
+  const ks=[...a.replace(/-/g,'')].filter(k=>parts[k]);ctx.out((ks.length?ks.map(k=>parts[k]).join(' '):'Linux')+'\n');return 0;};
+C.date=ctx=>{ctx.out(fmtSys(NOW)+'\n');return 0;};
+C.which=ctx=>{let code=0;for(const n of ctx.argv.slice(1)){const p=ctx.E.findCmd(n,ctx.sh.env.PATH);if(p)ctx.out(p+'\n');else code=1;}return code;};
+C.man=ctx=>{ctx.err(`No manual entry for ${ctx.argv[1]||''}\n`);return 16;};
+C.groups=ctx=>{const{E,sh}=ctx;const u=ctx.argv[1];
+  if(u){const gs=E.groupFile().split('\n').filter(Boolean).map(l=>l.split(':')).filter(p=>p[3].split(',').includes(u)).map(p=>p[0]);ctx.out(`${u} : ${u} ${gs.join(' ')}\n`);return 0;}
+  ctx.out((ctx.user.name==='root'?['root']:sh.groups).join(' ')+'\n');return 0;};
+C.id=ctx=>{const{E,sh}=ctx;if(ctx.user.name==='root'){ctx.out('uid=0(root) gid=0(root) groups=0(root)\n');return 0;}
+  ctx.out(`uid=1000(alumno) gid=${E.gidOf(sh.gid)}(${sh.gid}) groups=${sh.groups.map(g=>E.gidOf(g)+'('+g+')').join(',')}\n`);return 0;};
+C.usermod=ctx=>{const{E}=ctx;const{f,v,pos}=getopts(ctx.argv.slice(1),'Gdgsucl',{append:'a',groups:'G'});
+  if(ctx.user.name!=='root'){ctx.err('usermod: Permission denied.\nusermod: cannot lock /etc/passwd; try again later.\n');return 1;}
+  const u=pos[0];if(!u){ctx.err('Usage: usermod [options] LOGIN\n');return 2;}
+  if(!E.walk('/etc/passwd').c.split('\n').some(l=>l.split(':')[0]===u)){ctx.err(`usermod: user '${u}' does not exist\n`);return 6;}
+  if(v.G){for(const g of v.G.split(','))if(E.groupMembers(g)===null){ctx.err(`usermod: group '${g}' does not exist\n`);return 6;}
+    if(!f.a)ctx.E._warnNoA=true;
+    for(const g of v.G.split(','))addToGroup(E,u,g);}
+  return 0;};
+function addToGroup(E,u,g){const gf=E.walk('/etc/group');gf.c=gf.c.split('\n').map(l=>{const p=l.split(':');if(p[0]!==g)return l;const m=p[3].split(',').filter(Boolean);if(!m.includes(u))m.push(u);p[3]=m.join(',');return p.join(':');}).join('\n');gf.mtime=NOW;}
+C.ss=ctx=>{const W=ctx.E.W;const rows=[['State','Recv-Q','Send-Q','Local Address:Port','Peer Address:Port','Process']];
+  const L=(a,p,pa)=>rows.push(['LISTEN','0','4096',a+':'+p,pa+':*','']);
+  L('127.0.0.53%lo','53','0.0.0.0');L('127.0.0.54','53','0.0.0.0');L('0.0.0.0','22','0.0.0.0');
+  const ports=[];W.containers.filter(c=>c.state==='running').forEach(c=>c.ports.forEach(p=>ports.push(p.h)));ports.sort((a,b)=>a-b);
+  ports.forEach(p=>L('0.0.0.0',String(p),'0.0.0.0'));L('[::]','22','[::]');ports.forEach(p=>L('[::]',String(p),'[::]'));
+  const w=[9,7,7,0,0];const wl=Math.max(...rows.map(r=>r[3].split(':')[0].length));const wp=Math.max(...rows.slice(1).map(r=>r[3].split(':').pop().length));
+  let o='';rows.forEach((r,i)=>{if(i===0){o+='State    Recv-Q   Send-Q'+' '.repeat(Math.max(1,wl-11))+'Local Address:Port'.padEnd(wl+wp+4-wl+11)+'  Peer Address:Port  Process\n';return;}
+    const[la,lp]=[r[3].slice(0,r[3].lastIndexOf(':')),r[3].slice(r[3].lastIndexOf(':')+1)];const[pa]=[r[4].slice(0,r[4].lastIndexOf(':'))];
+    o+=r[0].padEnd(9)+r[1].padEnd(9)+r[2].padEnd(8)+la.padStart(wl)+':'+lp.padEnd(wp+4)+pa.padStart(12)+':*\n';});
+  ctx.out(o);return 0;};
+C.lsb_release=ctx=>{ctx.out('No LSB modules are available.\nDistributor ID:\tUbuntu\nDescription:\tUbuntu 24.04.1 LTS\nRelease:\t24.04\nCodename:\tnoble\n');return 0;};
+
+// ------------------------------------------------------------- curl
+C.curl=ctx=>{const{E,sh,user}=ctx;const{f,v,pos}=getopts(ctx.argv.slice(1),'oHXduAew',{fail:'f',silent:'s','show-error':'S',location:'L',output:'o',include:'i',head:'I'});
+  const url=pos[0];if(!url){ctx.err("curl: try 'curl --help' or 'curl --manual' for more information\n");return 2;}
+  const m=/^(?:(https?):\/\/)?([^/:]+)(?::(\d+))?(\/.*)?$/.exec(url);if(!m){ctx.err(`curl: (3) URL rejected: Malformed input to a URL function\n`);return 3;}
+  const host=m[2],port=m[3]?+m[3]:(m[1]==='https'?443:80),path=m[4]||'/';let body=null,status=200;
+  if(host==='download.docker.com'&&path==='/linux/ubuntu/gpg')body=DOCKER_GPG;
+  else if(['localhost','127.0.0.1','0.0.0.0','10.0.2.15','ubuntu-server'].includes(host)||/^172\.17\.0\.\d+$/.test(host)){
+    let c;if(host.startsWith('172.17.'))c=E.W.containers.find(x=>x.state==='running'&&x.ip===host&&port===80);
+    else c=E.W.containers.find(x=>x.state==='running'&&x.ports.some(p=>p.h===port));
+    if(!c){ctx.err(`curl: (7) Failed to connect to ${host} port ${port} after 0 ms: Couldn't connect to server\n`);return 7;}
+    const r=httpServe(E,c,path);body=r.body;status=r.status;
+    if(c.fam==='nginx')c.logs.push({s:'out',t:`172.17.0.1 - - [${new Date(NOW).getUTCDate()}/${MON[new Date(NOW).getUTCMonth()]}/${new Date(NOW).getUTCFullYear()}:${p2(new Date(NOW).getUTCHours())}:${p2(new Date(NOW).getUTCMinutes())}:${p2(new Date(NOW).getUTCSeconds())} +0000] "GET ${path} HTTP/1.1" ${status} ${new TextEncoder().encode(body).length} "-" "curl/8.5.0" "-"`});}
+  else if(/^(www\.)?(google|example|ubuntu)\.(com|org)$/.test(host)){body='<html><body>(contenido externo no disponible en el simulador)</body></html>\n';}
+  else{ctx.err(`curl: (6) Could not resolve host: ${host}\n`);return 6;}
+  if(f.f&&status>=400){if(!f.s||f.S)ctx.err(`curl: (22) The requested URL returned error: ${status}\n`);return 22;}
+  if(v.o){const r=E.openWrite(E.abs(v.o,sh),false,user);if(r.error){if(!f.s||f.S)ctx.err(`curl: (23) Failure writing output to destination\nWarning: Failed to open the file ${v.o}: ${r.error}\n`);return 23;}
+    r.write(body);if(body===DOCKER_GPG)r.node.size=3817;
+    if(!f.s){const n=body===DOCKER_GPG?3817:body.length;ctx.err(`  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n100  ${String(n).padStart(4)}  100  ${String(n).padStart(4)}    0     0  21412      0 --:--:-- --:--:-- --:--:-- 21443\n`);}
+    return 0;}
+  ctx.out(body);return 0;};
+function httpServe(E,c,path){const img=E.W.images.find(i=>i.id===c.imageId)||{files:{}};const root=c.fam==='httpd'?'/usr/local/apache2/htdocs':'/usr/share/nginx/html';
+  const p=path.split('?')[0];const fp=root+(p.endsWith('/')?p+'index.html':p);
+  if(img.files&&img.files[fp]!==undefined)return{body:img.files[fp],status:200};
+  if(p==='/'||p==='/index.html')return{body:c.fam==='httpd'?HTTPD_PAGE:NGINX_PAGE,status:200};
+  return c.fam==='httpd'?{body:'<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n<html><head>\n<title>404 Not Found</title>\n</head><body>\n<h1>Not Found</h1>\n<p>The requested URL was not found on this server.</p>\n</body></html>\n',status:404}:{body:NGINX_404,status:404};}
+
+// ------------------------------------------------------- dpkg / apt
+C.dpkg=ctx=>{const W=ctx.E.W;const a=ctx.argv.slice(1);
+  if(a[0]==='--print-architecture'){ctx.out('amd64\n');return 0;}
+  if(a[0]==='-l'){const base=[['adduser','3.137ubuntu1','all','add and remove users and groups'],['apt','2.7.14build2','amd64','commandline package manager'],['bash','5.2.21-2ubuntu4','amd64','GNU Bourne Again SHell'],['ca-certificates','20240203','all','Common CA certificates'],['coreutils','9.4-3ubuntu6','amd64','GNU core utilities'],['curl','8.5.0-2ubuntu10.6','amd64','command line tool for transferring data with URL syntax'],['gpg','2.4.4-2ubuntu17','amd64','GNU Privacy Guard -- minimalist public key operations'],['nano','7.2-2build1','amd64','small, friendly text editor inspired by Pico'],['openssh-server','1:9.6p1-3ubuntu13.5','amd64','secure shell (SSH) server, for secure access from remote machines'],['sudo','1.9.15p5-3ubuntu5','amd64','Provide limited super user privileges to specific users']];
+    const extra=Object.entries(DOCKER_PKGS).filter(([k])=>W.pkgs.has(k)).map(([k,v])=>[k,v[0],'amd64',v[1]]);
+    if(W.pkgs.has('pigz'))extra.push(['pigz','2.8-1','amd64','Parallel Implementation of GZip'],['libslirp0:amd64','4.7.0-1ubuntu3','amd64','General purpose TCP-IP emulator library'],['slirp4netns','1.2.1-1build2','amd64','User-mode networking for unprivileged network namespaces']);
+    const all=[...base,...extra].sort((x,y)=>x[0].localeCompare(y[0]));
+    let o='Desired=Unknown/Install/Remove/Purge/Hold\n| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend\n|/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)\n||/ Name                      Version                         Architecture Description\n+++-=========================-===============================-============-================================================================================\n';
+    all.forEach(p=>{o+=`ii  ${p[0].padEnd(25)} ${p[1].padEnd(31)} ${p[2].padEnd(12)} ${p[3]}\n`;});ctx.out(o);return 0;}
+  ctx.err('dpkg: error: need an action option\n');return 2;};
+const APT_HDR='Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n';
+C.apt=C['apt-get']=ctx=>{const{E}=ctx;const W=E.W;const{f,pos}=getopts(ctx.argv.slice(1),'',{yes:'y','assume-yes':'y'});const sub=pos[0];const D=d=>({delay:d});
+  if(!sub){ctx.out('apt 2.7.14 (amd64)\nUsage: apt [options] command\n');return 0;}
+  if(ctx.user.name!=='root'&&['update','install','remove','upgrade'].includes(sub)){
+    if(sub==='update')ctx.err('Reading package lists... Done\nE: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\n');
+    else ctx.err('E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?\n');return 100;}
+  if(sub==='update'){
+    const list=E.walk('/etc/apt/sources.list.d/docker.list');const hasList=list&&list.c.includes('download.docker.com');
+    const keyOk=!!E.walk('/etc/apt/keyrings/docker.asc');const lineOk=list&&list.c.includes(DEB_LINE);
+    let n=0;const L=[];
+    if(hasList)L.push(`Get:${++n} https://download.docker.com/linux/ubuntu noble InRelease [48.8 kB]`);
+    L.push(`Hit:${++n} http://es.archive.ubuntu.com/ubuntu noble InRelease`,`Get:${++n} http://es.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]`,`Hit:${++n} http://es.archive.ubuntu.com/ubuntu noble-backports InRelease`);
+    if(hasList&&keyOk&&lineOk)L.push(`Get:${++n} https://download.docker.com/linux/ubuntu noble/stable amd64 Packages [23.5 kB]`);
+    L.push(`Get:${++n} http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]`);
+    L.forEach((l,i)=>ctx.out(l+'\n',D(i?180:350)));
+    if(hasList&&!keyOk){ctx.out('Err:1 https://download.docker.com/linux/ubuntu noble InRelease\n  The following signatures couldn\'t be verified because the public key is not available: NO_PUBKEY 7EA0A9C3F273FCD8\n');}
+    ctx.out(`Fetched ${hasList&&lineOk?'324':'252'} kB in 1s (${hasList?'287':'312'} kB/s)\n`,D(400));ctx.out(APT_HDR,D(300));
+    if(hasList&&!keyOk){ctx.err("W: GPG error: https://download.docker.com/linux/ubuntu noble InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY 7EA0A9C3F273FCD8\nE: The repository 'https://download.docker.com/linux/ubuntu noble InRelease' is not signed.\n");return 100;}
+    ctx.out('12 packages can be upgraded. Run \'apt list --upgradable\' to see them.\n');
+    W.aptDocker=!!(hasList&&keyOk&&lineOk);return 0;}
+  if(sub==='install'){const pk=pos.slice(1);if(!pk.length){ctx.out(APT_HDR+'0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.\n');return 0;}
+    ctx.out(APT_HDR,D(400));
+    const already=pk.filter(p=>W.pkgs.has(p));const known=p=>W.pkgs.has(p)||(W.aptDocker&&DOCKER_PKGS[p]);
+    const bad=pk.find(p=>!known(p)&&!['ca-certificates','curl','gnupg','gpg'].includes(p));
+    if(bad){ctx.err(DOCKER_PKGS[bad]||bad.startsWith('docker')?`E: Unable to locate package ${bad}\n`:`E: Unable to locate package ${bad}\n`);return 100;}
+    const VER={'ca-certificates':'20240203','curl':'8.5.0-2ubuntu10.6','gpg':'2.4.4-2ubuntu17','gnupg':'2.4.4-2ubuntu17'};
+    already.forEach(p=>ctx.out(`${p} is already the newest version (${DOCKER_PKGS[p]?DOCKER_PKGS[p][0]:VER[p]||'1.0'}).\n`));
+    const newp=pk.filter(p=>!W.pkgs.has(p)&&DOCKER_PKGS[p]);
+    if(!newp.length){ctx.out('0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.\n');return 0;}
+    const isDocker=newp.includes('docker-ce');
+    const all=[...new Set([...newp,...(isDocker?['docker-ce-rootless-extras']:[])])].sort();
+    const extra=isDocker?['libslirp0','pigz','slirp4netns']:[];
+    if(!f.y){ctx.out(`The following NEW packages will be installed:\n  ${[...all,...extra].sort().join(' ')}\n0 upgraded, ${all.length+extra.length} newly installed, 0 to remove and 12 not upgraded.\nNeed to get 123 MB of archives.\nAfter this operation, 442 MB of additional disk space will be used.\nDo you want to continue? [Y/n] \nAbort.\n`);ctx.err('(En el simulador usa la opción -y para responder «sí» automáticamente.)\n');return 1;}
+    ctx.out(`The following additional packages will be installed:\n  ${['docker-ce-rootless-extras',...extra].join(' ')}\nSuggested packages:\n  cgroupfs-mount | cgroup-lite\nThe following NEW packages will be installed:\n  ${[...all,...extra].sort().join(' ').replace(/(.{1,80})(\s|$)/g,'$1\n  ').trimEnd()}\n0 upgraded, ${all.length+extra.length} newly installed, 0 to remove and 12 not upgraded.\nNeed to get 123 MB of archives.\nAfter this operation, 442 MB of additional disk space will be used.\n`,D(300));
+    let n=0;const gets=[['pigz','http://es.archive.ubuntu.com/ubuntu noble/universe amd64 pigz amd64 2.8-1 [65.6 kB]'],...all.map(p=>[p,`https://download.docker.com/linux/ubuntu noble/stable amd64 ${p} amd64 ${DOCKER_PKGS[p][0]} [${DOCKER_PKGS[p][2]}]`]),['libslirp0','http://es.archive.ubuntu.com/ubuntu noble/main amd64 libslirp0 amd64 4.7.0-1ubuntu3 [63.8 kB]'],['slirp4netns','http://es.archive.ubuntu.com/ubuntu noble/universe amd64 slirp4netns amd64 1.2.1-1build2 [34.9 kB]']];
+    gets.forEach(g=>ctx.out(`Get:${++n} ${g[1]}\n`,D(260)));
+    ctx.out('Fetched 123 MB in 4s (30.2 MB/s)\n',D(300));
+    const order=['pigz','containerd.io','docker-buildx-plugin','docker-ce-cli','docker-ce','docker-ce-rootless-extras','docker-compose-plugin','libslirp0:amd64','slirp4netns'];
+    ctx.out('Selecting previously unselected package pigz.\n(Reading database ... 83312 files and directories currently installed.)\n',D(200));
+    order.forEach((p,i)=>{const ver=DOCKER_PKGS[p]?DOCKER_PKGS[p][0]:{pigz:'2.8-1','libslirp0:amd64':'4.7.0-1ubuntu3',slirp4netns:'1.2.1-1build2'}[p];
+      if(i)ctx.out(`Selecting previously unselected package ${p.replace(':amd64','')}.\n`);
+      ctx.out(`Preparing to unpack .../${i}-${p.replace(':amd64','')}_${ver.replace(/^\d+:/,'')}_amd64.deb ...\nUnpacking ${p} (${ver}) ...\n`,D(140));});
+    order.forEach(p=>{const ver=DOCKER_PKGS[p]?DOCKER_PKGS[p][0]:{pigz:'2.8-1','libslirp0:amd64':'4.7.0-1ubuntu3',slirp4netns:'1.2.1-1build2'}[p];
+      ctx.out(`Setting up ${p} (${ver}) ...\n`,D(160));
+      if(p==='containerd.io')ctx.out('Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /usr/lib/systemd/system/containerd.service.\n');
+      if(p==='docker-ce')ctx.out('Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /usr/lib/systemd/system/docker.service.\nCreated symlink /etc/systemd/system/sockets.target.wants/docker.socket → /usr/lib/systemd/system/docker.socket.\n',D(500));});
+    ctx.out('Processing triggers for man-db (2.12.0-4build2) ...\nProcessing triggers for libc-bin (2.39-0ubuntu8.3) ...\n',D(400));
+    ctx.out('Scanning processes...\nScanning linux images...\n\nRunning kernel seems to be up-to-date.\n\nNo services need to be restarted.\n\nNo containers need to be restarted.\n\nNo user sessions are running outdated binaries.\n\nNo VM guests are running outdated hypervisor (qemu) binaries on this host.\n',D(500));
+    if(isDocker)installDocker(E);else newp.forEach(p=>W.pkgs.add(p));
+    return 0;}
+  if(sub==='list'){ctx.out('Listing... Done\n');return 0;}
+  ctx.err(`E: Invalid operation ${sub}\n`);return 100;};
+C['apt-cache']=ctx=>{const W=ctx.E.W;const a=ctx.argv.slice(1);
+  if(a[0]!=='policy'||!a[1]){ctx.err('E: este simulador solo admite apt-cache policy PAQUETE\n');return 100;}
+  const p=a[1];
+  if(DOCKER_PKGS[p]&&W.aptDocker){const inst=W.pkgs.has(p);const v=DOCKER_PKGS[p][0];const old=p.startsWith('docker-ce')?['5:27.5.0-1~ubuntu.24.04~noble','5:27.4.1-1~ubuntu.24.04~noble','5:27.4.0-1~ubuntu.24.04~noble']:[];
+    let o=`${p}:\n  Installed: ${inst?v:'(none)'}\n  Candidate: ${v}\n  Version table:\n ${inst?'***':'   '} ${v} 500\n        500 https://download.docker.com/linux/ubuntu noble/stable amd64 Packages\n${inst?'        100 /var/lib/dpkg/status\n':''}`;
+    old.forEach(x=>{o+=`     ${x} 500\n        500 https://download.docker.com/linux/ubuntu noble/stable amd64 Packages\n`;});ctx.out(o);return 0;}
+  if(p==='docker.io'){ctx.out('docker.io:\n  Installed: (none)\n  Candidate: 26.1.3-0ubuntu1~24.04.1\n  Version table:\n     26.1.3-0ubuntu1~24.04.1 500\n        500 http://es.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages\n');return 0;}
+  ctx.err(`N: Unable to locate package ${p}\n`);return 0;};
+
+// ---------------------------------------------------------- systemd
+function unitName(u){u=u.replace(/\.service$/,'');return u;}
+function setSvc(E,u,active){const W=E.W;const s=W.svc[u];if(!s)return;if(s.active===active)return;s.active=active;
+  if(active){s.since=NOW;s.pid=W.nextPid+=Math.floor(RNG()*40)+3;}else{s.stopped=NOW;}
+  const any=W.svc.docker&&(W.svc.docker.active||W.svc['docker.socket'].active);
+  const r=E.walk('/run');if(any&&!r.ch['docker.sock'])r.ch['docker.sock']={type:'s',uid:'root',gid:'docker',mode:0o660,mtime:NOW};
+  if(!any)delete r.ch['docker.sock'];
+  if(u==='docker'){if(!active&&!W.daemonCfg['live-restore'])W.containers.forEach(c=>{if(c.state==='running'){c.state='exited';c.exit=0;c.finished=NOW;}});}}
+function daemonValid(E){const n=E.walk('/etc/docker/daemon.json');if(!n)return{};try{const o=JSON.parse(n.c);return typeof o==='object'&&o?o:null;}catch(e){return null;}}
+C.systemctl=ctx=>{const{E}=ctx;const W=E.W;const a=ctx.argv.slice(1).filter(x=>!x.startsWith('--'));const verb=a[0];const units=a.slice(1).map(unitName);
+  const known=u=>!!W.svc[u];
+  const needRoot=['start','stop','restart','enable','disable','reload'];
+  if(!verb){ctx.out('  UNIT                     LOAD   ACTIVE SUB     DESCRIPTION\n');return 0;}
+  for(const u of units)if(!known(u)){const full=u.includes('.')?u:u+'.service';
+    if(verb==='is-active'){ctx.out('inactive\n');return 3;}if(verb==='is-enabled'){ctx.err(`Failed to get unit file state for ${full}: No such file or directory\n`);return 1;}
+    if(verb==='status'){ctx.err(`Unit ${full} could not be found.\n`);return 4;}
+    ctx.err(`Failed to ${verb} ${full}: Unit ${full} not found.\n`);return 5;}
+  if(needRoot.includes(verb)&&ctx.user.name!=='root'){const u=units[0].includes('.')?units[0]:units[0]+'.service';ctx.err(`Failed to ${verb} ${u}: Interactive authentication required.\nSee system logs and 'systemctl status ${u}' for details.\n`);return 1;}
+  if(verb==='is-active'){let code=0;units.forEach(u=>{const s=W.svc[u];ctx.out((s.active?'active':'inactive')+'\n');if(!s.active)code=3;});return code;}
+  if(verb==='is-enabled'){units.forEach(u=>ctx.out((W.svc[u].enabled?'enabled':'disabled')+'\n'));return 0;}
+  if(verb==='enable'||verb==='disable'){units.forEach(u=>{const s=W.svc[u];const want=verb==='enable';
+      if(u==='docker'){ctx.out(`Synchronizing state of docker.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.\nExecuting: /usr/lib/systemd/systemd-sysv-install ${verb} docker\n`);}
+      if(s.enabled!==want){if(want)ctx.out(`Created symlink /etc/systemd/system/multi-user.target.wants/${u}.service → /usr/lib/systemd/system/${u}.service.\n`);else ctx.out(`Removed "/etc/systemd/system/multi-user.target.wants/${u}.service".\n`);}
+      s.enabled=want;});return 0;}
+  if(verb==='start'||verb==='restart'){
+    for(const u of units){if(u==='docker'){const cfg=daemonValid(E);if(cfg===null){ctx.err('Job for docker.service failed because the control process exited with error code.\nSee "systemctl status docker.service" and "journalctl -xeu docker.service" for details.\n');setSvc(E,'docker',false);W.svc.docker.failed=true;return 1;}
+        W.svc.docker.failed=false;if(verb==='restart'&&W.svc.docker.active)setSvc(E,'docker',false);W.daemonCfg=cfg;setSvc(E,'docker.socket',true);setSvc(E,'containerd',true);setSvc(E,'docker',true);}
+      else{if(verb==='restart')setSvc(E,u,false);setSvc(E,u,true);}}
+    return 0;}
+  if(verb==='stop'){if(units.includes('docker')&&!units.includes('docker.socket')&&W.svc['docker.socket'].active)ctx.err("Stopping 'docker.service', but its triggering units are still active:\ndocker.socket\n");
+    units.forEach(u=>setSvc(E,u,false));return 0;}
+  if(verb==='status'){const u=units[0]||'docker';const s=W.svc[u];const desc={docker:'Docker Application Container Engine','docker.socket':'Docker Socket for the API',containerd:'containerd container runtime'}[u];
+    const full=u.includes('.')?u:u+'.service';const dot=s.active?'<span class="c-ok">●</span>':s.failed?'<span class="c-bad">×</span>':'○';
+    const st=s.active?`<span class="c-ok">active (running)</span> since ${fmtSd(s.since)}; ${sdDur(NOW-s.since)} ago`:s.failed?`<span class="c-bad">failed</span> (Result: exit-code) since ${fmtSd(s.stopped||NOW)}; ${sdDur(NOW-(s.stopped||NOW))} ago`:`inactive (dead) since ${fmtSd(s.stopped||NOW)}; ${sdDur(NOW-(s.stopped||NOW))} ago`;
+    let h=`${dot} ${full} - ${desc}\n     Loaded: loaded (/usr/lib/systemd/system/${full}; ${s.enabled?'enabled':'disabled'}; preset: enabled)\n     Active: ${st}\n`;
+    if(u==='docker'){const so=W.svc['docker.socket'];h+=`TriggeredBy: ${so.active?'<span class="c-ok">●</span>':'○'} docker.socket\n       Docs: https://docs.docker.com\n`;
+      if(s.active){const run=W.containers.filter(c=>c.state==='running');h+=`   Main PID: ${s.pid} (dockerd)\n      Tasks: ${9+run.length*4}\n     Memory: ${(24.1+run.length*3.2).toFixed(1)}M (peak: ${(26.3+run.length*3.4).toFixed(1)}M)\n        CPU: ${412+run.length*130}ms\n     CGroup: /system.slice/docker.service\n             └─${s.pid} /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock\n`;
+        run.forEach((c,i)=>{h+=`             ${i===run.length-1?'└':'├'}─${s.pid+20+i*7} /usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port ${c.ports[0]?c.ports[0].h:80} -container-ip ${c.ip} -container-port 80\n`;});
+        const t=s.since;h+=`\n${fmtJ(t-900)} ubuntu-server systemd[1]: Starting docker.service - Docker Application Container Engine...\n${fmtJ(t-700)} ubuntu-server dockerd[${s.pid}]: time="${iso(t-700)}" level=info msg="Starting up"\n${fmtJ(t-400)} ubuntu-server dockerd[${s.pid}]: time="${iso(t-400)}" level=info msg="Loading containers: done."\n${fmtJ(t-200)} ubuntu-server dockerd[${s.pid}]: time="${iso(t-200)}" level=info msg="Docker daemon" commit=4c9b3b0 containerd-snapshotter=false storage-driver=overlay2 version=27.5.1\n${fmtJ(t-100)} ubuntu-server dockerd[${s.pid}]: time="${iso(t-100)}" level=info msg="API listen on /run/docker.sock"\n${fmtJ(t)} ubuntu-server systemd[1]: Started docker.service - Docker Application Container Engine.\n`;}
+      else if(s.stopped){h+=`\n${fmtJ(s.stopped-300)} ubuntu-server systemd[1]: Stopping docker.service - Docker Application Container Engine...\n${fmtJ(s.stopped)} ubuntu-server systemd[1]: docker.service: Deactivated successfully.\n${fmtJ(s.stopped)} ubuntu-server systemd[1]: Stopped docker.service - Docker Application Container Engine.\n`;}}
+    ctx.out(h.replace(/<[^>]+>/g,''),{html:h.replace(/&(?!amp;)/g,'&amp;')});return s.active?0:3;}
+  ctx.err(`Unknown command verb '${verb}'.\n`);return 1;};
+
+// ---- efectos de instalar Docker (compartido por apt y por setup)
+function installDocker(E){const W=E.W;Object.keys(DOCKER_PKGS).forEach(p=>W.pkgs.add(p));['pigz','libslirp0','slirp4netns'].forEach(p=>W.pkgs.add(p));
+  ['docker','dockerd','containerd','containerd-shim-runc-v2','ctr','runc','docker-proxy','docker-init','pigz'].forEach(c=>E.putFile('/usr/bin/'+c,'\u007fELF','root','root',0o755));
+  E.putFile('/usr/libexec/docker/cli-plugins/docker-buildx','\u007fELF','root','root',0o755);E.putFile('/usr/libexec/docker/cli-plugins/docker-compose','\u007fELF','root','root',0o755);
+  E.mkdirp('/etc/docker');const vl=E.mkdirp('/var/lib/docker');vl.mode=0o710;
+  ['buildkit','containers','engine-id','image','network','overlay2','plugins','runtimes','swarm','tmp','volumes'].forEach(d=>{if(d==='engine-id')vl.ch[d]=nF(hex(8)+'-'+hex(4)+'-'+hex(4)+'-'+hex(4)+'-'+hex(12)+'\n','root','root',0o600,NOW);else vl.ch[d]=nD('root','root',0o700,NOW);});
+  const gf=E.walk('/etc/group');if(!gf.c.includes('\ndocker:'))gf.c+='docker:x:988:\n';
+  W.svc.docker={enabled:true,active:false};W.svc['docker.socket']={enabled:true,active:false};W.svc.containerd={enabled:true,active:false};
+  setSvc(E,'containerd',true);setSvc(E,'docker.socket',true);setSvc(E,'docker',true);
+  W.engineId=hex(8)+'-'+hex(4)+'-'+hex(4)+'-'+hex(4)+'-'+hex(12);}
+
+// =====================================================================
+//  DOCKER
+// =====================================================================
+function parseRef(ref){let name=ref,tag='latest';const i=ref.lastIndexOf(':');if(i>0&&!ref.slice(i).includes('/')){name=ref.slice(0,i);tag=ref.slice(i+1);}return{name,tag,full:name+':'+tag,explicit:i>0};}
+function findImage(E,ref){if(/^[0-9a-f]{4,64}$/.test(ref)){const im=E.W.images.find(i=>i.id.startsWith(ref));if(im)return im;}const r=parseRef(ref);return E.W.images.find(i=>i.repo===r.name&&i.tag===r.tag);}
+function findCtr(E,q){return E.W.containers.find(c=>c.name===q)||(q.length>=3&&/^[0-9a-f]+$/.test(q)?E.W.containers.find(c=>c.id.startsWith(q)):null);}
+function imgFromCat(r,c){return{repo:r.name,tag:r.tag,id:c.id,created:c.created,size:c.size,fam:c.fam,files:{},cmd:c.cmd,entry:c.entry,expose:c.expose||[],layers:c.layers.slice(),dig:c.dig};}
+function dockerPull(ctx,ref,implicit){const E=ctx.E;const r=parseRef(ref);const cat=CAT[r.full];const D=d=>({delay:d});
+  const lib=r.name.includes('/')?r.name:'library/'+r.name;
+  if(implicit)ctx.err(`Unable to find image '${r.full}' locally\n`);
+  else if(!r.explicit)ctx.out('Using default tag: latest\n');
+  if(!cat){const msg=`Error response from daemon: pull access denied for ${r.name}, repository does not exist or may require 'docker login': denied: requested access to the resource is denied\n`;ctx.err(implicit?'docker: '+msg+"\nRun 'docker run --help' for more information\n":msg);return null;}
+  ctx.out(`${r.tag}: Pulling from ${lib}\n`,D(450));
+  const have=findImage(E,r.full);
+  if(have&&!implicit){ctx.out(`Digest: sha256:${cat.dig}\nStatus: Image is up to date for ${r.full}\ndocker.io/${lib}:${r.tag}\n`);return have;}
+  const local=new Set(E.W.images.flatMap(i=>i.layers||[]));
+  cat.layers.forEach(l=>ctx.out(local.has(l)?`${l}: Already exists\n`:`${l}: Pull complete\n`,D(local.has(l)?80:330)));
+  ctx.out(`Digest: sha256:${cat.dig}\nStatus: Downloaded newer image for ${r.full}\n`,D(200));
+  if(!implicit)ctx.out(`docker.io/${lib}:${r.tag}\n`);
+  const im=imgFromCat(r,cat);E.W.images.push(im);return im;}
+function dockerAccess(ctx,api,prefix){const E=ctx.E,W=E.W;
+  const sockOn=W.svc.docker&&(W.svc.docker.active||W.svc['docker.socket'].active);
+  if(!sockOn){ctx.err((prefix||'')+'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n'+(prefix?"\nRun 'docker "+prefix.replace(/docker: /,'')+"--help' for more information\n":''));return 1;}
+  const u=ctx.user;if(u.name!=='root'&&!u.groups.includes('docker')){
+    ctx.err(`${prefix||''}permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get "http://%2Fvar%2Frun%2Fdocker.sock/v1.47/${api}": dial unix /var/run/docker.sock: connect: permission denied\n`);return 1;}
+  if(!W.svc.docker.active){const cfg=daemonValid(E);W.daemonCfg=cfg||{};setSvc(E,'docker',true);}
+  return true;}
+const CMDDISP={nginx:'/docker-entrypoint.…',httpd:'httpd-foreground',hello:'/hello'};
+function ctrStatus(c){if(c.state==='running')return'Up '+humanDur(NOW-c.started);if(c.state==='created')return'Created';return`Exited (${c.exit}) ${humanDur(NOW-c.finished)} ago`;}
+function portStr(c){return c.state==='running'?c.ports.map(p=>`0.0.0.0:${p.h}->${p.c}/tcp, [::]:${p.h}->${p.c}/tcp`).join(', '):'';}
+function nameGen(){return ADJ[Math.floor(RNG()*ADJ.length)]+'_'+SUR[Math.floor(RNG()*SUR.length)];}
+function nextIp(W){const used=new Set(W.containers.filter(c=>c.state==='running').map(c=>c.ip));for(let i=2;i<250;i++)if(!used.has('172.17.0.'+i))return'172.17.0.'+i;}
+function nginxLogs(t){const d=new Date(t);const ts=`${d.getUTCFullYear()}/${p2(d.getUTCMonth()+1)}/${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;
+  const o=['/docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration','/docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/','/docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh','10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf','10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf','/docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh','/docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh','/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh','/docker-entrypoint.sh: Configuration complete; ready for start up'].map(t=>({s:'out',t}));
+  ['using the "epoll" event method','nginx/1.29.3','built by gcc 12.2.0 (Debian 12.2.0-14+deb12u1)','OS: Linux 6.8.0-48-generic','getrlimit(RLIMIT_NOFILE): 1048576:1048576','start worker processes','start worker process 29','start worker process 30'].forEach(t=>o.push({s:'err',t:`${ts} [notice] 1#1: ${t}`}));return o;}
+function httpdLogs(t,ip){const d=new Date(t);const ts=`${DAY[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}.${String(t%1000).padStart(3,'0')}412 ${d.getUTCFullYear()}`;
+  const fq=`AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using ${ip}. Set the 'ServerName' directive globally to suppress this message`;
+  return[{s:'err',t:fq},{s:'err',t:fq},{s:'err',t:`[${ts}] [mpm_event:notice] [pid 1:tid 1] AH00489: Apache/2.4.65 (Unix) configured -- resuming normal operations`},{s:'err',t:`[${ts}] [core:notice] [pid 1:tid 1] AH00094: Command line: 'httpd -D FOREGROUND'`}];}
+function inspectCtr(E,c){const im=E.W.images.find(i=>i.id===c.imageId)||{id:hex(64),expose:[]};const cfg=E.W.daemonCfg||{};
+  const ports={},bind={};(im.expose||[]).forEach(p=>{ports[p]=null;});c.ports.forEach(p=>{bind[p.c+'/tcp']=[{HostIp:'',HostPort:String(p.h)}];ports[p.c+'/tcp']=c.state==='running'?[{HostIp:'0.0.0.0',HostPort:String(p.h)},{HostIp:'::',HostPort:String(p.h)}]:null;});
+  const run=c.state==='running';const exp={};(im.expose||[]).forEach(p=>{exp[p]={};});
+  return{Id:c.id,Created:iso(c.created,1),Path:c.path,Args:c.args,
+    State:{Status:c.state,Running:run,Paused:false,Restarting:false,OOMKilled:false,Dead:false,Pid:run?c.pid:0,ExitCode:run?0:c.exit,Error:'',StartedAt:iso(c.started,1),FinishedAt:run?'0001-01-01T00:00:00Z':iso(c.finished,1)},
+    Image:'sha256:'+im.id,ResolvConfPath:`/var/lib/docker/containers/${c.id}/resolv.conf`,HostnamePath:`/var/lib/docker/containers/${c.id}/hostname`,HostsPath:`/var/lib/docker/containers/${c.id}/hosts`,
+    LogPath:`/var/lib/docker/containers/${c.id}/${c.id}-json.log`,Name:'/'+c.name,RestartCount:0,Driver:'overlay2',Platform:'linux',MountLabel:'',ProcessLabel:'',AppArmorProfile:'docker-default',
+    HostConfig:{LogConfig:{Type:cfg['log-driver']||'json-file',Config:cfg['log-opts']||{}},NetworkMode:'bridge',PortBindings:bind,RestartPolicy:{Name:'no',MaximumRetryCount:0},AutoRemove:false},
+    Config:{Hostname:c.id.slice(0,12),Domainname:'',User:'',AttachStdin:false,AttachStdout:!c.detached,AttachStderr:!c.detached,ExposedPorts:exp,Tty:false,
+      Env:['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',...(c.fam==='nginx'?['NGINX_VERSION=1.29.3','NJS_VERSION=0.9.4','PKG_RELEASE=1~bookworm']:c.fam==='httpd'?['HTTPD_PREFIX=/usr/local/apache2','HTTPD_VERSION=2.4.65']:[])],
+      Cmd:c.cmd,Image:c.imageRef,Volumes:null,WorkingDir:c.fam==='httpd'?'/usr/local/apache2':'',Entrypoint:c.entry||null,Labels:c.fam==='nginx'?{maintainer:'NGINX Docker Maintainers <docker-maint@nginx.com>'}:{},...(c.fam==='nginx'?{StopSignal:'SIGQUIT'}:{})},
+    NetworkSettings:{Bridge:'',SandboxID:c.sandbox,SandboxKey:'/var/run/docker/netns/'+c.sandbox.slice(0,12),Ports:ports,Gateway:run?'172.17.0.1':'',IPAddress:run?c.ip:'',IPPrefixLen:run?16:0,MacAddress:run?c.mac:'',
+      Networks:{bridge:{IPAMConfig:null,Links:null,Aliases:null,MacAddress:run?c.mac:'',NetworkID:E.W.netId,EndpointID:run?c.endpoint:'',Gateway:run?'172.17.0.1':'',IPAddress:run?c.ip:'',IPPrefixLen:run?16:0,DNSNames:null}}}};}
+function goTemplate(fmt,obj){return fmt.replace(/\{\{\s*(json\s+)?\.([\w.]*)\s*\}\}/g,(_,js,path)=>{let v=obj;for(const k of path.split('.').filter(Boolean)){v=v==null?undefined:v[k];}
+    if(js)return JSON.stringify(v===undefined?null:v);const show=x=>x===null||x===undefined?'<no value>':Array.isArray(x)?'['+x.map(show).join(' ')+']':typeof x==='object'?'map['+Object.keys(x).sort().map(k=>k+':'+show(x[k])).join(' ')+']':String(x);return show(v);}).replace(/\\n/g,'\n');}
+function parseDockerfile(txt){const out=[];const lines=txt.replace(/\\\n/g,' ').split('\n');
+  lines.forEach((l,i)=>{const s=l.trim();if(!s||s.startsWith('#'))return;const m=/^(\w+)\s*(.*)$/.exec(s);out.push({ins:m[1].toUpperCase(),arg:m[2].trim(),line:i+1,raw:s});});return out;}
+function buildFiles(E,ctxDir,src,dest,files){const abs=normPath(src,ctxDir);const n=E.walk(abs);if(!n)return false;
+  const add=(p,node,d)=>{if(node.type==='f')files[d]=node.c;else if(node.type==='d')Object.entries(node.ch).forEach(([k,v])=>add(p+'/'+k,v,d.replace(/\/$/,'')+'/'+k));};
+  if(n.type==='d')add(abs,n,dest);else add(abs,n,dest.endsWith('/')?dest+basename(abs):dest);return true;}
+function dockerBuild(ctx,args){const E=ctx.E;const{v,pos,f}=getopts(args,'tf',{tag:'t',file:'f',quiet:'q'});
+  const cdir=pos[0];if(!cdir){ctx.err("ERROR: \"docker buildx build\" requires exactly 1 argument.\nSee 'docker buildx build --help'.\n\nUsage:  docker buildx build [OPTIONS] PATH | URL | -\n\nStart a build\n");return 1;}
+  const ctxDir=E.abs(cdir,ctx.sh);const dfName=v.f||'Dockerfile';const df=E.walk(normPath(dfName,ctxDir));
+  const tag=v.t?parseRef(v.t):null;
+  if(tag&&(tag.name!==tag.name.toLowerCase()||!/^[a-z0-9][a-z0-9._\/-]*$/.test(tag.name))){ctx.err(`ERROR: invalid tag "${v.t}": repository name must be lowercase\n`);return 1;}
+  const pad=(s,t)=>{const left=s.length>86?s.slice(0,85)+'…':s;return left.padEnd(88)+t+'\n';};const D=d=>({delay:d});
+  if(!E.walk(ctxDir)){ctx.err(`ERROR: unable to prepare context: path "${cdir}" not found\n`);return 1;}
+  if(!df){ctx.out(`[+] Building 0.0s (1/1) FINISHED${' '.repeat(52)}docker:default\n`+pad(' => [internal] load build definition from '+dfName,'0.0s')+pad(' => => transferring dockerfile: 2B','0.0s'));ctx.err(`ERROR: failed to solve: failed to read dockerfile: open ${dfName}: no such file or directory\n`);return 1;}
+  const ins=parseDockerfile(df.c);const KNOWN=['FROM','COPY','ADD','RUN','EXPOSE','CMD','ENTRYPOINT','ENV','WORKDIR','LABEL','USER','ARG','VOLUME','HEALTHCHECK','STOPSIGNAL','SHELL','ONBUILD','MAINTAINER'];
+  const bad=ins.find(i=>!KNOWN.includes(i.ins));
+  const hdr=(n,m,s)=>`[+] Building ${s} (${n}/${m}) ${'FINISHED'}${' '.repeat(Math.max(1,55-String(s).length-String(n).length*2))}docker:default\n`;
+  const dfLen=new TextEncoder().encode(df.c).length;
+  if(bad){ctx.out(hdr(1,1,'0.0s')+pad(' => [internal] load build definition from '+dfName,'0.0s')+pad(` => => transferring dockerfile: ${dfLen}B`,'0.0s'));ctx.out(`${dfName}:${bad.line}\n--------------------\n   ${bad.line} | >>> ${bad.raw}\n--------------------\n`);ctx.err(`ERROR: failed to solve: dockerfile parse error on line ${bad.line}: unknown instruction: ${bad.ins}\n`);return 1;}
+  if(!ins.length||ins[0].ins!=='FROM'&&ins[0].ins!=='ARG'){ctx.err('ERROR: failed to solve: no build stage in current context\n');return 1;}
+  const from=ins.find(i=>i.ins==='FROM');const bref=parseRef(from.arg.split(/\s+/)[0]);const local=findImage(E,bref.full);const cat=CAT[bref.full];
+  const base=local||(cat?imgFromCat(bref,cat):null);const lib=bref.name.includes('/')?bref.name:'library/'+bref.name;
+  const steps=ins.filter(i=>['FROM','COPY','ADD','RUN','WORKDIR'].includes(i.ins));const N=steps.length;
+  let L='';L+=pad(' => [internal] load build definition from '+dfName,'0.0s')+pad(` => => transferring dockerfile: ${dfLen}B`,'0.0s');
+  L+=pad(` => [internal] load metadata for docker.io/${lib}:${bref.tag}`,local?'0.0s':'1.2s');
+  if(!base){ctx.out(hdr(2,2,'1.6s')+L);ctx.err(`ERROR: failed to solve: ${bref.full}: failed to resolve source metadata for docker.io/${lib}:${bref.tag}: pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed\n`);return 1;}
+  L+=pad(' => [internal] load .dockerignore','0.0s')+pad(' => => transferring context: 2B','0.0s');
+  const files={...(base.files||{})};let srcBytes=0;const stepLines=[];let k=0;let missing=null;let workdir='/';let cmd=base.cmd,entry=base.entry,expose=(base.expose||[]).slice();
+  for(const i of ins){
+    if(i.ins==='FROM'){k++;stepLines.push(pad(` => [${k}/${N}] FROM docker.io/${lib}:${bref.tag}${local?'':'@sha256:'+cat.dig}`,local?'0.0s':'4.1s'));
+      if(!local){stepLines.push(pad(` => => resolve docker.io/${lib}:${bref.tag}@sha256:${cat.dig}`,'0.0s'));cat.layers.forEach(l=>stepLines.push(pad(` => => sha256:${l}${hex(52)} ${hsize(cat.size/cat.layers.length).replace('B','B')} / ${hsize(cat.size/cat.layers.length)}`,'0.9s')));cat.layers.forEach(l=>stepLines.push(pad(' => => extracting sha256:'+l+hex(52),'0.3s')));}continue;}
+    if(i.ins==='COPY'||i.ins==='ADD'){k++;const parts=i.arg.split(/\s+/).filter(x=>!x.startsWith('--'));const dest=parts.pop();const d=dest.startsWith('/')?dest:normPath(dest,workdir)+(dest.endsWith('/')?'/':'');
+      for(const s of parts){const nd=E.walk(normPath(s,ctxDir));if(!nd){missing=s;break;}if(nd.type==='f')srcBytes+=fsize(nd);buildFiles(E,ctxDir,s,parts.length>1&&!d.endsWith('/')?d+'/':d,files);}
+      if(missing){stepLines.push(pad(` => ERROR [${k}/${N}] ${i.raw}`,'0.0s'));break;}
+      stepLines.push(pad(` => [${k}/${N}] ${i.raw}`,'0.1s'));continue;}
+    if(i.ins==='RUN'){k++;stepLines.push(pad(` => [${k}/${N}] ${i.raw}`,'0.4s'));continue;}
+    if(i.ins==='WORKDIR'){k++;workdir=normPath(i.arg,workdir);stepLines.push(pad(` => [${k}/${N}] ${i.raw}`,'0.0s'));continue;}
+    if(i.ins==='CMD'){try{cmd=JSON.parse(i.arg);}catch(e){cmd=['/bin/sh','-c',i.arg];}}
+    if(i.ins==='ENTRYPOINT'){try{entry=JSON.parse(i.arg);}catch(e){entry=['/bin/sh','-c',i.arg];}}
+    if(i.ins==='EXPOSE')i.arg.split(/\s+/).forEach(p=>{const x=p.includes('/')?p:p+'/tcp';if(!expose.includes(x))expose.push(x);});}
+  const ctxLines=pad(' => [internal] load build context','0.0s')+pad(` => => transferring context: ${srcBytes+48}B`,'0.0s');
+  if(missing){ctx.out(hdr(k+5,k+5,'0.4s')+L+ctxLines+stepLines.join(''),D(500));ctx.out('------\n > ['+k+'/'+N+'] '+ins.find(i=>i.raw&&i.raw.includes(missing)).raw+':\n------\n');
+    ctx.err(`ERROR: failed to solve: failed to compute cache key: failed to calculate checksum of ref ${hex(8)}-${hex(4)}-${hex(4)}-${hex(4)}-${hex(12)}::${hex(25)}: "/${missing.replace(/^\.\//,'')}": not found\n`);return 1;}
+  const id=hex(64);const total=(local?1.2:5.8)+N*0.1;
+  ctx.out(hdr(N+6,N+6,total.toFixed(1)+'s'),D(300));
+  (L+ctxLines).split('\n').filter(Boolean).forEach(l=>ctx.out(l+'\n',D(90)));
+  stepLines.forEach(l=>ctx.out(l,D(local?150:120)));
+  ctx.out(pad(' => exporting to image','0.1s')+pad(' => => exporting layers','0.0s')+pad(` => => writing image sha256:${id}`,'0.0s')+(tag?pad(` => => naming to docker.io/${tag.name.includes('/')?tag.name:'library/'+tag.name}:${tag.tag}`,'0.0s'):''),D(400));
+  if(tag){E.W.images.filter(i=>i.repo===tag.name&&i.tag===tag.tag).forEach(i=>{i.repo='<none>';i.tag='<none>';});}
+  const sz=base.size+Object.values(files).reduce((s,c)=>s+c.length,0)-Object.values(base.files||{}).reduce((s,c)=>s+c.length,0);
+  E.W.images.push({repo:tag?tag.name:'<none>',tag:tag?tag.tag:'<none>',id,created:NOW,size:sz,fam:base.fam,files,cmd,entry,expose,layers:[...(base.layers||[]),hex(12)],dig:null,base:bref.full});
+  return 0;}
+function dockerRun(ctx,args){const E=ctx.E,W=E.W;let i=0;const o={d:false,name:null,p:[],rm:false};
+  for(;i<args.length;i++){let a=args[i];if(!a.startsWith('-'))break;let val=null;const eq=a.indexOf('=');if(a.startsWith('--')&&eq>0){val=a.slice(eq+1);a=a.slice(0,eq);}
+    if(a==='-d'||a==='--detach')o.d=true;else if(a==='--rm')o.rm=true;else if(['-i','-t','-it','-ti','--interactive','--tty'].includes(a)){}
+    else if(a==='--name')o.name=val??args[++i];else if(a==='-p'||a==='--publish')o.p.push(val??args[++i]);
+    else if(/^-p\S/.test(a))o.p.push(a.slice(2));else if(/^-d[it]+$/.test(a)||/^-[it]+d$/.test(a))o.d=true;
+    else if(['-e','--env','-v','--volume','--restart'].includes(a))i++;
+    else{ctx.err(`unknown flag: ${a}\nSee 'docker run --help'.\n`);return 125;}}
+  const ref=args[i];const cargs=args.slice(i+1);
+  if(!ref){ctx.err("docker: 'docker run' requires at least 1 argument\n\nUsage:  docker run [OPTIONS] IMAGE [COMMAND] [ARG...]\n\nSee 'docker run --help' for more information\n");return 1;}
+  if(o.name&&!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(o.name)){ctx.err(`docker: Error response from daemon: Invalid container name (${o.name}), only [a-zA-Z0-9][a-zA-Z0-9_.-] are allowed.\n\nRun 'docker run --help' for more information\n`);return 125;}
+  const ports=[];for(const p of o.p){const m=/^(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?$/.exec(p);if(!m){ctx.err(`docker: invalid publish opts format (should be name=value but got '${p}')\n\nRun 'docker run --help' for more information\n`);return 125;}ports.push({h:+m[1],c:+m[2]});}
+  const r=parseRef(ref);if(ref!==ref.toLowerCase()){ctx.err(`docker: invalid reference format: repository name (library/${ref}) must be lowercase.\n\nRun 'docker run --help' for more information\n`);return 125;}
+  let im=findImage(E,ref);if(!im){im=dockerPull(ctx,ref,true);if(!im)return 125;}
+  if(o.name){const ex=W.containers.find(c=>c.name===o.name);if(ex){ctx.err(`docker: Error response from daemon: Conflict. The container name "/${o.name}" is already in use by container "${ex.id}". You have to remove (or rename) that container to be able to reuse that name.\n\nRun 'docker run --help' for more information\n`);return 125;}}
+  let name=o.name;if(!name){do{name=nameGen();}while(W.containers.some(c=>c.name===name));}
+  const id=hex(64);const full=[...(im.entry||[]),...(cargs.length?cargs:im.cmd||[])];
+  const c={id,name,imageRef:ref,imageId:im.id,fam:im.fam,created:NOW,started:NOW,state:'running',exit:0,finished:null,ports,ip:null,pid:3000+Math.floor(RNG()*3000),
+    path:full[0],args:full.slice(1),cmd:cargs.length?cargs:im.cmd,entry:im.entry,detached:o.d,logs:[],sandbox:hex(64),endpoint:hex(64),mac:null,
+    disp:CMDDISP[im.fam]&&!cargs.length?CMDDISP[im.fam]:(s=>s.length>20?s.slice(0,19)+'…':s)(full.join(' '))};
+  for(const p of ports){const busy=W.containers.find(x=>x.state==='running'&&x.ports.some(q=>q.h===p.h));
+    if(busy){c.state='created';c.started=null;W.containers.push(c);ctx.err(`docker: Error response from daemon: driver failed programming external connectivity on endpoint ${name} (${hex(64)}): Bind for 0.0.0.0:${p.h} failed: port is already allocated\n\nRun 'docker run --help' for more information\n`);return 125;}}
+  W.containers.push(c);
+  if(im.fam==='hello'){c.state='exited';c.exit=0;c.finished=NOW;c.logs=HELLO_MSG.split('\n').map(t=>({s:'out',t}));c.logs.pop();if(!o.d)ctx.out(HELLO_MSG);else ctx.out(id+'\n');}
+  else if(im.fam==='alpine'){c.state='exited';c.finished=NOW;const a0=cargs[0];let out='';let code=0;
+    if(!cargs.length||['sh','/bin/sh','bash','/bin/bash'].includes(a0))out='';
+    else if(a0==='cat'){out=cargs.slice(1).map(f=>f==='/etc/os-release'?ALPINE_OSREL:f==='/etc/hostname'?id.slice(0,12)+'\n':(code=1,'')).join('');if(code)ctx.err(`cat: can't open '${cargs[1]}': No such file or directory\n`);}
+    else if(a0==='uname'){const fl=cargs.slice(1).join('');out=fl.includes('a')?`Linux ${id.slice(0,12)} 6.8.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 27 14:04:52 UTC 2024 x86_64 Linux\n`:fl.includes('r')?'6.8.0-48-generic\n':fl.includes('n')?id.slice(0,12)+'\n':fl.includes('m')?'x86_64\n':'Linux\n';}
+    else if(a0==='echo')out=cargs.slice(1).join(' ')+'\n';else if(a0==='hostname')out=id.slice(0,12)+'\n';else if(a0==='whoami')out='root\n';
+    else if(a0==='ls')out='bin    dev    etc    home   lib    media  mnt    opt    proc   root   run    sbin   srv    sys    tmp    usr    var\n';
+    else if(a0==='date')out=fmtSys(NOW)+'\n';
+    else{ctx.err(`docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${a0}": executable file not found in $PATH: unknown\n\nRun 'docker run --help' for more information\n`);c.exit=127;return 127;}
+    c.exit=code;c.logs=out.split('\n').filter(Boolean).map(t=>({s:'out',t}));if(o.d)ctx.out(id+'\n');else ctx.out(out);}
+  else{c.ip=nextIp(W);c.mac='02:42:ac:11:00:'+p2(c.ip.split('.')[3]).replace(/^(\d)$/,'0$1');c.logs=im.fam==='httpd'?httpdLogs(NOW,c.ip):nginxLogs(NOW);
+    if(o.d)ctx.out(id+'\n');else ctx.out(c.logs.map(l=>l.t).join('\n')+'\n');}
+  if(o.rm&&c.state==='exited')W.containers.splice(W.containers.indexOf(c),1);
+  return c.exit||0;}
+C.docker=ctx=>{const E=ctx.E,W=E.W;const a=ctx.argv.slice(1);
+  if(!a.length||a[0]==='--help'){ctx.out('\nUsage:  docker [OPTIONS] COMMAND\n\nA self-sufficient runtime for containers\n\nCommon Commands:\n  run         Create and run a new container from an image\n  exec        Execute a command in a running container\n  ps          List containers\n  build       Build an image from a Dockerfile\n  pull        Download an image from a registry\n  push        Upload an image to a registry\n  images      List images\n  login       Authenticate to a registry\n  logout      Log out from a registry\n  search      Search Docker Hub for images\n  version     Show the Docker version information\n  info        Display system-wide information\n\nRun \'docker COMMAND --help\' for more information on a command.\n');return 0;}
+  if(a[0]==='--version'||a[0]==='-v'){ctx.out('Docker version 27.5.1, build 9f9e405\n');return 0;}
+  let sub=a[0],rest=a.slice(1);
+  if((sub==='container'||sub==='image')&&rest.length){const map={'container ls':'ps','container list':'ps','container ps':'ps','image ls':'images','image list':'images','container inspect':'inspect','image inspect':'inspect','container run':'run','image build':'build','image pull':'pull','container logs':'logs','container port':'port','image rm':'rmi','image save':'save','image load':'load'};
+    const k=sub+' '+rest[0];if(map[k]){sub=map[k];rest=rest.slice(1);}}
+  if(sub==='compose'){if(rest[0]==='version'){ctx.out('Docker Compose version v2.32.4\n');return 0;}ctx.err('no configuration file provided: not found\n');return 1;}
+  if(sub==='version'){const cl='Client: Docker Engine - Community\n Version:           27.5.1\n API version:       1.47\n Go version:        go1.22.11\n Git commit:        9f9e405\n Built:             Wed Jan 22 13:41:48 2025\n OS/Arch:           linux/amd64\n Context:           default\n';
+    ctx.out(cl);const acc=dockerAccess(ctx,'version');if(acc!==true)return acc;
+    ctx.out('\nServer: Docker Engine - Community\n Engine:\n  Version:          27.5.1\n  API version:      1.47 (minimum version 1.24)\n  Go version:       go1.22.11\n  Git commit:       4c9b3b0\n  Built:            Wed Jan 22 13:41:48 2025\n  OS/Arch:          linux/amd64\n  Experimental:     false\n containerd:\n  Version:          1.7.25\n  GitCommit:        bcc810d6b9066471b0b6fa75f557a15a1cbf31bb\n runc:\n  Version:          1.2.4\n  GitCommit:        v1.2.4-0-g6c52b3f\n docker-init:\n  Version:          0.19.0\n  GitCommit:        de40ad0\n');return 0;}
+  const API={ps:'containers/json',images:'images/json',info:'info',run:'containers/create',pull:'images/create',build:'build',inspect:'containers/json',logs:'containers/json',port:'containers/json',search:'images/search',save:'images/get',load:'images/load',rmi:'images/json'};
+  if(sub==='info'){ctx.out('Client: Docker Engine - Community\n Version:    27.5.1\n Context:    default\n Debug Mode: false\n Plugins:\n  buildx: Docker Buildx (Docker Inc.)\n    Version:  v0.20.0\n    Path:     /usr/libexec/docker/cli-plugins/docker-buildx\n  compose: Docker Compose (Docker Inc.)\n    Version:  v2.32.4\n    Path:     /usr/libexec/docker/cli-plugins/docker-compose\n\n');
+    const sockOn=W.svc.docker&&(W.svc.docker.active||W.svc['docker.socket'].active);
+    if(!sockOn||(ctx.user.name!=='root'&&!ctx.user.groups.includes('docker'))){ctx.out('Server:\n');
+      if(!sockOn)ctx.out('ERROR: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n');
+      else ctx.out('ERROR: permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get "http://%2Fvar%2Frun%2Fdocker.sock/v1.47/info": dial unix /var/run/docker.sock: connect: permission denied\n');
+      ctx.out('errors pretty printing info\n');return 1;}
+    dockerAccess(ctx,'info');const cs=W.containers;const run=cs.filter(c=>c.state==='running').length;const cfg=W.daemonCfg||{};
+    ctx.out(`Server:\n Containers: ${cs.length}\n  Running: ${run}\n  Paused: 0\n  Stopped: ${cs.length-run}\n Images: ${W.images.length}\n Server Version: 27.5.1\n Storage Driver: overlay2\n  Backing Filesystem: extfs\n  Supports d_type: true\n  Using metacopy: false\n  Native Overlay Diff: true\n  userxattr: false\n Logging Driver: ${cfg['log-driver']||'json-file'}\n Cgroup Driver: systemd\n Cgroup Version: 2\n Plugins:\n  Volume: local\n  Network: bridge host ipvlan macvlan null overlay\n  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog\n Swarm: inactive\n Runtimes: io.containerd.runc.v2 runc\n Default Runtime: runc\n Init Binary: docker-init\n containerd version: bcc810d6b9066471b0b6fa75f557a15a1cbf31bb\n runc version: v1.2.4-0-g6c52b3f\n init version: de40ad0\n Security Options:\n  apparmor\n  seccomp\n   Profile: builtin\n  cgroupns\n Kernel Version: 6.8.0-48-generic\n Operating System: Ubuntu 24.04.1 LTS\n OSType: linux\n Architecture: x86_64\n CPUs: 2\n Total Memory: 3.823GiB\n Name: ubuntu-server\n ID: ${W.engineId||'7c1f2a9e-41d5-4c1b-9f0e-2b8d6a3c5e71'}\n Docker Root Dir: ${cfg['data-root']||'/var/lib/docker'}\n Debug Mode: ${cfg.debug?'true':'false'}\n Experimental: false\n Insecure Registries:\n  127.0.0.0/8\n Live Restore Enabled: ${cfg['live-restore']?'true':'false'}\n\n`);return 0;}
+  const KNOWN=['ps','images','run','pull','build','inspect','logs','port','search','save','load','rmi'];
+  if(!KNOWN.includes(sub)){ctx.err(`docker: '${sub}' is not a docker command.\nSee 'docker --help'\n`);return 1;}
+  const acc=dockerAccess(ctx,API[sub],sub==='run'?'docker: ':'');if(acc!==true)return acc;
+  if(sub==='ps'){const{f}=getopts(rest,'f',{all:'a',quiet:'q'});const list=W.containers.filter(c=>f.a||c.state==='running').slice().sort((x,y)=>y.created-x.created);
+    if(f.q){ctx.out(list.map(c=>c.id.slice(0,12)+'\n').join(''));return 0;}
+    const rows=[['CONTAINER ID','IMAGE','COMMAND','CREATED','STATUS','PORTS','NAMES']];
+    list.forEach(c=>rows.push([c.id.slice(0,12),c.imageRef,'"'+c.disp+'"',humanDur(NOW-c.created)+' ago',ctrStatus(c),portStr(c),c.name]));
+    ctx.out(table(rows));return 0;}
+  if(sub==='images'){const{f}=getopts(rest,'f',{all:'a',quiet:'q'});const list=W.images.slice().sort((x,y)=>y.created-x.created);
+    if(f.q){ctx.out(list.map(i=>i.id.slice(0,12)+'\n').join(''));return 0;}
+    const rows=[['REPOSITORY','TAG','IMAGE ID','CREATED','SIZE']];list.forEach(i=>rows.push([i.repo,i.tag,i.id.slice(0,12),humanDur(NOW-i.created)+' ago',hsize(i.size)]));ctx.out(table(rows));return 0;}
+  if(sub==='pull'){if(!rest[0]){ctx.err("\"docker pull\" requires exactly 1 argument.\nSee 'docker pull --help'.\n");return 1;}return dockerPull(ctx,rest[0],false)?0:1;}
+  if(sub==='search'){const t=rest.filter(x=>!x.startsWith('-'))[0];if(!t){ctx.err("\"docker search\" requires exactly 1 argument.\n");return 1;}
+    const res=SEARCH[t]||[[t,'','0','']];ctx.out('NAME                                 DESCRIPTION                                     STARS     OFFICIAL\n'+res.map(r=>r[0].padEnd(37)+r[1].padEnd(48)+r[2].padEnd(10)+r[3]).map(s=>s.trimEnd()).join('\n')+'\n',{delay:500});return 0;}
+  if(sub==='run')return dockerRun(ctx,rest);
+  if(sub==='build')return dockerBuild(ctx,rest);
+  if(sub==='logs'){const q=rest.filter(x=>!x.startsWith('-'))[0];const c=q&&findCtr(E,q);if(!c){ctx.err(`Error response from daemon: No such container: ${q}\n`);return 1;}
+    c.logs.forEach(l=>l.s==='err'?ctx.err(l.t+'\n'):ctx.out(l.t+'\n'));return 0;}
+  if(sub==='port'){const c=rest[0]&&findCtr(E,rest[0]);if(!c){ctx.err(`Error response from daemon: No such container: ${rest[0]}\n`);return 1;}
+    if(c.state==='running')ctx.out(c.ports.map(p=>`${p.c}/tcp -> 0.0.0.0:${p.h}\n${p.c}/tcp -> [::]:${p.h}\n`).join(''));return 0;}
+  if(sub==='inspect'){const{v,pos}=getopts(rest,'f',{format:'f'});if(!pos.length){ctx.err("\"docker inspect\" requires at least 1 argument.\n");return 1;}
+    const objs=[];let code=0;
+    for(const q of pos){const c=findCtr(E,q);if(c){objs.push(inspectCtr(E,c));continue;}const im=findImage(E,q);
+      if(im){objs.push({Id:'sha256:'+im.id,RepoTags:[im.repo+':'+im.tag],RepoDigests:im.dig?[`${im.repo}@sha256:${im.dig}`]:[],Created:iso(im.created),Config:{ExposedPorts:Object.fromEntries((im.expose||[]).map(p=>[p,{}])),Cmd:im.cmd,Entrypoint:im.entry||null},Architecture:'amd64',Os:'linux',Size:im.size});continue;}
+      ctx.err(`Error: No such object: ${q}\n`);code=1;}
+    if(v.f)objs.forEach(o=>ctx.out(goTemplate(v.f,o)+'\n'));else{const j=JSON.stringify(objs,null,4);ctx.out(j+'\n');}
+    return code;}
+  if(sub==='save'){const{v,pos}=getopts(rest,'o',{output:'o'});const im=pos[0]&&findImage(E,pos[0]);
+    if(!im){ctx.err(`Error response from daemon: reference does not exist\n`);return 1;}
+    if(!v.o){ctx.err('cowardly refusing to save to a terminal. Use the -o flag or redirect\n');return 1;}
+    const r=E.openWrite(E.abs(v.o,ctx.sh),false,ctx.user);if(r.error){ctx.err(`failed to save image: open ${v.o}: ${r.error.toLowerCase()}\n`);return 1;}
+    r.write('DOCKER-IMAGE-ARCHIVE\n'+JSON.stringify(im));r.node.size=Math.round(im.size*1.03);return 0;}
+  if(sub==='load'){const{v}=getopts(rest,'i',{input:'i'});if(!v.i){ctx.err('requested load from stdin, but stdin is empty\n');return 1;}
+    const n=E.walk(E.abs(v.i,ctx.sh));if(!n){ctx.err(`open ${v.i}: no such file or directory\n`);return 1;}
+    if(!n.c||!n.c.startsWith('DOCKER-IMAGE-ARCHIVE\n')){ctx.err('Error response from daemon: unexpected EOF\n');return 1;}
+    const im=JSON.parse(n.c.slice(21));const ex=findImage(E,im.repo+':'+im.tag);
+    if(!ex||ex.id!==im.id){const known=new Set(W.images.flatMap(i=>i.layers||[]));const newL=(im.layers||[]).filter(l=>!known.has(l));
+      newL.forEach(l=>ctx.out(`${hex(12)}: Loading layer [==================================================>]  ${hsize(im.size/(im.layers.length||1))}/${hsize(im.size/(im.layers.length||1))}\n`,{delay:200}));
+      if(ex){ex.repo='<none>';ex.tag='<none>';}W.images.push(im);}
+    ctx.out(`Loaded image: ${im.repo}:${im.tag}\n`);return 0;}
+  if(sub==='rmi'){let code=0;for(const q of rest.filter(x=>!x.startsWith('-'))){const im=findImage(E,q);
+      if(!im){ctx.err(`Error response from daemon: No such image: ${q}${q.includes(':')?'':':latest'}\n`);code=1;continue;}
+      const user=W.containers.find(c=>c.imageId===im.id);
+      if(user){ctx.err(`Error response from daemon: conflict: unable to remove repository reference "${q}" (must force) - container ${user.id.slice(0,12)} is using its referenced image ${im.id.slice(0,12)}\n`);code=1;continue;}
+      W.images.splice(W.images.indexOf(im),1);ctx.out(`Untagged: ${im.repo}:${im.tag}\nDeleted: sha256:${im.id}\n`);}
+    return code;}
+  return 0;};
+
+// ------------------------------------------------------------- nano
+C.nano=ctx=>{const{E,sh,user}=ctx;const t=ctx.argv.filter((x,i)=>i>0&&!x.startsWith('-'))[0];
+  if(!t){ctx.err('nano: este simulador necesita el nombre del archivo\n');return 1;}
+  const abs=E.abs(t,sh);const n=E.walk(abs);
+  if(n&&n.type==='d'){ctx.err(`nano: "${t}" is a directory\n`);return 1;}
+  if(n&&!can(n,user,4)){ctx.err(`nano: ${t}: Permission denied\n`);return 1;}
+  if(E.nanoReplay!==undefined){if(typeof E.nanoReplay==='string'){const r=E.openWrite(E.nanoReplayPath||abs,false,user);if(!r.error)r.write(E.nanoReplay);}return 0;}
+  E.pendingUI={type:'nano',abs,display:t,content:n?n.c:'',isNew:!n,user};return 0;};
+// =====================================================================
+//  CONTENIDO PEDAGÓGICO  (para un ejercicio nuevo, reescribir esta parte)
+// =====================================================================
+const STORE='simLinux_Docker_v1';
+const P1='Comandos de clase', PR='Práctica';
+const NAME=/[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ+.\-]*/;
+const IMG=/[a-z0-9][a-z0-9_.\-]*/;            // nombres de imagen: solo minúsculas
+const CNAME=/[a-zA-Z0-9][a-zA-Z0-9_.\-]+/;     // nombres de contenedor (regla de Docker)
+const DEF_HTML=`<!DOCTYPE html>
+<html>
+<head><title>Mi web en Docker</title></head>
+<body>
+<h1>Hola desde mi contenedor</h1>
+<p>Esta página la sirve nginx dentro de Docker.</p>
+</body>
+</html>
+`;
+const DEF_DOCKERFILE='FROM nginx:latest\nCOPY index.html /usr/share/nginx/html/index.html\nEXPOSE 80\n';
+const DEFS={
+  dirWeb:     {label:'miweb',        re:NAME, def:'miweb'},
+  imagen:     {label:'miweb',        re:IMG,  def:'miweb'},
+  dirApache:  {label:'webapache',    re:NAME},
+  imgApache:  {label:'apacheweb',    re:IMG},
+  contenedor: {label:'servidorweb',  re:CNAME},
+  contenedor2:{label:'nginxprueba',  re:CNAME},
+  webHtml:    {def:DEF_HTML},
+};
+const NANO_HELP=' Guarda con <b>Ctrl+O</b> → <b>Enter</b> y sal con <b>Ctrl+X</b>.';
+const S=(phase,text,cmd,o={})=>({phase,text,cmd,...o});
+const pre=t=>'<pre>'+esc(t)+'</pre>';
+const isJSON=t=>{try{const o=JSON.parse(t);return!!o&&typeof o==='object'&&!Array.isArray(o);}catch(e){return false;}};
+const jget=t=>{try{return JSON.parse(t);}catch(e){return{};}};
+const firstIns=t=>(t.split('\n').map(l=>l.trim()).find(l=>l&&!l.startsWith('#'))||'');
+
+const DOCKER_INSTALL='sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin';
+const ECHO_LIT='echo "'+DEB_LINE+'" | sudo tee /etc/apt/sources.list.d/docker.list';
+const ECHO_OFF1='echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list';
+const ECHO_OFF2='echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list';
+const DAEMON_JSON='{\n  "log-driver": "json-file",\n  "log-opts": {\n    "max-size": "10m",\n    "max-file": "3"\n  },\n  "live-restore": true\n}\n';
+
+// ---- estados de partida reutilizables (cada bloque arranca de un sistema limpio)
+function stInstalled(E){const t=E.t0;
+  E.quiet('sudo install -m 0755 -d /etc/apt/keyrings',t-7200e3);
+  E.quiet('sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc',t-7190e3);
+  E.quiet('sudo chmod a+r /etc/apt/keyrings/docker.asc',t-7185e3);
+  E.quiet(ECHO_LIT,t-7180e3);E.quiet('sudo apt update',t-7170e3);E.quiet(DOCKER_INSTALL,t-7100e3);}
+function stConfigured(E){stInstalled(E);const t=E.t0;
+  E.quiet('sudo usermod -aG docker alumno',t-5400e3);
+  E.quiet("echo '"+DAEMON_JSON.trim()+"' | sudo tee /etc/docker/daemon.json",t-5300e3);
+  E.quiet('sudo systemctl restart docker',t-5290e3);
+  E.sh.groups.push('docker');                         // sesión iniciada de nuevo: ya tiene el grupo
+}
+function stHello(E){stConfigured(E);E.quiet('docker run hello-world',E.t0-1500e3);}
+
+const BLOCKS=[
+// ------------------------------------------------------------------ 1
+{id:1,name:'Instalación de docker',ex:'',
+ doneMsg:'Docker está instalado desde su <b>repositorio oficial</b>, con el motor, el cliente, containerd y los plugins buildx y compose.',
+ steps:[
+  S(P1,'Antes de instalar, comprueba si Docker ya está en el sistema con <b>docker --version</b>. Verás que <b>no está instalado</b>: es normal. Ubuntu propone <code>docker.io</code> o snap, pero nosotros usaremos el <b>repositorio oficial de Docker</b>, que tiene la versión más reciente.','docker --version'),
+  S(P1,'El repositorio de Docker depende de la versión de Ubuntu. Mira <code>/etc/os-release</code> y fíjate en <b>VERSION_CODENAME</b>: el nombre en clave de esta versión (<code>noble</code>).','cat /etc/os-release'),
+  S(P1,'<b>apt update</b> actualiza la lista de paquetes disponibles. Instalar software necesita permisos de administrador: por eso va con <b>sudo</b>.','sudo apt update'),
+  S(P1,'Instala los requisitos: <b>ca-certificates</b> (certificados para conexiones HTTPS) y <b>curl</b> (descargas desde la terminal). <b>-y</b> responde «sí» automáticamente. En un servidor suelen estar ya instalados.','sudo apt install -y ca-certificates curl'),
+  S(P1,'<b>install -d</b> crea el directorio donde apt guarda las claves de los repositorios externos, con permisos <code>0755</code> (<b>-m</b>). Si ya existe, solo ajusta los permisos.','sudo install -m 0755 -d /etc/apt/keyrings'),
+  S(P1,'Descarga la <b>clave GPG oficial de Docker</b>: apt la usará para comprobar que los paquetes vienen de verdad de Docker. <b>-o</b> indica dónde guardarla; <code>-fsSL</code> hace una descarga silenciosa que sigue redirecciones y falla si hay error.','sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc'),
+  S(P1,'<b>chmod a+r</b> da permiso de lectura a todos sobre la clave, para que apt pueda leerla.','sudo chmod a+r /etc/apt/keyrings/docker.asc'),
+  S(P1,'Comprueba que la clave está en su sitio y que todos pueden leerla (<code>r</code> en las tres posiciones).','ls -l /etc/apt/keyrings'),
+  S(P1,'<b>dpkg --print-architecture</b> muestra la arquitectura del sistema. La necesitas en la línea del repositorio.','dpkg --print-architecture'),
+  S(P1,'Añade el <b>repositorio de Docker</b> a las fuentes de apt. La línea indica la arquitectura (<code>amd64</code>), la clave que lo firma, la URL, la versión de Ubuntu (<code>noble</code>) y el canal (<code>stable</code>). <b>sudo tee</b> escribe el archivo como root (un <code>sudo echo … ></code> fallaría, porque la redirección la hace tu usuario).<br>También se acepta la forma de la documentación oficial, con <code>$(dpkg --print-architecture)</code> y <code>$(. /etc/os-release && echo "$VERSION_CODENAME")</code>, y añadir <code>&gt; /dev/null</code> al final.',
+    ECHO_LIT,{alts:[ECHO_LIT+' > /dev/null',ECHO_OFF1,ECHO_OFF1+' > /dev/null',ECHO_OFF2,ECHO_OFF2+' > /dev/null']}),
+  S(P1,'Comprueba el contenido del archivo del repositorio.','cat /etc/apt/sources.list.d/docker.list'),
+  S(P1,'Vuelve a actualizar la lista de paquetes. Ahora aparecen líneas de <code>download.docker.com</code>: apt ya conoce el repositorio de Docker.','sudo apt update'),
+  S(P1,'<b>apt-cache policy</b> muestra de dónde se instalaría un paquete. Fíjate: <b>Installed: (none)</b> y el candidato viene de <code>download.docker.com</code>.','apt-cache policy docker-ce'),
+  S(P1,'Instala Docker: <b>docker-ce</b> (el motor o demonio), <b>docker-ce-cli</b> (el cliente <code>docker</code>), <b>containerd.io</b> (el entorno que ejecuta los contenedores) y los plugins <b>buildx</b> (construir imágenes) y <b>compose</b> (aplicaciones de varios contenedores). Tardará un poco.',DOCKER_INSTALL),
+  S(P1,'Comprueba la versión instalada: ahora sí existe el comando.','docker --version'),
+  S(P1,'Comprueba también el plugin <b>compose</b>. Fíjate en que se escribe <code>docker compose</code>, con espacio.','docker compose version'),
+  S(PR,'Empieza la práctica: ¿dónde se ha instalado el cliente? <b>which</b> busca el comando en las carpetas del PATH.','which docker'),
+  S(PR,'<b>dpkg -l</b> lista los paquetes instalados. Filtra con <b>grep</b> los que contienen <code>docker</code> (<code>ii</code> = instalado correctamente).','dpkg -l | grep docker'),
+  S(PR,'Repite <b>apt-cache policy</b> y compara con antes: ahora <b>Installed</b> tiene versión y aparece <code>***</code> junto a la instalada.','apt-cache policy docker-ce'),
+  S(PR,'Lista los archivos de repositorios: el de Ubuntu (<code>ubuntu.sources</code>) y el que has añadido.','ls /etc/apt/sources.list.d'),
+  S(PR,'La instalación ha creado el grupo <b>docker</b>. Búscalo en <code>/etc/group</code>: de momento no tiene usuarios (no hay nada tras los últimos <code>:</code>).','grep docker /etc/group'),
+  S(PR,'En Ubuntu el servicio arranca solo al instalarse. Compruébalo con <b>systemctl is-active</b>.','systemctl is-active docker',{alts:['systemctl is-active docker.service']}),
+ ]},
+// ------------------------------------------------------------------ 2
+{id:2,name:'Configuraciones básicas de docker',ex:'',
+ setup(E){stInstalled(E);},
+ doneMsg:'Tu usuario puede usar Docker sin <code>sudo</code>, el servicio arranca con el sistema y el demonio tiene su archivo de configuración <code>/etc/docker/daemon.json</code>.',
+ steps:[
+  S(P1,'Partimos de Docker recién instalado. Prueba a listar contenedores con <b>docker ps</b> sin <code>sudo</code>. Verás <b>permission denied</b>: es normal, tu usuario aún no puede hablar con Docker.','docker ps'),
+  S(P1,'El cliente se comunica con el demonio a través de un <b>socket</b>. Mira sus permisos: pertenece a <b>root</b> y al grupo <b>docker</b>, y solo ellos pueden usarlo (<code>rw-rw----</code>).','ls -l /var/run/docker.sock'),
+  S(P1,'<b>groups</b> muestra los grupos de tu usuario en esta sesión. No está <code>docker</code>.','groups'),
+  S(P1,'<b>usermod -aG docker</b> añade un usuario al grupo docker. <b>-a</b> es imprescindible: sin ella, <code>-G</code> sustituiría todos tus grupos (¡perderías <code>sudo</code>!). <code>$USER</code> es tu nombre de usuario.','sudo usermod -aG docker $USER',{alts:['sudo usermod -aG docker alumno']}),
+  S(P1,'Comprueba en <code>/etc/group</code> que tu usuario ya está en el grupo docker.','grep docker /etc/group'),
+  S(P1,'Vuelve a mirar tus grupos. <b>Todavía no aparece</b> docker: los grupos se cargan al iniciar sesión.','groups'),
+  S(P1,'En vez de cerrar sesión y volver a entrar, <b>newgrp docker</b> abre una shell nueva con el grupo <b>docker</b> activo.','newgrp docker'),
+  S(P1,'Compruébalo: ahora <code>docker</code> aparece el primero (es tu grupo principal en esta shell).','groups'),
+  S(P1,'Repite <b>docker ps</b>. Ya funciona sin sudo: solo aparece la cabecera porque aún no hay contenedores.','docker ps'),
+  S(P1,'<b>systemctl enable</b> hace que un servicio arranque al encender el servidor. Actívalo para <b>docker</b>…','sudo systemctl enable docker.service',{alts:['sudo systemctl enable docker']}),
+  S(P1,'…y para <b>containerd</b>, el entorno que ejecuta los contenedores.','sudo systemctl enable containerd.service',{alts:['sudo systemctl enable containerd']}),
+  S(P1,'Comprueba que docker está habilitado con <b>systemctl is-enabled</b>.','systemctl is-enabled docker',{alts:['systemctl is-enabled docker.service']}),
+  S(P1,'El demonio se configura en <code>/etc/docker/daemon.json</code>. Antes de cambiar nada, mira con <b>docker info</b> un valor: <b>Live Restore</b> (mantener los contenedores en marcha aunque se reinicie Docker).','docker info | grep "Live Restore"'),
+  S(P1,'Crea el archivo de configuración con <b>sudo nano</b> (está en <code>/etc</code>, necesita permisos de root). Escribe este JSON: limita los logs de cada contenedor a 3 archivos de 10 MB y activa <code>live-restore</code>. Cuidado con las comillas dobles y las comas.'+pre(DAEMON_JSON)+NANO_HELP,'sudo nano /etc/docker/daemon.json',
+    {nano:{require:true,checks:[
+      {test:isJSON,msg:'El archivo debe ser <b>JSON válido</b>: llaves <code>{ }</code>, comillas dobles, comas entre elementos y ninguna coma después del último.'},
+      {test:t=>(jget(t)['log-opts']||{})['max-size']!==undefined,msg:'Falta <code>"log-opts"</code> con <code>"max-size"</code>.'},
+      {test:t=>jget(t)['live-restore']===true,msg:'Falta <code>"live-restore": true</code> (true sin comillas).'}]}}),
+  S(P1,'Comprueba el contenido del archivo.','cat /etc/docker/daemon.json'),
+  S(P1,'Docker solo lee <code>daemon.json</code> al arrancar: <b>reinicia</b> el servicio.','sudo systemctl restart docker',{alts:['sudo systemctl restart docker.service']}),
+  S(P1,'Comprueba que el cambio se ha aplicado: <b>Live Restore Enabled</b> ahora es <code>true</code>.','docker info | grep "Live Restore"'),
+  S(PR,'Práctica: <b>id</b> muestra tus identificadores. Fíjate en que en esta shell tu grupo principal (<code>gid</code>) es docker.','id'),
+  S(PR,'Busca en <b>docker info</b> dónde guarda Docker imágenes y contenedores (<b>Docker Root Dir</b>).','docker info | grep "Docker Root Dir"'),
+  S(PR,'Intenta listar esa carpeta como usuario normal. Verás <b>Permission denied</b>: es normal, solo root puede entrar.','ls /var/lib/docker'),
+  S(PR,'Lístala con <b>sudo</b>: ahí están las imágenes (<code>image</code>, <code>overlay2</code>), los contenedores, las redes y los volúmenes.','sudo ls /var/lib/docker'),
+  S(PR,'Comprueba en <b>docker info</b> el <b>Logging Driver</b> que has dejado configurado.','docker info | grep "Logging Driver"'),
+ ]},
+// ------------------------------------------------------------------ 3
+{id:3,name:'Puesta en marcha de docker y comprobar que funciona',ex:'',
+ setup(E){stConfigured(E);},
+ doneMsg:'Has arrancado, parado y comprobado el servicio, y has ejecutado tus primeros contenedores (<code>hello-world</code> y <code>alpine</code>).',
+ steps:[
+  S(P1,'Partimos de Docker instalado y configurado, con tu usuario en el grupo docker. <b>systemctl start</b> arranca el servicio (si ya está en marcha, no hace nada).','sudo systemctl start docker',{alts:['sudo systemctl start docker.service']}),
+  S(P1,'<b>systemctl status</b> muestra el estado del servicio: busca <b>active (running)</b>, el PID del demonio <code>dockerd</code> y los últimos mensajes del registro.','systemctl status docker',{alts:['systemctl status docker.service']}),
+  S(P1,'<b>docker version</b> muestra la versión del <b>cliente</b> y del <b>servidor</b> (el demonio). Si se ven las dos partes, el cliente se comunica con el demonio.','docker version'),
+  S(P1,'La prueba clásica: <b>docker run hello-world</b>. Docker no tiene la imagen, la <b>descarga</b> de Docker Hub, crea un contenedor y lo ejecuta. Lee el mensaje: explica los pasos.','docker run hello-world'),
+  S(P1,'<b>docker images</b> lista las imágenes descargadas: ya está <code>hello-world</code>.','docker images',{alts:['docker image ls']}),
+  S(P1,'<b>docker ps</b> lista los contenedores <b>en marcha</b>. Está vacío: el contenedor de hello-world terminó al mostrar el mensaje.','docker ps'),
+  S(P1,'Con <b>-a</b> se ven <b>todos</b>, también los terminados: estado <code>Exited (0)</code>. Como no le diste nombre, Docker le ha puesto uno aleatorio.','docker ps -a'),
+  S(PR,'Práctica: para el servicio <b>y su socket</b>. Si solo paras <code>docker</code>, el socket lo volvería a arrancar en cuanto usaras el cliente.','sudo systemctl stop docker docker.socket',{alts:['sudo systemctl stop docker.socket docker','sudo systemctl stop docker.service docker.socket','sudo systemctl stop docker.socket docker.service']}),
+  S(PR,'Comprueba el estado: <code>inactive</code>.','systemctl is-active docker',{alts:['systemctl is-active docker.service']}),
+  S(PR,'Prueba el cliente con el demonio parado. Verás <b>Cannot connect to the Docker daemon</b>: es el error típico cuando Docker no está en marcha.','docker ps'),
+  S(PR,'Vuelve a arrancar el servicio.','sudo systemctl start docker',{alts:['sudo systemctl start docker.service']}),
+  S(PR,'Comprueba que vuelve a estar <code>active</code>.','systemctl is-active docker',{alts:['systemctl is-active docker.service']}),
+  S(PR,'<b>docker pull</b> descarga una imagen sin ejecutarla. Descarga <b>alpine</b>, una distribución Linux mínima (unos 8 MB).','docker pull alpine',{alts:['docker pull alpine:latest']}),
+  S(PR,'Detrás del nombre de la imagen puedes indicar el <b>comando</b> que ejecutará el contenedor. Mira el <code>os-release</code> de <b>dentro</b> del contenedor: es Alpine, no Ubuntu.','docker run alpine cat /etc/os-release'),
+  S(PR,'Ahora pregunta al contenedor por la versión del <b>núcleo</b> con <b>uname -r</b>…','docker run alpine uname -r'),
+  S(PR,'…y compárala con la del servidor. ¡Es la misma! Los contenedores <b>comparten el núcleo</b> del anfitrión; no son máquinas virtuales.','uname -r'),
+  S(PR,'Lista todos los contenedores: hay uno por cada <code>docker run</code>, todos terminados.','docker ps -a'),
+ ]},
+// ------------------------------------------------------------------ 4
+{id:4,name:'Cargar una imagen de un servicio web de las personalizadas',ex:'',
+ setup(E){stHello(E);},
+ doneMsg:'Has creado imágenes web <b>personalizadas</b> con un <code>Dockerfile</code> (nginx y Apache), y has guardado y cargado una imagen con <code>docker save</code> y <code>docker load</code>.',
+ steps:[
+  S(P1,'Vamos a crear una imagen de servidor web con <b>nuestra propia página</b>, partiendo de la imagen oficial de <b>nginx</b>. Primero, búscala en Docker Hub con <b>docker search</b>: la oficial lleva <code>[OK]</code>.','docker search nginx'),
+  S(P1,'Descarga la imagen oficial de nginx. Sin etiqueta, Docker usa <code>latest</code>.','docker pull nginx',{alts:['docker pull nginx:latest']}),
+  S(P1,'Comprueba que la imagen está en el equipo.','docker images',{alts:['docker image ls']}),
+  S(P1,'Cada imagen personalizada se prepara en su propia carpeta (el <b>contexto</b> de construcción). Créala: <b>elige su nombre</b>.','mkdir «dirWeb»',{fresh:['{dirWeb}']}),
+  S(P1,'Entra en la carpeta.','cd «dirWeb»'),
+  S(P1,'Crea la página web con <b>nano</b>. Puedes usar este ejemplo o escribir tu propio contenido:'+pre(DEF_HTML)+NANO_HELP,'nano index.html',{nano:{require:true,saveVar:'webHtml'}}),
+  S(P1,'Ahora el <b>Dockerfile</b>, la «receta» de la imagen: <b>FROM</b> indica la imagen base, <b>COPY</b> copia tu página a la carpeta que sirve nginx y <b>EXPOSE</b> documenta el puerto.'+pre(DEF_DOCKERFILE)+NANO_HELP,'nano Dockerfile',
+    {nano:{require:true,checks:[
+      {test:t=>/^FROM\s+nginx(:[\w.\-]+)?\s*$/i.test(firstIns(t)),msg:'La primera instrucción debe ser <code>FROM nginx</code> (puede llevar etiqueta: <code>nginx:latest</code>).'},
+      {test:t=>/^\s*(COPY|ADD)\s+(\.\/)?index\.html\s+\/usr\/share\/nginx\/html(\/|\/index\.html)?\s*$/im.test(t),msg:'Falta <code>COPY index.html /usr/share/nginx/html/index.html</code>.'}]}}),
+  S(P1,'Comprueba que la carpeta tiene los dos archivos.','ls'),
+  S(P1,'Revisa el Dockerfile.','cat Dockerfile'),
+  S(P1,'<b>docker build</b> construye la imagen. <b>-t</b> le da nombre y etiqueta (<code>nombre:etiqueta</code>); <b>elige el nombre</b>, en <b>minúsculas</b>. El punto final es el contexto: la carpeta actual.','docker build -t «imagen»:1.0 .',{freshImg:'imagen'}),
+  S(P1,'Comprueba que tu imagen aparece con la etiqueta <code>1.0</code>. Ocupa casi lo mismo que nginx: solo añade tu página.','docker images',{alts:['docker image ls']}),
+  S(PR,'Práctica: crea otra imagen web, esta vez con <b>Apache</b> (imagen <code>httpd</code>). Vuelve a tu carpeta personal.','cd ..',{alts:['cd','cd ~']}),
+  S(PR,'Crea la carpeta del nuevo proyecto. <b>Elige su nombre</b>.','mkdir «dirApache»',{fresh:['{dirApache}']}),
+  S(PR,'Entra en ella.','cd «dirApache»'),
+  S(PR,'Escribe la página de este proyecto (contenido libre; por ejemplo, un título con <code>&lt;h1&gt;</code>).'+NANO_HELP,'nano index.html',{nano:{require:true}}),
+  S(PR,'Escribe el Dockerfile. En Apache, la carpeta que se sirve es <code>/usr/local/apache2/htdocs/</code>.'+pre('FROM httpd:latest\nCOPY index.html /usr/local/apache2/htdocs/\n')+NANO_HELP,'nano Dockerfile',
+    {nano:{require:true,checks:[
+      {test:t=>/^FROM\s+httpd(:[\w.\-]+)?\s*$/i.test(firstIns(t)),msg:'La primera instrucción debe ser <code>FROM httpd</code>.'},
+      {test:t=>/^\s*(COPY|ADD)\s+(\.\/)?index\.html\s+\/usr\/local\/apache2\/htdocs(\/|\/index\.html)?\s*$/im.test(t),msg:'Falta <code>COPY index.html /usr/local/apache2/htdocs/</code>.'}]}}),
+  S(PR,'Construye la imagen <b>sin etiqueta</b> (tendrá <code>latest</code>). <b>Elige su nombre</b>, en minúsculas. Fíjate: como no tienes la imagen <code>httpd</code>, el build la descarga.','docker build -t «imgApache» .',{freshImg:'imgApache'}),
+  S(PR,'Comprueba las imágenes.','docker images',{alts:['docker image ls']}),
+  S(PR,'Una imagen también se puede <b>exportar a un archivo</b> para llevarla a otro servidor sin Docker Hub. <b>docker save -o</b> la guarda en un <code>.tar</code>.','docker save -o «imgApache».tar «imgApache»'),
+  S(PR,'Mira el archivo con <b>ls -lh</b> (tamaño legible).','ls -lh',{alts:['ls -l -h']}),
+  S(PR,'Borra la imagen del equipo con <b>docker rmi</b>…','docker rmi «imgApache»'),
+  S(PR,'…y comprueba que ya no aparece.','docker images',{alts:['docker image ls']}),
+  S(PR,'Ahora <b>cárgala</b> desde el archivo con <b>docker load -i</b>.','docker load -i «imgApache».tar'),
+  S(PR,'Comprueba que vuelve a estar disponible.','docker images',{alts:['docker image ls']}),
+ ]},
+// ------------------------------------------------------------------ 5
+{id:5,name:'Mostrar cómo se ha creado el contenedor',ex:'',
+ needs:['dirWeb','imagen','webHtml'],
+ setup(E,v){stHello(E);const t=E.t0;
+   E.quiet('docker pull nginx',t-1200e3);E.quiet('mkdir '+v.dirWeb,t-1100e3);
+   E.putFile('/home/alumno/'+v.dirWeb+'/index.html',v.webHtml,'alumno','alumno',0o664);E.putFile('/home/alumno/'+v.dirWeb+'/Dockerfile',DEF_DOCKERFILE,'alumno','alumno',0o664);
+   E.quiet('cd '+v.dirWeb,t-1000e3);E.quiet('docker build -t '+v.imagen+':1.0 .',t-900e3);E.quiet('cd',t-890e3);},
+ doneMsg:'Has creado contenedores a partir de tu imagen y de nginx, y has comprobado que están en marcha: <code>docker ps</code>, <code>curl</code>, <code>docker logs</code>, <code>docker port</code> y <code>docker inspect</code>. La gestión del contenedor (parar, arrancar, borrar…) se verá más adelante.',
+ steps:[
+  S(P1,'Partimos de tu imagen <b>«imagen»:1.0</b> del bloque anterior (si no lo hiciste, se ha creado con valores por defecto). Compruébalo.','docker images',{alts:['docker image ls']}),
+  S(P1,'Crea el contenedor con <b>docker run</b>: <b>-d</b> lo deja en segundo plano, <b>--name</b> le da nombre (<b>elígelo</b>) y <b>-p 8080:80</b> publica el puerto 80 del contenedor en el 8080 del servidor. Docker responde con el <b>ID</b> del contenedor.','docker run -d --name «contenedor» -p 8080:80 «imagen»:1.0',{freshCtr:'contenedor'}),
+  S(P1,'Comprueba que se ha creado y está en marcha: estado <code>Up</code> y la redirección de puertos <code>0.0.0.0:8080->80/tcp</code>.','docker ps',{alts:['docker container ls']}),
+  S(P1,'Pide la página al servidor web con <b>curl</b>: debe aparecer <b>tu</b> <code>index.html</code>.','curl http://localhost:8080',{alts:['curl localhost:8080','curl http://127.0.0.1:8080','curl 127.0.0.1:8080']}),
+  S(P1,'<b>docker logs</b> muestra la salida del contenedor: el arranque de nginx y, al final, la petición que acabas de hacer con curl.','docker logs «contenedor»'),
+  S(P1,'<b>docker port</b> muestra qué puertos del contenedor están publicados y dónde.','docker port «contenedor»'),
+  S(P1,'<b>docker inspect</b> muestra <b>cómo se ha creado</b> el contenedor, en JSON: imagen, comando, estado, puertos, red, configuración de logs… Recorre la salida.','docker inspect «contenedor»',{alts:['docker container inspect «contenedor»']}),
+  S(P1,'Con <b>-f</b> (formato) extraes un solo dato. Consulta el estado del contenedor: <code>{{.State.Status}}</code>.',"docker inspect -f '{{.State.Status}}' «contenedor»"),
+  S(P1,'Consulta la <b>dirección IP</b> que Docker le ha dado al contenedor en su red interna.',"docker inspect -f '{{.NetworkSettings.IPAddress}}' «contenedor»"),
+  S(PR,'Práctica: crea un segundo contenedor con la imagen <b>oficial</b> de nginx, publicado en el puerto <b>8081</b>. <b>Elige su nombre</b>.','docker run -d --name «contenedor2» -p 8081:80 nginx',{freshCtr:'contenedor2',alts:['docker run -d --name «contenedor2» -p 8081:80 nginx:latest']}),
+  S(PR,'Comprueba que los dos están en marcha, cada uno en su puerto.','docker ps',{alts:['docker container ls']}),
+  S(PR,'Pide la página del puerto 8081: es la de bienvenida de nginx, no la tuya.','curl http://localhost:8081',{alts:['curl localhost:8081','curl http://127.0.0.1:8081','curl 127.0.0.1:8081']}),
+  S(PR,'Lista <b>todos</b> los contenedores: además de los tuyos aparece el de hello-world, terminado.','docker ps -a',{alts:['docker container ls -a']}),
+  S(PR,'Consulta con <b>inspect -f</b> de qué imagen se creó el segundo contenedor (<code>{{.Config.Image}}</code>).',"docker inspect -f '{{.Config.Image}}' «contenedor2»"),
+  S(PR,'Por último, mira desde el servidor qué puertos están escuchando con <b>ss -tln</b>: aparecen el 8080 y el 8081 que ha abierto Docker.','ss -tln',{alts:['ss -ltn','ss -nlt']}),
+ ]},
+];
+// =====================================================================
+//  INTERFAZ, VALIDACIÓN, PERSISTENCIA Y CONTRATO SIM v1
+// =====================================================================
+Engine.prototype.quiet=function(line,t){NOW=t;seedRng('q:'+this.B.id+':'+t+':'+line);const sink={out(){},err(){},capture:true};this.term=sink;
+  try{this.runList(parse(lex(line)),sink,this.sh);}catch(e){console.error('setup',line,e);}};
+Engine.prototype.banner=function(t){return`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of ${fmtSys(t)}
+
+  System load:  0.08               Processes:             ${112+this.W.containers.filter(c=>c.state==='running').length*3}
+  Usage of /:   ${(23.4+this.W.images.length*0.8).toFixed(1)}% of 24.44GB   Users logged in:       1
+  Memory usage: 9%                 IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Last login: ${fmtSys(t-7*60e3-12e3).replace(' UTC','')} from 10.0.2.2
+`;};
+
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST: es el nombre del equipo)
+function blankBlock(){return{log:[],vars:{},step:0,t0:null,seed:null};}
+function blankState(){const b={};BLOCKS.forEach(B=>b[B.id]=blankBlock());return{cur:1,min:false,b};}
+function loadState(){let s=null;try{s=JSON.parse(SIMHOST?SIMHOST.state:localStorage.getItem(STORE));}catch(e){}
+  const st=blankState();if(s&&s.b){st.cur=BLOCKS.some(B=>B.id===s.cur)?s.cur:1;st.min=!!s.min;for(const k in st.b)if(s.b[k])st.b[k]=Object.assign(blankBlock(),s.b[k]);}return st;}
+function progress(B){const bs=state.b[B.id];return{n:Math.min(bs.step,B.steps.length),total:B.steps.length};}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;}
+let state=blankState();             // se carga en simBoot()
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+// ------------------------------------------------------------ DOM
+const $=id=>document.getElementById(id);
+const elTabs=$('tabs'),elLines=$('lines'),elTerm=$('term'),elCmd=$('cmd'),elPrompt=$('prompt'),elInl=$('inl'),elGuide=$('guide'),elErr=$('err'),elWrap=$('termwrap'),elTitle=$('wtitle');
+let E=null,busy=false,histIdx=-1,draft='',lastTab=0;
+const curB=()=>BLOCKS.find(B=>B.id===state.cur);
+const curBS=()=>state.b[state.cur];
+
+// --------------------------------------------------- validación
+function varRe(n){const d=DEFS[n];return d&&d.re?d.re.source:'\\S+';}
+function matchOne(pattern,line,vars){
+  const pat=pattern.replace(/«(\w+)»/g,(m,n)=>vars[n]!==undefined?vars[n]:m);
+  const P=canonTokens(pat),U=canonTokens(line);if(P.length!==U.length)return null;const caps={};
+  for(let i=0;i<P.length;i++){const p=P[i];
+    if(!p.includes('«')){if(p!==U[i])return null;continue;}
+    const names=[];const src='^'+p.split(/(«\w+»)/).map(s=>{const m=/^«(\w+)»$/.exec(s);if(m){names.push(m[1]);return'('+varRe(m[1])+')';}return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('')+'$';
+    const mm=new RegExp(src).exec(U[i]);if(!mm)return null;
+    for(let k=0;k<names.length;k++){if(caps[names[k]]!==undefined&&caps[names[k]]!==mm[k+1])return null;caps[names[k]]=mm[k+1];}}
+  return caps;}
+function matchStep(st,line,vars){for(const p of[st.cmd,...(st.alts||[])]){const c=matchOne(p,line,vars);if(c)return c;}return null;}
+function validateCaps(st,caps,bs){
+  for(const[k,v]of Object.entries(caps)){if(bs.vars[k]!==undefined)continue;
+    if(v==='.'||v==='..')return`<b>${esc(v)}</b> no es un nombre válido. Elige otro.`;
+    if(st.freshImg===k&&E.W.images.some(i=>i.repo===v))return`Ya existe una imagen llamada <b>${esc(v)}</b>. Elige otro nombre.`;
+    if(st.freshCtr===k&&E.W.containers.some(c=>c.name===v))return`Ya existe un contenedor llamado <b>${esc(v)}</b>. Elige otro nombre.`;}
+  for(const f of st.fresh||[]){const p=f.replace(/\{(\w+)\}/g,(_,n)=>caps[n]??bs.vars[n]);if(E.walk(E.abs(p)))return`Ya existe <b>${esc(p)}</b> en este directorio. Elige otro nombre.`;}
+  return null;}
+
+// --------------------------------------------------- terminal
+function promptHTML(sh){const p=E.promptPath(sh);const root=sh.user==='root';return`<span class="pu">${sh.user}@ubuntu-server</span>:<span class="pp">${esc(p)}</span>${root?'#':'$'} `;}
+function updatePrompt(){elPrompt.innerHTML=promptHTML(E.sh);elTitle.textContent=`${E.sh.user}@ubuntu-server: ${E.promptPath()}`;}
+function addPromptLine(cmd,ph){const d=document.createElement('div');d.className='l';d.innerHTML=(ph||promptHTML(E.sh))+esc(cmd);elLines.appendChild(d);}
+function addOut(c){if(!c.text)return;const s=document.createElement('span');if(c.html)s.innerHTML=c.html;else s.textContent=c.text;let box=elLines.lastElementChild;
+  if(!box||!box.classList.contains('o')){box=document.createElement('div');box.className='o';elLines.appendChild(box);}box.appendChild(s);}
+function scrollEnd(){elTerm.scrollTop=elTerm.scrollHeight;}
+function printChunks(chunks,live,done){
+  if(!live){chunks.forEach(addOut);if(done)done();return;}
+  busy=true;elInl.classList.add('busy');let i=0;
+  const step=()=>{while(i<chunks.length){const c=chunks[i];if(c.delay&&!step.skip){step.skip=true;setTimeout(step,c.delay);return;}step.skip=false;addOut(c);i++;scrollEnd();}
+    busy=false;elInl.classList.remove('busy');scrollEnd();elCmd.focus();if(done)done();};
+  step();}
+function newOutBox(){const d=document.createElement('div');d.className='o';elLines.appendChild(d);}
+function measureCols(){const s=document.createElement('span');s.style.cssText='position:absolute;visibility:hidden;font:16px/1.28 var(--mono);white-space:pre';s.textContent='M'.repeat(50);elTerm.appendChild(s);
+  const cw=s.getBoundingClientRect().width/50||8.2;s.remove();const cs=getComputedStyle(elTerm);const w=elTerm.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);return Math.max(30,Math.floor(w/cw));}
+
+// --------------------------------------------------- errores
+let errTimer=null;
+function showError(title,body,cmdHTML,info){clearTimeout(errTimer);
+  elErr.className='err'+(info?' info':'');void elErr.offsetWidth;if(!info)elErr.classList.add('shake');
+  elErr.innerHTML=`<button class="x" aria-label="Cerrar">×</button><div class="et">${title}</div>${body?`<div>${body}</div>`:''}${cmdHTML?`<div class="ec">${cmdHTML}</div>`:''}`;
+  elErr.querySelector('.x').onclick=hideError;errTimer=setTimeout(hideError,7000);}
+function hideError(){clearTimeout(errTimer);elErr.className='err hidden';}
+
+// --------------------------------------------------- guía
+function renderVarText(s,vars){return s.replace(/«(\w+)»/g,(m,n)=>vars[n]!==undefined?`<span class="kn">${esc(vars[n])}</span>`:`<span class="ph">${esc(DEFS[n]?DEFS[n].label:n)}</span>`);}
+function renderCmd(c,vars){return'<span class="dol">$ </span>'+renderVarText(esc(c),vars);}
+function plainCmd(c,vars){return c.replace(/«(\w+)»/g,(m,n)=>vars[n]!==undefined?vars[n]:(DEFS[n]?DEFS[n].label:n));}
+function renderTabs(){elTabs.innerHTML='';BLOCKS.forEach(B=>{const p=progress(B);const b=document.createElement('button');
+  b.className='tab'+(B.id===state.cur?' active':'')+(p.n>=p.total?' done':'');b.title=`${B.id} - ${B.name}`;
+  b.innerHTML=`<span class="n">${p.n>=p.total?'✓':B.id}</span><span class="lb">${B.id} - ${esc(B.name)}</span><span class="pg">${p.n}/${p.total}</span>`;
+  b.onclick=()=>{if(B.id!==state.cur&&!busy)enterBlock(B.id);};elTabs.appendChild(b);});}
+function renderGuide(){const B=curB(),bs=curBS(),n=bs.step,total=B.steps.length;
+  if(state.min){elGuide.className='guide min';elWrap.classList.remove('gopen');
+    elGuide.innerHTML=`<div class="gpill">Guía · <b>${n>=total?'✓ Bloque completado':'Paso '+(n+1)+' de '+total}</b> ▸</div>`;elGuide.onclick=()=>{state.min=false;save();renderGuide();};return;}
+  elGuide.onclick=null;elWrap.classList.add('gopen');
+  const head=`<div class="ghead"><span class="gblk">Bloque ${B.id} · ${esc(B.name)}</span><button class="gmin" title="Minimizar guía">–</button></div>`;
+  if(n>=total){elGuide.className='guide done';const next=BLOCKS.find(x=>x.id>B.id&&progress(x).n<progress(x).total)||BLOCKS.find(x=>x.id>B.id);
+    elGuide.innerHTML=head+`<div class="gbar" style="margin-top:10px"><i style="width:100%"></i></div><div class="gdone"><h3>¡Bloque completado!</h3><div class="gtext">${B.doneMsg||''}</div><p class="gtext">Con estos ejemplos ya puedes resolver ${B.ex?'el <b>Ejercicio '+esc(B.ex)+'</b>':'el <b>ejercicio de este apartado</b>'} del enunciado.</p></div>${next?`<button class="gnext">Ir al bloque ${next.id} →</button>`:''}`;
+    if(next)elGuide.querySelector('.gnext').onclick=()=>enterBlock(next.id);}
+  else{const st=B.steps[n];elGuide.className='guide';
+    elGuide.innerHTML=head+`<div class="gmeta"><span class="chip ${st.phase===P1?'p1':'pr'}">${st.phase}</span><span class="gstep">Paso ${n+1} de ${total}</span></div>
+      <div class="gbar"><i style="width:${Math.round(100*n/total)}%"></i></div><div class="gtext">${renderVarText(st.text,bs.vars)}</div>
+      <div class="glabel">ESCRIBE ESTE COMANDO</div><div class="gcmd">${renderCmd(st.cmd,bs.vars)}</div>`;}
+  elGuide.querySelector('.gmin').onclick=e=>{e.stopPropagation();state.min=true;save();renderGuide();};}
+function renderAll(){renderTabs();renderGuide();updatePrompt();}
+
+// --------------------------------------------------- bloques
+function seedFor(B){const seed={};(B.needs||[]).forEach(k=>{let v;for(const X of BLOCKS){if(X.id===B.id)continue;const xv=state.b[X.id].vars[k];if(xv!==undefined){v=xv;break;}}seed[k]=v!==undefined?v:DEFS[k].def;});return seed;}
+function enterBlock(id){if(NANO.open)closeNano(true);hideError();
+  state.cur=id;const B=curB(),bs=curBS();
+  if(!bs.t0){bs.t0=Date.now();if(B.needs){bs.seed=seedFor(B);Object.assign(bs.vars,bs.seed);}}
+  E=new Engine(B,bs);E.cols=measureCols();elLines.innerHTML='';
+  addOut({text:E.banner(bs.t0)});
+  bs.log.forEach((en,i)=>{
+    if(en.cmd.trim()==='clear'){elLines.innerHTML='';return;}
+    const ph=promptHTML(E.sh);addPromptLine(en.cmd,ph);
+    E.nanoReplayPath=en.nanoPath;const r=E.exec(en.cmd,i,en.t,en.nano===undefined?undefined:en.nano);E.nanoReplayPath=null;
+    newOutBox();printChunks(r.chunks,false);if(r.special==='relogin')addOut({text:E.banner(en.t+1500)});});
+  histIdx=-1;renderAll();save();scrollEnd();elCmd.value='';elCmd.focus();}
+function advance(){const bs=curBS();bs.step++;save();renderAll();
+  if(bs.step>=curB().steps.length){renderTabs();}}
+
+// --------------------------------------------------- envío de comandos
+function submit(line){
+  if(busy)return;hideError();
+  const B=curB(),bs=curBS();
+  if(!line.trim()){addPromptLine(line);elCmd.value='';scrollEnd();return;}
+  if(line.trim()==='clear'){bs.log.push({cmd:'clear',t:Date.now()});elLines.innerHTML='';elCmd.value='';save();return;}
+  if(bs.step>=B.steps.length){showError('Este bloque ya está completado',`Puedes repasarlo con <b>Reiniciar bloque</b> o pasar a otro bloque desde el menú superior.`,null,true);elCmd.select();return;}
+  const st=B.steps[bs.step];
+  const caps=matchStep(st,line,bs.vars);
+  if(!caps){showError('✗ Comando incorrecto','Ajústate al comando que indica la interfaz:',renderCmd(st.cmd,bs.vars).replace('<span class="dol">$ </span>',''));elCmd.select();return;}
+  const verr=validateCaps(st,caps,bs);
+  if(verr){showError('✗ Nombre no válido',verr,null);elCmd.select();return;}
+  Object.assign(bs.vars,caps);
+  elCmd.value='';histIdx=-1;
+  const entry={cmd:line,t:Date.now()};const idx=bs.log.length;
+  addPromptLine(line);E.cols=measureCols();
+  const r=E.exec(line,idx,entry.t);
+  if(r.ui&&r.ui.type==='nano'){
+    const before=E.walk(r.ui.abs);const beforeC=before&&before.type==='f'?before.c:null;
+    openNano(r.ui,res=>{entry.nano=res.saved;if(res.path!==r.ui.abs)entry.nanoPath=res.path;bs.log.push(entry);
+      const errs=st.nano?nanoErrors(st,r.ui.abs,beforeC,res.saved):[];
+      updatePrompt();scrollEnd();
+      if(errs.length){save();showError('✗ El archivo no cumple lo pedido','<ul>'+errs.map(e=>'<li>'+e+'</li>').join('')+'</ul>Vuelve a abrirlo con:',renderCmd(st.cmd,bs.vars).replace('<span class="dol">$ </span>',''));return;}
+      if(st.nano&&st.nano.saveVar){const n=E.walk(r.ui.abs);bs.vars[st.nano.saveVar]=n?n.c:'';}
+      advance();});
+    return;}
+  bs.log.push(entry);save();newOutBox();
+  printChunks(r.chunks,true,()=>{if(r.special==='relogin')addOut({text:E.banner(Date.now())});advance();scrollEnd();});}
+function nanoErrors(st,abs,before,saved){const o=st.nano;const n=E.walk(abs);const c=n&&n.type==='f'?n.c:'';const errs=[];
+  if(o.require&&!c.trim())errs.push(saved===null?'Has salido <b>sin guardar</b>. Escribe el contenido y guarda con <b>Ctrl+O</b> → <b>Enter</b> antes de salir con <b>Ctrl+X</b>.':'El archivo está <b>vacío</b>: escribe el contenido y guárdalo.');
+  if(!errs.length&&o.change&&c===(before??''))errs.push('El contenido <b>no ha cambiado</b>: haz el cambio que se pide y guárdalo.');
+  if(!errs.length&&o.checks)o.checks.forEach(k=>{if(!k.test(c))errs.push(k.msg);});
+  return errs;}
+
+// --------------------------------------------------- teclado de la terminal
+const CMD_NAMES=[...new Set([...BIN_CMDS,...SBIN_CMDS,'docker','cd','echo','export','source','newgrp','exit'])].sort();
+function complete(){const v=elCmd.value,pos=elCmd.selectionStart;const left=v.slice(0,pos);const m=/(\S*)$/.exec(left);const word=m[1];const isFirst=!/\S\s/.test(left.trimStart())&&!left.trimStart().includes(' ');
+  let cands=[];let base='';
+  if(isFirst&&!word.includes('/')){cands=CMD_NAMES.filter(c=>c.startsWith(word)&&(c!=='docker'||E.findCmd('docker',E.sh.env.PATH)));}
+  else{const exp=word.startsWith('~')?E.sh.env.HOME+word.slice(1):word;const di=exp.lastIndexOf('/');const dir=di>=0?exp.slice(0,di+1):'';const pre=exp.slice(di+1);base=word.slice(0,word.length-pre.length);
+    const dn=E.walk(E.abs(dir||'.'));if(dn&&dn.type==='d'&&can(dn,E.userOf(E.sh),4))cands=Object.keys(dn.ch).filter(k=>k.startsWith(pre)&&(pre.startsWith('.')||!k.startsWith('.'))).sort().map(k=>{const n=E.walk(E.abs((dir||'./')+k));return k+(n&&n.type==='d'?'/':'');});
+    cands=cands.map(c=>({full:c,pre}));}
+  const names=cands.map(c=>typeof c==='string'?c:c.full);const pre=isFirst&&!word.includes('/')?word:(cands[0]?cands[0].pre:'');
+  if(!names.length)return;
+  if(names.length===1){const add=names[0].slice(pre.length)+(names[0].endsWith('/')?'':' ');elCmd.value=left+add+v.slice(pos);elCmd.selectionStart=elCmd.selectionEnd=pos+add.length;return;}
+  let cp=names[0];for(const n of names)while(!n.startsWith(cp))cp=cp.slice(0,-1);
+  if(cp.length>pre.length){const add=cp.slice(pre.length);elCmd.value=left+add+v.slice(pos);elCmd.selectionStart=elCmd.selectionEnd=pos+add.length;return;}
+  if(Date.now()-lastTab<600){addPromptLine(v);newOutBox();addOut({text:names.join('  ')+'\n'});scrollEnd();}lastTab=Date.now();}
+elCmd.addEventListener('keydown',e=>{
+  if(busy){e.preventDefault();return;}
+  const hist=curBS().log.map(x=>x.cmd).filter(x=>x!=='clear');
+  if(e.key==='Enter'){e.preventDefault();submit(elCmd.value);}
+  else if(e.key==='Tab'){e.preventDefault();complete();}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(!hist.length)return;if(histIdx===-1){draft=elCmd.value;histIdx=hist.length;}histIdx=Math.max(0,histIdx-1);elCmd.value=hist[histIdx];}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(histIdx===-1)return;histIdx++;if(histIdx>=hist.length){histIdx=-1;elCmd.value=draft;}else elCmd.value=hist[histIdx];}
+  else if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();addPromptLine(elCmd.value+'^C');elCmd.value='';histIdx=-1;hideError();scrollEnd();}
+  else if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();elLines.innerHTML='';}});
+elCmd.addEventListener('input',()=>{if(!elErr.classList.contains('hidden')&&!elErr.classList.contains('info'))hideError();});
+elTerm.addEventListener('mouseup',()=>{if(String(window.getSelection()))return;if(!NANO.open)elCmd.focus();});
+window.addEventListener('resize',()=>{if(E)E.cols=measureCols();});
+
+// --------------------------------------------------- nano
+let NANO={open:false};
+const elNano=$('nano'),elNta=$('nta'),elNst=$('nstatus'),elNpr=$('nprompt'),elNpl=$('nplabel'),elNpi=$('npin'),elNkeys=$('nkeys');
+const NK={edit:[['^G','Help'],['^O','Write Out'],['^F','Where Is'],['^K','Cut'],['^T','Execute'],['^C','Location'],['^X','Exit'],['^R','Read File'],['^\\','Replace'],['^U','Paste'],['^J','Justify'],['^/','Go To Line']],
+  write:[['^G','Help'],['M-D','DOS Format'],['M-A','Append'],['M-B','Backup File'],['^C','Cancel'],['',''],['^T','Browse'],['M-M','Mac Format'],['M-P','Prepend'],['',''],['',''],['','']],
+  confirm:[[' Y','Yes'],['',''],['',''],['',''],['',''],['',''],[' N','No'],['^C','Cancel'],['',''],['',''],['',''],['','']]};
+function nanoKeys(mode){elNkeys.innerHTML=NK[mode].map(([k,l])=>k?`<div data-k="${esc(k.trim())}"><b>${esc(k)}</b>${esc(l)}</div>`:'<div></div>').join('');
+  elNkeys.querySelectorAll('div[data-k]').forEach(d=>d.onclick=()=>nanoKey(d.dataset.k));}
+function nanoStatus(t){elNst.innerHTML=t?`<span>${esc(t)}</span>`:'';}
+function nanoMod(m){NANO.modified=m;$('nmod').textContent=m?'Modified ':'         ';}
+function openNano(ui,cb){NANO={open:true,ui,cb,modified:false,saved:null,path:ui.abs,mode:'edit'};
+  $('nfile').textContent=ui.display;nanoMod(false);elNta.value=ui.content;elNpr.classList.add('hidden');
+  const nl=ui.content?(ui.content.match(/\n/g)||[]).length+(ui.content.endsWith('\n')?0:1):0;nanoStatus(ui.isNew?'[ New File ]':`[ Read ${nl} line${nl===1?'':'s'} ]`);
+  nanoKeys('edit');elNano.classList.remove('hidden');elNta.focus();elNta.setSelectionRange(0,0);elNta.scrollTop=0;}
+function nanoAskWrite(exiting){NANO.mode=exiting?'write-exit':'write';elNpl.textContent='File Name to Write: ';elNpi.value=NANO.ui.display;elNpr.classList.remove('hidden');nanoStatus('');nanoKeys('write');elNpi.focus();elNpi.setSelectionRange(elNpi.value.length,elNpi.value.length);}
+function nanoBackToEdit(msg){NANO.mode='edit';elNpr.classList.add('hidden');nanoKeys('edit');nanoStatus(msg||'');elNta.focus();}
+function nanoDoWrite(){const name=elNpi.value.trim()||NANO.ui.display;const abs=E.abs(name);let c=elNta.value;if(c&&!c.endsWith('\n'))c+='\n';
+  const r=E.openWrite(abs,false,NANO.ui.user);
+  if(r.error){const ex=NANO.mode==='write-exit';nanoBackToEdit(`[ Error writing ${name}: ${r.error} ]`);if(ex)return;return;}
+  r.write(c);NANO.saved=c;NANO.path=abs;nanoMod(false);const n=(c.match(/\n/g)||[]).length;
+  if(NANO.mode==='write-exit'){closeNano();return;}
+  nanoBackToEdit(`[ Wrote ${n} line${n===1?'':'s'} ]`);}
+function nanoExit(){if(!NANO.modified){closeNano();return;}NANO.mode='confirm';elNpl.textContent='Save modified buffer? ';elNpi.value='';elNpr.classList.remove('hidden');nanoStatus('');nanoKeys('confirm');elNpi.focus();}
+function closeNano(silent){if(!NANO.open)return;const cb=NANO.cb;const res={saved:NANO.saved,path:NANO.path};NANO.open=false;elNano.classList.add('hidden');elNpr.classList.add('hidden');
+  if(!silent&&cb)cb(res);elCmd.focus();}
+function nanoKey(k){k=k.toUpperCase();
+  if(NANO.mode==='edit'){if(k==='^O')nanoAskWrite(false);else if(k==='^X')nanoExit();else nanoStatus('[ Esa función no está disponible en este simulador ]');return;}
+  if(NANO.mode==='confirm'){if(k==='Y'||k==='S')nanoAskWrite(true);else if(k==='N')closeNano();else if(k==='^C')nanoBackToEdit('[ Cancelled ]');return;}
+  if(k==='^C')nanoBackToEdit('[ Cancelled ]');}
+elNta.addEventListener('input',()=>{if(!NANO.modified)nanoMod(true);nanoStatus('');});
+elNano.addEventListener('keydown',e=>{if(!NANO.open)return;const k=e.key.toLowerCase();
+  if(NANO.mode==='edit'){
+    if(e.ctrlKey&&k==='o'){e.preventDefault();nanoAskWrite(false);}
+    else if(e.ctrlKey&&k==='x'){e.preventDefault();nanoExit();}
+    else if(e.ctrlKey&&k==='s'){e.preventDefault();nanoAskWrite(false);}
+    else if(e.ctrlKey&&['g','k','w','t','r','j','u','\\','/','c'].includes(k)){e.preventDefault();nanoStatus('[ Esa función no está disponible en este simulador ]');}
+    else if(e.key==='Tab'){e.preventDefault();const s=elNta.selectionStart;elNta.setRangeText('\t',s,elNta.selectionEnd,'end');nanoMod(true);}
+    return;}
+  if(NANO.mode==='confirm'){e.preventDefault();if(k==='y'||k==='s')nanoAskWrite(true);else if(k==='n')closeNano();else if((e.ctrlKey&&k==='c')||k==='escape')nanoBackToEdit('[ Cancelled ]');return;}
+  if(e.key==='Enter'){e.preventDefault();nanoDoWrite();}else if((e.ctrlKey&&k==='c')||k==='escape'){e.preventDefault();nanoBackToEdit('[ Cancelled ]');}},true);
+
+// --------------------------------------------------- cabecera
+let resetArmed=null;
+$('btnReset').onclick=()=>{const b=$('btnReset');if(busy)return;
+  if(!resetArmed){b.textContent='¿Seguro? Pulsa otra vez';b.classList.add('warn');resetArmed=setTimeout(()=>{resetArmed=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');},3000);return;}
+  clearTimeout(resetArmed);resetArmed=null;b.textContent='Reiniciar bloque';b.classList.remove('warn');
+  state.b[state.cur]=blankBlock();reportProgress.sent=false;enterBlock(state.cur);};
+function transcript(B){const bs=state.b[B.id];if(!bs.t0)return'(bloque sin empezar)\n';
+  const X=new Engine(B,bs);let t='';
+  bs.log.forEach((en,i)=>{if(en.cmd==='clear'){t+=`${X.sh.user}@ubuntu-server:${X.promptPath()}$ clear\n`;return;}
+    t+=`${X.sh.user}@ubuntu-server:${X.promptPath()}$ ${en.cmd}\n`;X.nanoReplayPath=en.nanoPath;const r=X.exec(en.cmd,i,en.t,en.nano===undefined?undefined:en.nano);X.nanoReplayPath=null;
+    t+=r.chunks.map(c=>c.text).join('');
+    if(en.nano!==undefined)t+=en.nano===null?'[nano: salió sin guardar]\n':`[nano: contenido guardado]\n----------------------------------------\n${en.nano}${en.nano.endsWith('\n')?'':'\n'}----------------------------------------\n`;});
+  return t;}
+$('btnDl').onclick=()=>{let t=`REGISTRO DE PRÁCTICA · Docker en Ubuntu Server\nGenerado: ${new Date().toLocaleString('es-ES')}\n(Registro de práctica del simulador; no es la entrega del ejercicio.)\n\n`;
+  BLOCKS.forEach(B=>{const p=progress(B);t+=`${'='.repeat(78)}\nBLOQUE ${B.id} - ${B.name}   (${p.n}/${p.total} pasos)\n${'='.repeat(78)}\n`+transcript(B)+'\n';});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));a.download='registro_practica_docker.txt';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);};
+
+// --------------------------------------------------- pruebas automáticas
+window.__SIM={state(){const B=curB(),bs=curBS(),st=B.steps[bs.step];return{block:B.id,step:bs.step,total:B.steps.length,cmd:st?st.cmd:null,alts:st?st.alts||[]:[],input:null,reading:false,text:st?st.text:'',vars:{...bs.vars},nano:NANO.open,busy};},
+  enter(n){enterBlock(n);},_engine:()=>E,canon:canonTokens};
+
+// --------------------------------------------------- arranque
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();
+  reportProgress();
+  enterBlock(state.cur||1);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador de VirtualBox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;--orange:#E95420;--orange2:#ff7a45;--ok:#2ea043;--err:#c62828;--ui:'Ubuntu',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,'Liberation Mono',monospace;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%}
+body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:var(--ui);font-size:14px;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--orange2);outline-offset:2px}
+/* ── Marco del simulador (igual que la plantilla) ── */
+.top{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);color:#fff;display:grid;place-items:center;flex:none}
+.t1{font-weight:500;font-size:15px}.t2{color:var(--muted);font-size:12.5px;margin-top:2px}
+.tabs{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:10px;background:#29292f;border:1px solid #44444d;border-radius:22px;padding:5px 14px 5px 5px;color:var(--txt);cursor:pointer;font-size:13.5px}
+.tab:hover{border-color:#77777f}
+.tab .num{width:26px;height:26px;border-radius:50%;background:#44444d;color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
+.tab.on{border-color:var(--orange)}.tab.on .num{background:var(--orange)}
+.tab.done .num{background:var(--ok)}.tab.done:not(.on){border-color:var(--ok)}
+.tab .bname{font-weight:500}.tab .prog{font-family:var(--mono);color:var(--muted);font-size:13px}
+@media (min-width:821px) and (max-width:1950px){.tabs.many .tab:not(.on) .bname{display:none}}
+.btns{display:flex;gap:8px}
+.btn{background:transparent;color:var(--txt);border:1px solid #44444d;border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--orange);color:#fff}.btn.arm{background:var(--err);border-color:#ff8a80;color:#fff}.btn[hidden]{display:none}
+.wrap{flex:1;min-height:0;padding:16px;display:flex}
+.frame{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:#000;position:relative}
+#sw{position:absolute;inset:0;overflow:hidden;background:#000}
+@media (min-width:821px){.frame.gopen #sw{right:432px}}
+#stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;color-scheme:light}
+#stage button{color:#1a1a1a}#stage .mbtn.pri{color:#fff}
+/* Guía */
+.guide{position:absolute;top:16px;right:16px;width:400px;max-width:calc(100% - 32px);background:rgba(26,26,31,.97);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:5;max-height:calc(100% - 32px);overflow:auto}
+.g-head{display:flex;align-items:center;gap:8px}.g-blk{font-weight:500;font-size:13px;flex:1;min-width:0}
+.g-min{background:transparent;border:1px solid #44444d;color:var(--muted);border-radius:6px;width:28px;height:24px;cursor:pointer;font-size:14px;line-height:1}.g-min:hover{color:#fff;border-color:var(--orange)}
+.g-meta{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.chip{font-size:12px;padding:2px 9px;border-radius:12px;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}.chip.p3{background:#2c1d3a;color:#d4b0ff;border-color:#4b2c6e}.chip.lb{background:#1d3324;color:#9be3b0;border-color:#2c5a3a}
+.bar{height:4px;background:#2e2e35;border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange);transition:width .25s}
+.g-text{font-size:14px;line-height:1.5;margin:12px 0 0}.g-text p{margin:8px 0 0}
+.g-text code,.obj code,.tools code{font-family:var(--mono);font-size:14.5px;background:#2a2a31;padding:0 4px;border-radius:4px}
+.g-text table{border-collapse:collapse;margin:8px 0 0;font-size:13px;width:100%}.g-text td,.g-text th{border:1px solid #3a3a42;padding:4px 6px;text-align:left;vertical-align:top}.g-text th{background:#26262c;font-weight:500}
+.g-text ul{margin:6px 0 0;padding-left:20px}
+.g-lab{font-size:11.5px;letter-spacing:.06em;color:var(--muted);margin-top:14px;display:flex;align-items:center;gap:8px}
+.g-lab button{margin-left:auto;background:transparent;border:1px solid #44444d;color:#9cc7ff;border-radius:6px;font-size:11.5px;padding:2px 8px;cursor:pointer;letter-spacing:0}.g-lab button:hover{border-color:var(--orange)}
+.g-cmd{font-family:var(--mono);font-size:17px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;margin-top:6px;white-space:pre-wrap;word-break:break-all;color:#fff}.g-cmd .pre{color:#777}
+.g-act{font-size:14.5px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;margin-top:6px;color:#fff;line-height:1.45}.g-act b{color:#ffcfb8;font-weight:500}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}.kn{color:#8fd3ff}
+.objs{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}
+.obj{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;font-size:14px;line-height:1.45;border-radius:6px}
+.obj .ck{width:20px;height:20px;border:1.5px solid #66666f;border-radius:5px;display:grid;place-items:center;font-size:13px;color:#fff;margin-top:1px}
+.obj.ok .ck{background:var(--ok);border-color:var(--ok)}.obj.ok .ot{color:#b8e6c3}.obj.new{animation:pop .8s}
+@keyframes pop{0%{background:rgba(46,160,67,.4)}100%{background:transparent}}
+.obj details{grid-column:2;font-size:13px;color:var(--muted)}.obj summary{cursor:pointer;color:#9cc7ff;font-size:12.5px}
+.tools{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.9}
+.g-next{margin-top:14px;background:var(--ok);color:#fff;border:0;border-radius:7px;padding:8px 14px;font-size:13.5px;cursor:pointer}
+.guide.min .g-text,.guide.min .bar,.guide.min .objs,.guide.min .tools,.guide.min:not(.free) .g-meta{display:none}
+.guide.min .g-lab{margin-top:8px}
+.guide.done{border-color:var(--ok);background:rgba(18,38,24,.97)}.guide.done .bar i{background:var(--ok)}
+.errc{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 13px 16px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.errc[hidden]{display:none}.errc.shake{animation:shake .4s}.errc.info{background:#3a2a14;border-color:#c9822f}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+.errc b.h{display:block;font-size:14.5px}.errc .m{font-size:13.5px;margin-top:4px;line-height:1.45}.errc .m ul{margin:4px 0 0;padding-left:20px}
+.errc .c{font-size:14.5px;background:rgba(0,0,0,.35);border-radius:6px;padding:6px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.errc .c.mono{font-family:var(--mono);font-size:16px}
+.errc .x{position:absolute;top:8px;right:10px;background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}.errc code{font-family:var(--mono)}
+@media (prefers-reduced-motion:reduce){.errc.shake,.obj.new,.hl{animation:none!important}.bar i{transition:none}}
+@media (max-width:820px){
+  body{height:auto;min-height:100%}.top{padding:10px 12px;gap:10px}.brand{width:100%}
+  .tabs{order:2;margin-left:0}.tab .bname{display:none}.btns{order:3;margin-left:auto}
+  .wrap{padding:10px;flex-direction:column}.frame{flex:none}#sw{position:relative;inset:auto;height:calc((100vw - 20px)*.5625);min-height:180px}
+  .guide{position:static;width:auto;max-width:none;max-height:none;margin:10px 10px 0;border-radius:10px}
+  .errc{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+}
+/* Elemento señalado por «Mostrar dónde» */
+.hl{outline:3px dashed #ff7a45!important;outline-offset:2px;animation:hlp 1s ease-in-out infinite;position:relative;z-index:3}
+@keyframes hlp{50%{outline-color:#ffd0b8}}
+
+/* ═══ Pantalla del anfitrión: Windows 11 (guía visual de Windows, cliente) ═══ */
+.win{--w-font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--w-mono:"Cascadia Mono",Consolas,"Courier New",monospace;--w-bg:#f3f3f3;--w-surface:#fff;--w-classic:#f0f0f0;--w-border:#e5e5e5;--w-border2:#d1d1d1;--w-text:#1a1a1a;--w-text2:#5d5d5d;--w-disabled:#a0a0a0;--w-accent:#0067c0;--w-accent-hover:#1975c5;--w-hover:#e5f3ff;--w-select:#cce8ff;--w-select-border:#99d1ff;--w-error:#c42b1c;--w-success:#0f7b0f;font-family:var(--w-font);color:var(--w-text);font-size:16px}
+.desk{position:absolute;inset:0;overflow:hidden}
+.desk.w11{background:radial-gradient(1200px 500px at 30% 120%,rgba(255,255,255,.18),transparent 60%),radial-gradient(900px 400px at 85% -10%,rgba(255,255,255,.15),transparent 60%),linear-gradient(135deg,#4f8ff7,#8e7cf0)}
+.dicons{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;gap:10px}
+.dicon{width:96px;padding:8px 4px;border-radius:4px;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.6);cursor:default;border:1px solid transparent;line-height:1.25;word-break:break-word}
+.dicon:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)}
+.dicon svg{width:48px;height:48px;display:block;margin:0 auto 4px}
+.tbar11{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(238,238,238,.86);backdrop-filter:blur(20px);border-top:1px solid rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;gap:4px}
+.tbi{width:40px;height:40px;border-radius:4px;display:grid;place-items:center;position:relative;cursor:default}
+.tbi:hover{background:rgba(255,255,255,.7)}.tbi svg{width:24px;height:24px}
+.tbi.open::after{content:"";position:absolute;bottom:2px;width:6px;height:3px;border-radius:2px;background:#8a8a8a}
+.tbi.act::after{width:16px;background:var(--w-accent)}
+.tray{position:absolute;right:12px;top:0;bottom:0;display:flex;align-items:center;gap:14px;font-size:12px;color:#1a1a1a}
+.tray .clk{text-align:right;line-height:1.3}
+/* Ventanas del anfitrión Windows */
+.ww{position:absolute;background:var(--w-surface);border:1px solid var(--w-border2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden}
+.ww.inact .wtt{color:#8a8a8a}
+.wtb{height:34px;display:flex;align-items:center;flex:none;background:#f3f3f3;user-select:none}
+.wtb .wic{width:18px;height:18px;margin:0 8px 0 10px;flex:none}.wic svg{width:100%;height:100%;display:block}.wtt{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbtn{width:46px;height:34px;border:0;background:transparent;font-size:14px;color:#1a1a1a;cursor:default;font-family:inherit}
+.wbtn:hover{background:#e5e5e5}.wbtn.x:hover{background:#c42b1c;color:#fff}
+.wbody{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+/* Controles clásicos (asistente de instalación, diálogos) */
+.cbtn{height:30px;min-width:88px;padding:0 14px;background:#fdfdfd;border:1px solid #d0d0d0;border-radius:4px;font-size:15px;color:#1a1a1a;cursor:default;font-family:inherit}
+.cbtn:hover{background:#e5f1fb;border-color:#0078d4}.cbtn.def{border:2px solid var(--w-accent)}.cbtn[disabled]{color:#a0a0a0;background:#f5f5f5;border-color:#e0e0e0}
+.mbtn{height:32px;padding:0 18px;border-radius:4px;border:1px solid #d0d0d0;background:#fbfbfb;font-size:15px;font-family:inherit;cursor:default}
+.mbtn.pri{background:var(--w-accent);border-color:var(--w-accent);color:#fff}.mbtn.pri:hover{background:var(--w-accent-hover)}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.25);z-index:20;display:grid;place-items:center}
+.shade.uac{background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+
+/* ═══ Pantalla del anfitrión: Ubuntu (guía visual de Ubuntu §4 y §2) ═══ */
+.ubu{font-family:var(--ui);color:#eee}
+.desk.u24{background:radial-gradient(1400px 900px at 70% 110%,#E95420 0%,#77216f 45%,#2c001e 100%)}
+.utop{position:absolute;left:0;right:0;top:0;height:28px;background:#0f0f12;display:flex;align-items:center;justify-content:center;font-size:14px;color:#eee}
+.utop .act{position:absolute;left:14px;font-weight:500}.utop .pw{position:absolute;right:14px}
+.udock{position:absolute;left:0;top:28px;bottom:0;width:64px;background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;padding-top:10px;gap:8px}
+.udi{width:48px;height:48px;border-radius:10px;display:grid;place-items:center;position:relative;cursor:default}
+.udi:hover{background:rgba(255,255,255,.12)}.udi svg{width:36px;height:36px}
+.udi.open::before{content:"";position:absolute;left:-6px;width:5px;height:5px;border-radius:50%;background:var(--orange)}
+.uw{position:absolute;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden;display:flex;flex-direction:column;background:#0c0c0c}
+.uwt{height:36px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:14px;flex:none;user-select:none}
+.uwt .dots{position:absolute;right:12px;display:flex;gap:8px}.uwt .dots i{width:16px;height:16px;border-radius:50%;background:#4a4a4a;display:block}.uwt .dots i.c{background:var(--orange);cursor:default}
+.term{flex:1;min-height:0;overflow:auto;padding:12px 14px 18px;font-family:var(--mono);font-size:17px;line-height:1.28;color:#d3d7cf;cursor:text}
+.term .l{white-space:pre-wrap;word-break:break-all;min-height:1.28em}
+.p-u{color:#4ec931;font-weight:700}.p-d{color:#4a90f0;font-weight:700}
+.tin{display:flex;align-items:baseline;white-space:pre}
+.tin input{flex:1;min-width:4ch;background:transparent;border:0;outline:0;padding:0;margin:0;color:#d3d7cf;font:inherit;caret-color:#d3d7cf}
+.tin input.pw{color:transparent;caret-color:#d3d7cf}
+</style>
+<style>
+/* ═══ VirtualBox (imitación propia: sin logotipos oficiales) ═══ */
+.vb{flex:1;min-height:0;display:flex;flex-direction:column;background:#f6f6f6;font-size:15px;color:#1a1a1a}
+.mbar{height:28px;display:flex;align-items:center;background:#fff;border-bottom:1px solid #e3e3e3;flex:none;position:relative;font-size:14.5px}
+.mbar .mt{padding:3px 10px;border-radius:3px;cursor:default}.mbar .mt:hover,.mbar .mt.on{background:#e5f3ff}
+.menu{position:absolute;background:#fff;border:1px solid #c8c8c8;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px 0;z-index:30;min-width:260px;font-size:14.5px}
+.mi{display:flex;align-items:center;gap:10px;padding:6px 26px 6px 12px;cursor:default;white-space:nowrap}
+.mi:hover{background:#e5f3ff}.mi .k{margin-left:auto;padding-left:30px;color:#777;font-size:13px}.mi.dis{color:#a0a0a0}.mi.dis:hover{background:transparent}
+.mi svg{width:18px;height:18px;flex:none}.mi .sp{width:18px;flex:none}
+.msep{height:1px;background:#e3e3e3;margin:4px 0}
+.vbmain{flex:1;min-height:0;display:flex}
+.vbs{width:84px;background:#eceef2;border-right:1px solid #dcdde1;display:flex;flex-direction:column;align-items:stretch;padding:8px 6px;gap:4px;flex:none}
+.gt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:6px;font-size:12px;color:#333;cursor:default;text-align:center}
+.gt:hover{background:#dfe3ea}.gt.on{background:#d3def0;color:#0b3d91}.gt svg{width:28px;height:28px}
+.vbl{width:310px;background:#fff;border-right:1px solid #dcdde1;flex:none;overflow:auto;padding:6px}
+.vmi{display:flex;align-items:center;gap:10px;padding:8px;border-radius:5px;cursor:default;border:1px solid transparent}
+.vmi:hover{background:#f0f6fd}.vmi.sel{background:#d9e8fb;border-color:#a9c8f0}
+.vmi svg.os{width:40px;height:40px;flex:none}.vmi .n{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vmi .s{font-size:13px;color:#555;display:flex;align-items:center;gap:5px;margin-top:2px}.vmi .s i{width:9px;height:9px;border-radius:50%;display:inline-block;background:#d33}
+.vmi .s i.run{background:#2a9d3a}.vmi .s i.sav{background:#c58a00}
+.vbr{flex:1;min-width:0;display:flex;flex-direction:column}
+.vbtool{height:68px;display:flex;align-items:stretch;gap:2px;padding:4px 8px;background:#fafafa;border-bottom:1px solid #e3e3e3;flex:none}
+.tbb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px;padding:0 8px;border-radius:5px;font-size:13px;color:#222;cursor:default}
+.tbb:hover{background:#e8eef7}.tbb svg{width:30px;height:30px}.tbb.dis{opacity:.4}.tbb.dis:hover{background:transparent}
+.vbtabs{display:flex;gap:2px;padding:6px 10px 0;background:#f6f6f6;flex:none;font-size:14px}
+.vbtabs span{padding:6px 14px;border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;cursor:default;color:#444}
+.vbtabs span.on{background:#fff;border-color:#dcdde1;color:#111}
+.vbdet{flex:1;min-height:0;overflow:auto;padding:12px;background:#fff;border-top:1px solid #dcdde1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+.dc{border:1px solid #dcdde1;border-radius:6px;background:#fff;overflow:hidden}
+.dc h4{margin:0;font-size:14px;font-weight:600;padding:6px 10px;background:#f1f4f8;display:flex;align-items:center;gap:8px;color:#1c3f7a}
+.dc h4 svg{width:18px;height:18px}
+.dr{display:grid;grid-template-columns:150px 1fr;gap:2px 10px;padding:3px 10px;font-size:13.5px}.dr:first-of-type{padding-top:7px}.dr:last-child{padding-bottom:8px}
+.dr b{font-weight:400;color:#555}.dr span{word-break:break-word}
+.dc.wide{grid-column:1/-1}
+.home{flex:1;padding:40px 46px;background:#fff;border-top:1px solid #dcdde1;overflow:auto}
+.home h2{font-weight:400;font-size:26px;margin:0 0 8px}.home p{color:#444;line-height:1.5;max-width:780px;margin:6px 0}
+.home .acts{display:flex;gap:14px;margin-top:22px}
+.hcard{width:210px;border:1px solid #dcdde1;border-radius:8px;padding:14px;display:flex;gap:10px;align-items:center;cursor:default;font-size:14.5px}
+.hcard:hover{background:#f0f6fd;border-color:#a9c8f0}.hcard svg{width:30px;height:30px;flex:none}
+/* Diálogos de VirtualBox (estilo Qt) */
+.qd{position:absolute;background:#f0f0f0;border:1px solid #9a9a9a;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;border-radius:8px;overflow:hidden;font-size:15px;z-index:25}
+.qd .wtb{background:#fff}
+.qbody{flex:1;min-height:0;padding:16px 20px;overflow:auto;position:relative}
+.qfoot{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid #dadada;background:#f0f0f0;flex:none}
+.qfoot .lft{margin-right:auto;display:flex;gap:8px}
+.qh{font-size:20px;font-weight:400;margin:0 0 6px}.qp{color:#333;line-height:1.45;margin:0 0 12px;font-size:14.5px}
+.grp{border:1px solid #cfcfcf;border-radius:5px;padding:12px 12px 8px;margin:6px 0 12px;position:relative;background:#f7f7f7}
+.grp>.gl{position:absolute;top:-10px;left:10px;background:#f0f0f0;padding:0 6px;font-size:13.5px;color:#333}
+.fr{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:8px;margin:0 0 9px}
+.fr>label{color:#222}
+.qi{height:28px;border:1px solid #adadad;background:#fff;padding:0 7px;font-size:14.5px;font-family:inherit;color:#111;width:100%;border-radius:2px}
+.qi:focus{outline:0;border-color:#0078d4;box-shadow:0 0 0 1px #0078d4}.qi[disabled]{background:#eee;color:#888}
+select.qi{padding:0 4px}
+textarea.qi{height:120px;padding:6px 7px;resize:none;line-height:1.4}
+.qrow{display:flex;gap:6px;align-items:center}
+.ibtn{width:30px;height:28px;border:1px solid #adadad;background:#fdfdfd;border-radius:3px;display:grid;place-items:center;cursor:default;flex:none}
+.ibtn:hover{background:#e5f1fb;border-color:#0078d4}.ibtn svg{width:18px;height:18px}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:default}.chk input{width:16px;height:16px;margin:0}
+.sld{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center}
+.sld input[type=range]{width:100%;height:22px;margin:0}
+.zone{height:6px;border-radius:3px;margin-top:2px}
+.sld .ends{display:flex;justify-content:space-between;font-size:12px;color:#666;grid-column:1}
+.qnote{font-size:13px;color:#555;margin:2px 0 8px;line-height:1.4}
+.qwarn{font-size:13.5px;color:#7a4b00;background:#fff4ce;border:1px solid #f0d58a;border-radius:4px;padding:6px 9px;margin:6px 0}
+.steps{width:200px;border-right:1px solid #dadada;padding:16px 10px;background:#f7f7f7;flex:none;font-size:14px}
+.steps div{padding:7px 10px;border-radius:4px;color:#888;margin-bottom:2px}.steps div.on{background:#d9e8fb;color:#0b3d91;font-weight:600}.steps div.ok{color:#333}
+.qtable{width:100%;border-collapse:collapse;background:#fff;border:1px solid #cfcfcf;font-size:14px}
+.qtable td,.qtable th{padding:5px 8px;border-bottom:1px solid #eee;text-align:left;vertical-align:middle}
+.qtable th{background:#f3f3f3;font-weight:500;border-bottom:1px solid #d6d6d6}
+.qtable tr.sel td{background:#d9e8fb}.qtable tr.click:hover td{background:#eef5fd}
+.qtable td.ed{cursor:text}.qtable td.ed:hover{outline:1px dashed #0078d4}
+.qtable td svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.prog{height:16px;border:1px solid #bcbcbc;background:#e6e6e6;border-radius:2px;overflow:hidden}.prog i{display:block;height:100%;background:#06b025;width:0;animation:fill var(--d,1.6s) linear forwards}
+@keyframes fill{to{width:100%}}
+/* Configuración de la máquina */
+.sdl{width:200px;border-right:1px solid #d6d6d6;background:#fff;padding:6px;flex:none;overflow:auto}
+.sdi{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:4px;cursor:default;font-size:14.5px}
+.sdi:hover{background:#eef5fd}.sdi.on{background:#d9e8fb}.sdi svg{width:22px;height:22px;flex:none}
+.sdp{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 18px;overflow:auto}
+.sdp h3{font-size:19px;font-weight:400;margin:0 0 10px}
+.qtabs{display:flex;gap:2px;border-bottom:1px solid #cfcfcf;margin-bottom:12px}
+.qtabs span{padding:6px 14px;border:1px solid transparent;border-bottom:0;border-radius:4px 4px 0 0;cursor:default;font-size:14px;color:#333;margin-bottom:-1px}
+.qtabs span.on{background:#f7f7f7;border-color:#cfcfcf}
+.stree{border:1px solid #cfcfcf;background:#fff;height:300px;overflow:auto;font-size:14px;padding:4px}
+.stree div{padding:4px 6px;border-radius:3px;display:flex;align-items:center;gap:7px;cursor:default}
+.stree div.c{font-weight:600}.stree div.d{padding-left:28px}.stree div.sel{background:#d9e8fb}.stree div:hover{background:#eef5fd}
+.stree svg{width:16px;height:16px;flex:none}
+.stbar{display:flex;gap:4px;padding:4px 0}
+/* Selector de archivos */
+.fdlist{border:1px solid #cfcfcf;background:#fff;height:250px;overflow:auto}
+.fdi{display:grid;grid-template-columns:24px 1fr 110px 90px;gap:8px;align-items:center;padding:5px 8px;font-size:14px;cursor:default}
+.fdi:hover{background:#e5f3ff}.fdi.sel{background:#cce8ff}.fdi svg{width:20px;height:20px}.fdi span:nth-child(n+3){color:#666;font-size:13px}
+.fdpath{display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:8px;color:#333}
+/* Ventana de la máquina virtual */
+.vmw .vmbar{height:26px;display:flex;align-items:center;background:#f3f3f3;border-bottom:1px solid #ddd;font-size:14px;flex:none;position:relative}
+.vmw .vmbar .mt{padding:2px 9px;cursor:default;border-radius:3px}.vmw .vmbar .mt:hover,.vmw .vmbar .mt.on{background:#e5f3ff}
+.vmscr{flex:1;min-height:0;background:#000;position:relative;overflow:hidden;cursor:text}
+.vmscr.cap{box-shadow:inset 0 0 0 2px #2a7bd6}
+.vmsb{height:28px;display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:0 10px;background:#f3f3f3;border-top:1px solid #ddd;font-size:12.5px;color:#333;flex:none}
+.vmsb svg{width:18px;height:18px;opacity:.75}.vmsb .hk{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:3px;cursor:default}
+.vmsb .hk.cap{background:#d9e8fb;color:#0b3d91}.vmsb .hk:hover{background:#e5e5e5}
+/* Consola del invitado (tty de Linux) */
+.con{position:absolute;inset:0;padding:10px 12px;font-family:var(--mono);font-size:18px;line-height:1.22;color:#c8c8c8;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.con .l{min-height:1.22em}.con .tin input{color:#c8c8c8;caret-color:#c8c8c8}.con .tin input.pw{color:transparent}
+.con .ok{color:#3fbf3f}
+/* GRUB */
+.grub{position:absolute;inset:0;background:#000;color:#aaa;font-family:var(--mono);font-size:18px;padding:40px 60px}
+.grub .box{border:1px solid #aaa;padding:10px 0;margin:16px 0;min-height:300px}
+.grub .e{padding:1px 14px;cursor:default}.grub .e.on{background:#aaa;color:#000}
+/* Instalador de Ubuntu Server (texto) */
+.sq{position:absolute;inset:0;background:#000;color:#e6e6e6;font-family:var(--mono);font-size:17px;display:flex;flex-direction:column}
+.sq .hd{background:#3c3c3c;color:#fff;padding:3px 0;text-align:center;flex:none}
+.sq .hd b{color:#ff8c5a;font-weight:400}
+.sq .bd{flex:1;min-height:0;padding:16px 70px;overflow:auto;white-space:pre-wrap;line-height:1.3}
+.sq .ft{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 18px}
+.sq .b{display:inline-block;padding:0 6px;cursor:default;border:0;background:transparent;color:#e6e6e6;font:inherit}
+.sq .b:hover,.sq .b.f{background:#e6e6e6;color:#000}.sq .b.go{background:#3fae3f;color:#000}
+.sq .opt{padding:0 8px;cursor:default;display:block}.sq .opt.on{background:#E95420;color:#fff}.sq .opt:hover{outline:1px solid #888}
+.sq .fld{display:grid;grid-template-columns:330px 420px;gap:6px 14px;align-items:center;margin:4px 0}
+.sq .fld label{text-align:right;color:#cfcfcf}.sq .fld input{background:#2b2b2b;border:0;border-bottom:1px solid #888;color:#fff;font:inherit;padding:2px 6px;outline:0}
+.sq .fld input:focus{border-bottom-color:#ff8c5a;background:#333}
+.sq .dim{color:#9a9a9a}.sq .warn{color:#ffb86b}
+.sq .pb{width:520px;height:14px;border:1px solid #888;margin:12px auto}.sq .pb i{display:block;height:100%;background:#E95420;width:0;animation:fill var(--d,2.4s) linear forwards}
+/* Arranque de Windows desde la ISO */
+.wboot{position:absolute;inset:0;background:#000;color:#ddd;display:grid;place-items:center;font-family:"Segoe UI",system-ui,sans-serif;font-size:18px;text-align:center}
+.wsetup{position:absolute;inset:0;background:linear-gradient(135deg,#1b4f9c,#3a7bd5);display:grid;place-items:center;font-family:"Segoe UI",system-ui,sans-serif}
+.wsetup .card{width:640px;background:#fff;border-radius:8px;padding:26px 30px;color:#1a1a1a;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.vmoff{position:absolute;inset:0;display:grid;place-items:center;color:#666;font-family:var(--mono);font-size:16px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><rect x="7" y="7.5" width="10" height="5" rx="1" fill="#fff" stroke="none" opacity=".85"/><path d="M8 20h8M12 16v4"/></svg></div><div><div class="t1" id="t1"></div><div class="t2">Simulador de VirtualBox · máquinas virtuales</div></div></div>
+  <nav class="tabs" id="tabs" aria-label="Bloques"></nav>
+  <div class="btns"><button class="btn" id="bReset" type="button">Reiniciar bloque</button><button class="btn" id="bDown" type="button" hidden>Descargar registro</button></div>
+</header>
+<main class="wrap">
+  <section class="frame" id="frame" aria-label="Pantalla del equipo">
+    <div id="sw"><div id="stage"></div></div>
+    <aside class="guide" id="guide" aria-live="polite"></aside>
+    <div class="errc" id="err" role="alert" hidden></div>
+  </section>
+</main>
+<script>
+(function(){
+'use strict';
+/* ═══ MAPA DEL CÓDIGO ═══ Busca la marca (§NOMBRE) para saltar a cada parte. En una actividad nueva solo cambia §ACTIVIDAD.
+ §UTIL       Utilidades, iconos SVG propios (I) y ayudas para escribir pasos: S(), P().
+ §ACTIVIDAD  ACT, STORE y BLOCKS (bloques guiados y libres).
+ §MUNDO      Estado del equipo simulado (W): anfitrión, VirtualBox, máquinas, ventanas y diálogos. mkWorld() y setups.
+ §INVITADO   Consola del invitado (tty), instalador de Ubuntu Server y terminal del anfitrión Ubuntu.
+ §ACCIONES   perform(id,v): lo que hace cada clic o cada línea. NAV: acciones que no rompen un paso guiado.
+ §PANTALLA   Dibujo: escritorios (Windows 11 / Ubuntu), Administrador de VirtualBox, diálogos y ventana de la máquina.
+ §GUIA       Panel de la guía, «Mostrar dónde» y tarjeta de error.
+ §MOTOR      Pasos guiados, objetivos libres, registro y reconstrucción.
+ §ESTADO     Persistencia y actividadRealizada(), la marca que usa el paquete SCORM (no tocar).
+ §UI         Pestañas, botones, teclado, escalado de la pantalla, descarga, window.__SIM y arranque.
+*/
+
+/* ═══ §UTIL ═══ */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const gb=n=>(Math.round(n*100)/100).toFixed(2).replace('.',',')+' GB';
+const mb=n=>n+' MB';
+// S(fase, texto, acción esperada, opciones). Opciones: how (lo que se muestra en «HAZ ESTO»), v (valor esperado),
+// check(v,W) → mensaje de error o null, caps(v,W) → variables que se guardan, cmd (línea que se escribe), alts (otras líneas válidas, RegExp o texto),
+// pw (línea de contraseña: no se ve), after(W) (cambio en el mundo después del paso).
+const S=(phase,text,act,o)=>Object.assign({phase,text,act},o||{});
+// Iconos SVG propios y sencillos (sin logotipos oficiales)
+const I={
+ vbox:'<svg viewBox="0 0 32 32"><rect x="3" y="6" width="26" height="18" rx="3" fill="#2f6fb8"/><rect x="7" y="10" width="18" height="10" rx="1.5" fill="#d8e8fb"/><path d="M11 28h10M16 24v4" stroke="#2f6fb8" stroke-width="2.4"/><path d="M12 13l4 4 4-4" stroke="#2f6fb8" stroke-width="2" fill="none"/></svg>',
+ exe:'<svg viewBox="0 0 48 48"><rect x="8" y="6" width="32" height="36" rx="3" fill="#fff" stroke="#9aa"/><rect x="13" y="12" width="22" height="14" rx="2" fill="#2f6fb8"/><rect x="16" y="15" width="16" height="8" rx="1" fill="#d8e8fb"/><path d="M14 32h20M14 36h14" stroke="#9aa" stroke-width="2"/></svg>',
+ bin:'<svg viewBox="0 0 48 48"><path d="M14 14h20l-2 28H16z" fill="#e8f1fb" stroke="#6b8bb5" stroke-width="2"/><path d="M11 14h26M20 10h8" stroke="#6b8bb5" stroke-width="2.4"/></svg>',
+ start:'<svg viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" rx="2" fill="#0067c0"/><rect x="13" y="2" width="9" height="9" rx="2" fill="#0067c0"/><rect x="2" y="13" width="9" height="9" rx="2" fill="#0067c0"/><rect x="13" y="13" width="9" height="9" rx="2" fill="#0067c0"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>',
+ folder:'<svg viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#f2c94c" stroke="#c99a1e"/></svg>',
+ file:'<svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff" stroke="#888"/><path d="M14 2v5h5" fill="none" stroke="#888"/></svg>',
+ iso:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e9eef5" stroke="#7a8aa0"/><circle cx="12" cy="12" r="2.5" fill="#fff" stroke="#7a8aa0"/></svg>',
+ ova:'<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="#dfe9f7" stroke="#2f6fb8"/><path d="M3 7l9 4 9-4M12 11v10" fill="none" stroke="#2f6fb8"/></svg>',
+ hdd:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="#e3e7ec" stroke="#6b7785"/><circle cx="16.5" cy="15" r="1.4" fill="#2a9d3a"/><path d="M6 9h8" stroke="#6b7785" stroke-width="1.5"/></svg>',
+ hddplus:'<svg viewBox="0 0 24 24"><rect x="2" y="7" width="15" height="12" rx="2" fill="#e3e7ec" stroke="#6b7785"/><circle cx="13" cy="15.5" r="1.2" fill="#2a9d3a"/><circle cx="18" cy="6" r="5" fill="#2a9d3a"/><path d="M18 3.5v5M15.5 6h5" stroke="#fff" stroke-width="1.8"/></svg>',
+ dvd:'<svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2" fill="#e3e7ec" stroke="#6b7785"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="#6b7785"/></svg>',
+ ctrl:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5" fill="#cfd8e3" stroke="#5c6b7c"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3" stroke="#5c6b7c"/></svg>',
+ newvm:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#3d8bfd"/><path d="M16 9v14M9 16h14" stroke="#fff" stroke-width="3"/></svg>',
+ add:'<svg viewBox="0 0 32 32"><rect x="5" y="7" width="18" height="18" rx="2" fill="#f2c94c" stroke="#c99a1e"/><circle cx="23" cy="23" r="7" fill="#2a9d3a"/><path d="M23 19v8M19 23h8" stroke="#fff" stroke-width="2.4"/></svg>',
+ imp:'<svg viewBox="0 0 32 32"><path d="M5 11l11-5 11 5v12l-11 5-11-5z" fill="#dfe9f7" stroke="#2f6fb8" stroke-width="1.6"/><path d="M16 3v14M11 12l5 5 5-5" stroke="#2a9d3a" stroke-width="2.6" fill="none"/></svg>',
+ gear:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="5" fill="none" stroke="#e08a1e" stroke-width="3"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M6.8 6.8l3.5 3.5M21.7 21.7l3.5 3.5M6.8 25.2l3.5-3.5M21.7 10.3l3.5-3.5" stroke="#e08a1e" stroke-width="3"/></svg>',
+ discard:'<svg viewBox="0 0 32 32"><path d="M8 8l16 16M24 8L8 24" stroke="#999" stroke-width="3.4"/></svg>',
+ play:'<svg viewBox="0 0 32 32"><path d="M9 5l18 11L9 27z" fill="#2a9d3a"/></svg>',
+ home:'<svg viewBox="0 0 28 28" fill="none" stroke="#3d5a80" stroke-width="2"><path d="M4 13L14 4l10 9M7 11v12h14V11"/></svg>',
+ machines:'<svg viewBox="0 0 28 28"><rect x="3" y="5" width="22" height="14" rx="2" fill="#2f6fb8"/><rect x="6" y="8" width="16" height="8" fill="#d8e8fb"/><path d="M10 23h8" stroke="#2f6fb8" stroke-width="2"/></svg>',
+ ext:'<svg viewBox="0 0 28 28" fill="none" stroke="#3d5a80" stroke-width="2"><path d="M6 6h7v7H6zM15 15h7v7h-7zM15 6h7v7h-7z"/></svg>',
+ media:'<svg viewBox="0 0 28 28"><rect x="4" y="7" width="20" height="14" rx="2" fill="#e3e7ec" stroke="#3d5a80" stroke-width="1.6"/><circle cx="19" cy="17" r="1.6" fill="#2a9d3a"/></svg>',
+ net:'<svg viewBox="0 0 28 28" fill="none" stroke="#3d5a80" stroke-width="2"><rect x="10" y="3" width="8" height="6" rx="1"/><rect x="3" y="19" width="8" height="6" rx="1"/><rect x="17" y="19" width="8" height="6" rx="1"/><path d="M14 9v5M7 19v-5h14v5"/></svg>',
+ cloud:'<svg viewBox="0 0 28 28" fill="none" stroke="#3d5a80" stroke-width="2"><path d="M8 21h13a5 5 0 0 0 0-10 7 7 0 0 0-13 2 4 4 0 0 0 0 8z"/></svg>',
+ activity:'<svg viewBox="0 0 28 28" fill="none" stroke="#3d5a80" stroke-width="2"><path d="M3 15h5l3-8 5 15 3-7h6"/></svg>',
+ general:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2" fill="#4a90d9"/><rect x="5.5" y="6.5" width="13" height="8" fill="#e5f0fc"/><path d="M9 20h6" stroke="#4a90d9" stroke-width="2"/></svg>',
+ system:'<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="#7a8899"/><rect x="8.5" y="8.5" width="7" height="7" fill="#cfd8e3"/><path d="M8 2v3M12 2v3M16 2v3M8 19v3M12 19v3M16 19v3M2 8h3M2 12h3M2 16h3M19 8h3M19 12h3M19 16h3" stroke="#7a8899" stroke-width="1.5"/></svg>',
+ display:'<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="1.5" fill="#333"/><rect x="4" y="6" width="16" height="9" fill="#6fa8dc"/><path d="M8 21h8M12 17v4" stroke="#333" stroke-width="2"/></svg>',
+ storage:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="#e3e7ec" stroke="#6b7785"/><circle cx="16.5" cy="15" r="1.4" fill="#2a9d3a"/></svg>',
+ audio:'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#7a8899"/><path d="M16 8a5 5 0 0 1 0 8" stroke="#7a8899" stroke-width="2" fill="none"/></svg>',
+ netw:'<svg viewBox="0 0 24 24" fill="none" stroke="#2f6fb8" stroke-width="2"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="8" height="6" rx="1"/><rect x="14" y="16" width="8" height="6" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>',
+ serial:'<svg viewBox="0 0 24 24"><path d="M3 8h18l-3 8H6z" fill="#cfd8e3" stroke="#5c6b7c"/></svg>',
+ usb:'<svg viewBox="0 0 24 24" fill="none" stroke="#5c6b7c" stroke-width="2"><path d="M12 2v16M8 6l4-4 4 4M7 11v3l5 3M17 9v3l-5 3"/><circle cx="12" cy="20" r="2"/></svg>',
+ share:'<svg viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#f2c94c" stroke="#c99a1e"/><path d="M8 14h8M13 11l3 3-3 3" stroke="#7a5a00" stroke-width="1.6" fill="none"/></svg>',
+ ui:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#5c6b7c"/><path d="M3 8h18" stroke="#5c6b7c"/></svg>',
+ desc:'<svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z" fill="#fff" stroke="#6b7785"/><path d="M8 10h8M8 13h8M8 16h5" stroke="#6b7785"/></svg>',
+ osU:'<svg class="os" viewBox="0 0 40 40"><rect x="2" y="5" width="36" height="25" rx="3" fill="#3a3a3a"/><rect x="5" y="8" width="30" height="19" fill="#E95420"/><circle cx="20" cy="17.5" r="5.5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="20" cy="12" r="1.6" fill="#fff"/><circle cx="15.3" cy="20.2" r="1.6" fill="#fff"/><circle cx="24.7" cy="20.2" r="1.6" fill="#fff"/><path d="M14 35h12" stroke="#3a3a3a" stroke-width="2.4"/></svg>',
+ osW:'<svg class="os" viewBox="0 0 40 40"><rect x="2" y="5" width="36" height="25" rx="3" fill="#3a3a3a"/><rect x="5" y="8" width="30" height="19" fill="#2b7cd3"/><rect x="13" y="11" width="6" height="6" fill="#fff"/><rect x="21" y="11" width="6" height="6" fill="#fff"/><rect x="13" y="19" width="6" height="6" fill="#fff"/><rect x="21" y="19" width="6" height="6" fill="#fff"/><path d="M14 35h12" stroke="#3a3a3a" stroke-width="2.4"/></svg>',
+ osO:'<svg class="os" viewBox="0 0 40 40"><rect x="2" y="5" width="36" height="25" rx="3" fill="#3a3a3a"/><rect x="5" y="8" width="30" height="19" fill="#7a8899"/><text x="20" y="22" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif">?</text><path d="M14 35h12" stroke="#3a3a3a" stroke-width="2.4"/></svg>',
+ term:'<svg viewBox="0 0 36 36"><rect x="2" y="4" width="32" height="28" rx="4" fill="#2b2b2b"/><path d="M8 13l5 4-5 4M15 23h9" stroke="#fff" stroke-width="2.4" fill="none"/></svg>',
+ files:'<svg viewBox="0 0 36 36"><path d="M3 9a3 3 0 0 1 3-3h8l3 3h13a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#8a8a8a"/><path d="M3 13h30v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#bdbdbd"/></svg>',
+ web:'<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="#ff7139"/><circle cx="18" cy="18" r="9" fill="#5b2a86"/></svg>',
+ key:'<svg viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>',
+ arrow:'<svg viewBox="0 0 24 24" fill="#333"><path d="M6 3l12 9-5 1 3 7-2 1-3-7-5 4z"/></svg>',
+ shield:'<svg viewBox="0 0 48 48"><path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="#ffb900"/><path d="M24 4v40C15 40 8 32 8 22V10z" fill="#e8a200"/></svg>',
+ info:'<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#2f6fb8"/><path d="M16 14v9M16 9v1" stroke="#fff" stroke-width="3"/></svg>',
+ warn:'<svg viewBox="0 0 32 32"><path d="M16 3l14 26H2z" fill="#ffc83d"/><path d="M16 12v8M16 24v1" stroke="#000" stroke-width="2.6"/></svg>',
+ wifi:'<svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="#1a1a1a"/></svg>',
+ vol:'<svg viewBox="0 0 24 24" fill="#1a1a1a"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg>',
+};
+const osIcon=os=>os==='ubuntu'?I.osU:os==='win11'?I.osW:I.osO;
+
+/* ═══ §ACTIVIDAD ═══ Lo único que se reescribe en cada actividad. */
+const ACT={title:'Máquinas virtuales con VirtualBox',code:'VBOX'};
+const STORE='simVBox_v1';
+const VBVER='7.2.10',VBREV='174163';
+const DEB='virtualbox-7.2_'+VBVER+'-'+VBREV+'~Ubuntu~noble_amd64.deb';
+const EXE='VirtualBox-'+VBVER+'-'+VBREV+'-Win.exe';
+const P_W='En Windows',P_L='En Linux';
+const TBL_DISCO='<table><tr><th>Dinámico (por defecto)</th><th>Fijo («Reservar tamaño completo»)</th></tr><tr><td>Empieza ocupando casi nada y crece según se llena, hasta el tamaño máximo.</td><td>Ocupa todo el tamaño desde el principio.</td></tr><tr><td>Se crea al momento. Ideal para prácticas.</td><td>Tarda en crearse; algo más rápido al usarlo.</td></tr></table>';
+const TBL_RED='<table><tr><th>NAT (por defecto)</th><th>Adaptador puente</th></tr><tr><td>La máquina sale a Internet a través de tu ordenador, como si estuviera detrás de un router propio.</td><td>La máquina se conecta a tu red real como un equipo más.</td></tr><tr><td>IP privada de VirtualBox: <code>10.0.2.15</code>.</td><td>IP de tu red (la da tu router por DHCP), p. ej. <code>192.168.1.x</code>.</td></tr><tr><td>Los demás equipos de la red no la ven.</td><td>Los demás equipos la ven y pueden conectarse a ella.</td></tr></table>';
+
+const BLOCKS=[
+{id:1,name:'Instalar VirtualBox',
+ setup:'install',
+ doneMsg:'Ya sabes instalar VirtualBox en Windows y en Ubuntu. En el bloque 2 vas a abrir tu primera máquina virtual.',
+ steps:[
+  S(P_W,'VirtualBox es gratuito y se descarga de <b>virtualbox.org › Downloads</b> (paquete «Windows hosts»). Antes de instalarlo, comprueba que la virtualización del procesador (<b>Intel VT-x</b> o <b>AMD-V</b>) está activada en la BIOS/UEFI.<p>El instalador ya está en el escritorio: ábrelo.</p>','desk:exe',{how:'Doble clic en <b>'+EXE+'</b>, en el escritorio.'}),
+  S(P_W,'Windows pide permiso porque el programa instala controladores en el sistema.','uac:si',{how:'Pulsa <b>Sí</b>.'}),
+  S(P_W,'Empieza el asistente de instalación.<p>Si antes aparece un aviso de que falta <b>Microsoft Visual C++ 2019 Redistributable</b>, instálalo desde la web de Microsoft (versión x64) y vuelve a abrir el instalador.</p>','ins:next',{how:'Pulsa <b>Siguiente</b>.'}),
+  S(P_W,'Deja todas las funciones marcadas:<ul><li><b>Networking</b>: controladores de red para el modo <b>puente</b> (bloque 4).</li><li><b>USB</b>: para usar memorias USB dentro de las máquinas.</li></ul>','ins:next',{how:'Pulsa <b>Siguiente</b>.'}),
+  S(P_W,'Aviso de interfaces de red: al instalar los controladores de red, tu conexión se cortará unos segundos.','ins:si',{how:'Pulsa <b>Sí</b>.'}),
+  S(P_W,'Faltan <b>Python Core</b> y <b>win32api</b>: solo sirven para programar VirtualBox con Python. No los necesitas.','ins:si',{how:'Pulsa <b>Sí</b>.'}),
+  S(P_W,'Todo listo para instalar.','ins:install',{how:'Pulsa <b>Instalar</b>.'}),
+  S(P_W,'Windows pregunta si quieres instalar los controladores de Oracle. Acéptalo: sin ellos, VirtualBox no funciona bien.','drv:ok',{how:'Pulsa <b>Instalar</b> en «Seguridad de Windows».'}),
+  S(P_W,'Instalación terminada. Con la casilla marcada, VirtualBox se abre al terminar.','ins:finish',{how:'Pulsa <b>Finalizar</b>.'}),
+  S(P_W,'Esta es la ventana principal de VirtualBox, el <b>Administrador</b>. Está vacía porque aún no hay máquinas.<p>En Windows ya está. Ahora toca Linux: cierra la ventana.</p>','mgr:close',{how:'Cierra el Administrador con <b>✕</b>.',after:W=>{W.host='ubu';W.wins=[];W.dl=[]}}),
+  S(P_L,'Ahora estás en un equipo con <b>Ubuntu 24.04</b>. En Linux, VirtualBox se instala desde la terminal.','dock:term',{how:'Abre la <b>Terminal</b> desde el dock de la izquierda.'}),
+  S(P_L,'Actualiza la lista de paquetes. <code>sudo</code> te pediría tu contraseña (al escribirla no se ve nada); en el simulador no hace falta.','ht:line',{cmd:'sudo apt update'}),
+  S(P_L,'VirtualBox compila sus módulos del núcleo (<code>vboxdrv</code>) en tu equipo. Para eso necesita <code>gcc</code>, <code>make</code> y las cabeceras del núcleo que usas (<code>uname -r</code> dice cuál es).','ht:line',{cmd:'sudo apt install -y build-essential linux-headers-$(uname -r)'}),
+  S(P_L,'En <b>virtualbox.org › Linux distributions</b> se descarga el paquete <code>.deb</code> de tu versión de Ubuntu (24.04 «noble»). Ya lo tienes en <code>Descargas</code>: compruébalo.','ht:line',{cmd:'ls Descargas'}),
+  S(P_L,'Instálalo con <code>apt</code>, que instala también lo que necesita. Escribe <code>./Descargas/v</code> y pulsa <b>Tab</b> para completar el nombre.<p>Otra opción es <code>sudo apt install virtualbox</code>, desde los repositorios de Ubuntu (suele ser una versión más antigua).</p>','ht:line',{cmd:'sudo apt install ./Descargas/'+DEB,alts:[/^sudo apt (-y )?install (-y )?\.\/Descargas\/virtualbox-7\.2_\*\.deb$/,'sudo apt install -y ./Descargas/'+DEB]}),
+  S(P_L,'El paquete ha creado el grupo <code>vboxusers</code>. Añade tu usuario para poder usar USB en las máquinas. El cambio se aplica al volver a iniciar sesión.','ht:line',{cmd:'sudo usermod -aG vboxusers $USER',alts:['sudo usermod -aG vboxusers alumno','sudo usermod -a -G vboxusers $USER','sudo usermod -a -G vboxusers alumno']}),
+  S(P_L,'Abre VirtualBox.<p>Si tu equipo tiene <b>Secure Boot</b> activado, los módulos del núcleo deben ir firmados: si no, las máquinas no arrancan. Ubuntu te guía para firmarlos con una clave (MOK) al instalar.</p>','ht:line',{cmd:'virtualbox'}),
+ ]},
+{id:2,name:'Máquina desde un OVA',
+ setup:'mgrEmpty',
+ doneMsg:'Ya sabes importar un OVA, arrancar la máquina, usarla y apagarla bien.',
+ steps:[
+  S('Importar','Un <b>OVA</b> (<i>Open Virtual Appliance</i>) es una máquina virtual ya hecha, empaquetada en un único archivo. Lleva dentro:<ul><li>la descripción de la máquina (<code>.ovf</code>): RAM, procesadores, red…</li><li>sus discos (<code>.vmdk</code>);</li><li>un manifiesto (<code>.mf</code>) para comprobar que no está dañado.</li></ul><p>Sirve para pasar máquinas de un equipo a otro sin instalar nada.</p>','imp:open',{how:'<b>Archivo › Importar servicio virtualizado…</b> (o el botón <b>Importar</b>).'}),
+  S('Importar','Elige el archivo que vas a importar.','imp:browse',{how:'Pulsa el icono de la <b>carpeta</b> junto a «Archivo».'}),
+  S('Importar','Está en tu carpeta Descargas.','fd:open',{how:'Selecciona <b>ubuntu-server-24.04.ova</b> y pulsa <b>Abrir</b>.',check:(v,W)=>{const d=top(W);return d.sel!=='ubuntu-server-24.04.ova'?'Selecciona el archivo <b>ubuntu-server-24.04.ova</b> (el que acaba en <code>.ova</code>).':null}}),
+  S('Importar','El archivo ya está elegido.','imp:next',{how:'Pulsa <b>Siguiente</b>.'}),
+  S('Importar','Aquí ves lo que trae el OVA. Puedes cambiar cualquier valor antes de importar.','imp:name',{how:'Doble clic en el valor de <b>Nombre</b>, escribe uno propio (por ejemplo, <code>SRV-tunombre</code>) y pulsa <b>Enter</b>.',check:v=>badName(v),caps:v=>({vm:v})}),
+  S('Importar','<b>Política de dirección MAC</b>: cada tarjeta de red tiene una MAC. Si varios compañeros importáis el mismo OVA y lo conectáis en modo puente a la misma red, habría MAC repetidas.','imp:mac',{v:'all',how:'En «Política de dirección MAC», elige <b>Generar nuevas direcciones MAC para todos los adaptadores de red</b>.'}),
+  S('Importar','VirtualBox copiará el disco a su carpeta de máquinas (<code>VirtualBox VMs</code>).','imp:finish',{how:'Pulsa <b>Terminar</b>.'}),
+  S('Usar la máquina','La máquina aparece en la lista, <b>apagada</b>.','vm:start',{how:'Pulsa <b>Iniciar</b> (o doble clic en la máquina).'}),
+  S('Usar la máquina','Se abre la ventana de la máquina: es su monitor. Para que tu teclado y tu ratón vayan a la máquina, tienen que quedar <b>capturados</b>.','vmscr:focus',{how:'Haz clic <b>dentro de la pantalla negra</b> de la máquina.'}),
+  S('Usar la máquina','Inicia sesión en Ubuntu Server. El usuario de este OVA es <code>alumno</code>.','vm:line',{cmd:'alumno'}),
+  S('Usar la máquina','Ahora la contraseña: también es <code>alumno</code>. En Linux no se ve nada mientras la escribes.','vm:line',{cmd:'alumno',pw:true}),
+  S('Usar la máquina','Ya estás dentro. Mira su red: la tarjeta <code>enp0s3</code> tiene la IP <code>10.0.2.15</code>, que le da el <b>NAT</b> de VirtualBox.','vm:line',{cmd:'ip a'}),
+  S('Usar la máquina','Para devolver el teclado y el ratón a tu ordenador se pulsa la <b>tecla anfitrión</b>, que por defecto es el <b>Ctrl derecho</b>.','vm:release',{how:'Pulsa <b>Ctrl derecho</b> (o el indicador «Ctrl derecho» de la barra inferior de la máquina).'}),
+  S('Usar la máquina','Apaga la máquina de forma ordenada con <b>ACPI apagado</b>: es como pulsar el botón de encendido y el sistema se cierra bien (dentro también vale <code>sudo poweroff</code>).<p>Si cierras la ventana con ✕, VirtualBox pregunta qué hacer:</p><ul><li><b>Guardar el estado</b>: la deja en pausa en el disco y sigue donde estaba.</li><li><b>Enviar señal de apagado</b>: lo mismo que ACPI.</li><li><b>Apagar la máquina</b>: como quitar el enchufe; puede perder datos.</li></ul>','vmm:acpi',{how:'En la ventana de la máquina: <b>Máquina › ACPI apagado</b>.'}),
+ ]},
+{id:3,name:'Máquina nueva con una ISO',
+ setup:'mgrOne',
+ doneMsg:'Has creado una máquina desde cero e instalado Ubuntu Server desde la ISO.',
+ steps:[
+  S('Crear la máquina','Una <b>ISO</b> es la imagen de un DVD de instalación. Vas a crear una máquina vacía (sin sistema) y a arrancarla desde la ISO para instalar Ubuntu Server.','vm:new',{how:'<b>Máquina › Nueva…</b> (o el botón <b>Nueva</b>).'}),
+  S('Crear la máquina','VirtualBox crea con el nombre una carpeta en <code>VirtualBox VMs</code> con los archivos de la máquina.','wz:name',{how:'Escribe el <b>Nombre</b> (por ejemplo, <code>Ubuntu-ISO</code>) y pulsa <b>Enter</b> o <b>Tab</b>.',check:v=>badName(v)||dupName(v),caps:v=>({vm3:v})}),
+  S('Crear la máquina','Elige la ISO de Ubuntu Server. VirtualBox reconoce el sistema y rellena solo <b>Tipo</b>, <b>Subtipo</b> y <b>Versión</b>.','fd:open',{how:'Pulsa la <b>carpeta</b> de «Imagen ISO», selecciona <b>ubuntu-24.04.1-live-server-amd64.iso</b> y pulsa <b>Abrir</b>.',check:(v,W)=>{const d=top(W);return d.k!=='fd'||d.sel!=='ubuntu-24.04.1-live-server-amd64.iso'?'Selecciona la ISO de Ubuntu Server: <b>ubuntu-24.04.1-live-server-amd64.iso</b>.':null}}),
+  S('Crear la máquina','Con la <b>instalación desatendida</b>, VirtualBox instala el sistema solo. Aquí lo vas a instalar tú para ver cada paso.','wz:unatt',{v:false,how:'Desmarca <b>Instalación desatendida</b>.'}),
+  S('Crear la máquina','Nombre, ISO y sistema listos.','wz:next',{how:'Pulsa <b>Siguiente</b>.'}),
+  S('Crear la máquina','<b>Memoria base</b> es la RAM de la máquina. Mientras está encendida, tu ordenador no la puede usar: no salgas de la zona verde. Ubuntu Server va bien con 2048 MB.','wz:ram',{how:'Pon la memoria base en <b>2048 MB</b> (con la barra o escribiendo en la casilla).',check:v=>+v!==2048?'Pon exactamente <b>2048 MB</b>.':null}),
+  S('Crear la máquina','<b>Procesadores</b> son los núcleos virtuales. No asignes más de la mitad de los hilos de tu procesador (este equipo tiene 8).','wz:cpu',{how:'Pon <b>2</b> procesadores.',check:v=>+v!==2?'Pon <b>2</b> procesadores.':null}),
+  S('Crear la máquina','Hardware listo.','wz:next',{how:'Pulsa <b>Siguiente</b>.'}),
+  S('Crear la máquina','Ahora el <b>disco duro virtual</b>: un archivo <code>.vdi</code> que la máquina ve como su disco. Deja «Crear un disco duro virtual ahora».','wz:size',{how:'Pon el tamaño en <b>25 GB</b>.',check:v=>+v!==25?'Pon <b>25 GB</b>.':null}),
+  S('Crear la máquina','El disco puede ser <b>dinámico</b> o <b>fijo</b>:'+TBL_DISCO,'wz:next',{how:'Deja <b>Reservar tamaño completo</b> desmarcada (disco dinámico) y pulsa <b>Siguiente</b>.',check:(v,W)=>top(W).fixed?'Has marcado <b>Reservar tamaño completo</b>: el disco ocuparía ya los 25 GB. Para prácticas, desmárcala (disco dinámico).':null}),
+  S('Crear la máquina','Revisa el resumen.','wz:finish',{how:'Pulsa <b>Terminar</b>.'}),
+  S('Instalar el sistema','La máquina nueva está seleccionada. Su disco está vacío, así que arrancará desde la ISO.','vm:start',{how:'Pulsa <b>Iniciar</b>.'}),
+  S('Instalar el sistema','Menú de arranque de la ISO.','g:boot',{how:'Haz clic dentro de la pantalla y pulsa <b>Enter</b> en <b>Try or Install Ubuntu Server</b> (o haz clic en esa línea).'}),
+  S('Instalar el sistema','Instalador de Ubuntu Server (va en inglés). Se maneja con flechas, Tab y Enter, o con el ratón. Idioma: <b>English</b>.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Teclado: <b>Spanish</b>.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Tipo de instalación: <b>Ubuntu Server</b>.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Red: la tarjeta <code>enp0s3</code> recibe <code>10.0.2.15</code> por DHCP. Es la red <b>NAT</b> de VirtualBox.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Almacenamiento: usar el disco entero. La máquina ve un disco de 25 GB aunque en tu ordenador apenas ocupe: es dinámico.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Resumen de particiones.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Se borrará el disco: el virtual, no el de tu ordenador.','sq:confirm',{how:'Pulsa <b>[ Continue ]</b>.'}),
+  S('Instalar el sistema','Perfil: tu nombre, el nombre del servidor, el usuario y la contraseña. Apunta el usuario y la contraseña: los necesitas para entrar.','sq:done',{how:'Rellena los cinco campos y pulsa <b>[ Done ]</b>.',check:(v,W)=>profErr(curVM(W)),caps:(v,W)=>{const p=curVM(W).sq.prof;return {user:p.user,pass:p.pw}}}),
+  S('Instalar el sistema','OpenSSH sirve para entrar en el servidor desde otro equipo. Ahora no hace falta.','sq:done',{how:'Pulsa <b>[ Done ]</b>.'}),
+  S('Instalar el sistema','Se instala el sistema. Cuando termine, reinicia.','sq:reboot',{how:'Pulsa <b>[ Reboot Now ]</b>.'}),
+  S('Instalar el sistema','Te pide quitar el medio de instalación. Si la ISO sigue puesta, la máquina volvería a arrancar el instalador.','vmd:eject',{how:'En la ventana de la máquina: <b>Dispositivos › Unidades ópticas › Eliminar disco de la unidad virtual</b>.'}),
+  S('Instalar el sistema','Ya no hay ISO en la unidad.','sq:enter',{how:'Pulsa <b>Enter</b> dentro de la máquina (o el botón <b>[ ENTER ]</b>).'}),
+  S('Instalar el sistema','Sistema instalado. Inicia sesión con el usuario que creaste.','vm:line',{cmd:'«user»'}),
+  S('Instalar el sistema','Y su contraseña (no se ve al escribirla).','vm:line',{cmd:'«pass»',pw:true}),
+ ]},
+{id:4,name:'Cambiar la configuración',
+ setup:'mgrOne',
+ doneMsg:'Ya sabes cambiar el nombre, la descripción, la RAM, los procesadores, la red y los discos. Dentro del invitado, el disco nuevo aparece vacío: en Linux como <code>/dev/sdb</code> y en Windows hay que inicializarlo en «Administración de discos».',
+ steps:[
+  S('General y sistema','Para cambiar una máquina tiene que estar <b>apagada</b> (no en estado guardado).','vm:settings',{how:'Con la máquina seleccionada, pulsa <b>Configuración</b>.'}),
+  S('General y sistema','<b>General › Básico</b> tiene el nombre y el tipo de sistema.','set:name',{how:'Cambia el <b>Nombre</b> (por ejemplo, <code>SRV-WEB</code>) y pulsa <b>Tab</b>.',check:v=>badName(v)||(v==='Ubuntu Server 24.04'?'Escribe un nombre distinto del actual.':null),caps:v=>({vm4:v})}),
+  S('General y sistema','La <b>descripción</b> es una nota para ti: aparece en la ventana principal.','set:desc',{how:'Pestaña <b>Descripción</b>: escribe para qué sirve la máquina (por ejemplo, «Servidor web de prácticas») y pulsa fuera del cuadro.',check:v=>String(v).trim()?null:'Escribe algo en la descripción.'}),
+  S('General y sistema','<b>Sistema › Placa base</b>: memoria base y orden de arranque.','set:ram',{how:'Ve a <b>Sistema</b> y sube la <b>Memoria base</b> a <b>4096 MB</b>.',check:v=>+v!==4096?'Pon <b>4096 MB</b>.':null}),
+  S('General y sistema','<b>Sistema › Procesador</b>: los núcleos virtuales.','set:cpu',{how:'Pestaña <b>Procesador</b>: pon <b>4</b> procesadores.',check:v=>+v!==4?'Pon <b>4</b> procesadores.':null}),
+  S('Red','Cada máquina puede tener hasta 4 adaptadores de red. El modo («Conectado a») decide a qué red se conecta:'+TBL_RED,'set:net',{v:'bridged',how:'Ve a <b>Red › Adaptador 1</b> y en «Conectado a» elige <b>Adaptador puente</b>.'}),
+  S('Red','En modo puente hay que elegir la tarjeta física por la que tu ordenador sale a la red. Mejor la de cable: algunas Wi-Fi no funcionan bien en modo puente.','set:netif',{v:'eth',how:'En <b>Nombre</b>, elige la tarjeta <b>Ethernet</b> (Intel… I219-V).'}),
+  S('Discos','<b>Almacenamiento</b>: los discos y la unidad de DVD cuelgan de un <b>controlador</b> (IDE, SATA…).','st:adddisk',{how:'Ve a <b>Almacenamiento</b> y, en la fila <b>Controlador: SATA</b>, pulsa el icono <b>Añade disco duro</b> (disco con +).'}),
+  S('Discos','<b>Añadir</b> usa un disco que ya existe (un <code>.vdi</code> o <code>.vmdk</code>); <b>Crear</b> hace uno nuevo.','hd:create',{how:'Pulsa <b>Crear</b>.'}),
+  S('Discos','Disco nuevo: elige nombre, tamaño, formato (VDI es el de VirtualBox) y si es dinámico o fijo.','hn:finish',{how:'Llámalo <code>datos</code>, pon <b>10 GB</b>, deja VDI y sin reservar el tamaño completo, y pulsa <b>Terminar</b>.',check:(v,W)=>{const d=top(W);return badName(d.name)||(+d.size!==10?'Pon un tamaño de <b>10 GB</b>.':null)},caps:(v,W)=>({disk:top(W).name})}),
+  S('Discos','El disco nuevo está creado, pero aún no está conectado a la máquina.','hd:choose',{how:'Selecciona el disco en «No conectado» y pulsa <b>Elegir</b>.',check:(v,W)=>top(W).sel==null?'Primero selecciona el disco en la lista.':null}),
+  S('Discos','El disco aparece como <b>Puerto SATA 1</b>. Nada se guarda hasta que aceptas: con Cancelar se pierden todos los cambios.','set:ok',{how:'Pulsa <b>Aceptar</b>.'}),
+ ]},
+{id:5,name:'Reto: tu propia máquina',free:true,
+ setup:'mgrOne',
+ intro:'Ahora te toca a ti: crea tu propia máquina virtual. Hazlo desde una <b>ISO</b> (Ubuntu Server o Windows 11) o desde el <b>OVA</b>, como prefieras. Los objetivos se marcan solos al cumplirlos.',
+ tools:['Nueva','Importar','Configuración','Iniciar'],
+ doneMsg:'¡Reto superado! Ahora hazlo en tu ordenador: instala VirtualBox, descarga la ISO de Ubuntu Server de <b>ubuntu.com</b> (o usa el OVA de clase) y crea tu propia máquina virtual.',
+ objs:[
+  {id:'mk',text:'Crea una máquina nueva con una ISO (<b>Nueva</b>) o importa el OVA (<b>Importar</b>).',hint:'<b>Máquina › Nueva…</b> o <b>Archivo › Importar servicio virtualizado…</b>',test:E=>E.mine().length>0},
+  {id:'hw',text:'Dale al menos <b>2048 MB</b> de RAM y <b>2</b> procesadores.',hint:'En el asistente (Hardware) o después, en <b>Configuración › Sistema</b>.',live:true,test:E=>E.mine().some(v=>v.ram>=2048&&v.cpu>=2)},
+  {id:'net',text:'Conecta su red en <b>Adaptador puente</b>.',hint:'<b>Configuración › Red › Adaptador 1 › Conectado a</b>.',live:true,test:E=>E.mine().some(v=>v.net==='bridged')},
+  {id:'desc',text:'Escribe tu nombre en su <b>descripción</b>.',hint:'<b>Configuración › General › Descripción</b>.',live:true,test:E=>E.mine().some(v=>v.desc.trim())},
+  {id:'run',text:'Arráncala.',hint:'Selecciónala y pulsa <b>Iniciar</b>.',test:E=>E.mine().some(v=>v.started)},
+ ]},
+];
+
+/* ═══ §MUNDO ═══ Todo lo que hay en el equipo simulado vive en W. Se reconstruye desde cero (setup + registro) al entrar en un bloque. */
+let W=null;
+const HOST={ram:16384,cpu:8};
+const FILES=[
+ {n:'ubuntu-server-24.04.ova',t:'ova',s:'1,9 GB',ty:'Open Virtualization Format Archive'},
+ {n:'ubuntu-24.04.1-live-server-amd64.iso',t:'iso',s:'2,6 GB',ty:'Archivo de imagen de disco'},
+ {n:'Win11_24H2_Spanish_x64.iso',t:'iso',s:'5,4 GB',ty:'Archivo de imagen de disco'},
+ {n:'disco_extra.vdi',t:'vdi',s:'1,2 GB',ty:'Virtual Disk Image'},
+];
+const NICS={eth:'Intel(R) Ethernet Connection (17) I219-V',wifi:'Intel(R) Wi-Fi 6E AX211 160MHz'};
+const NETS={none:'No conectado',nat:'NAT',natnet:'Red NAT',bridged:'Adaptador puente',intnet:'Red interna',hostonly:'Adaptador solo-anfitrión',generic:'Controlador genérico'};
+const top=w=>(w||W).dl[(w||W).dl.length-1]||null;
+const vmById=id=>W.vms.find(v=>v.id===id);
+const frontWin=()=>W.wins[W.wins.length-1]||null;
+function curVM(){const f=W.wins.slice().reverse().find(x=>x.k==='vm');return f?vmById(f.id):vmById(W.sel)}
+const badName=v=>{v=String(v||'').trim();if(!v)return 'Escribe un nombre.';if(/[\\/:*?"<>|]/.test(v))return 'El nombre no puede llevar <code>\\ / : * ? " &lt; &gt; |</code>.';if(v.length>60)return 'El nombre es demasiado largo.';return null};
+const dupName=v=>W.vms.some(m=>m.name.toLowerCase()===String(v).trim().toLowerCase())?'Ya hay una máquina con ese nombre. Elige otro.':null;
+function newMac(){W.macs=(W.macs||0)+1;return '080027'+((0x3C5A10+W.macs*0x2F1B)&0xFFFFFF).toString(16).toUpperCase().padStart(6,'0')}
+const fmtMac=m=>m.match(/../g).join(':').toLowerCase();
+function mkVM(o){return Object.assign({id:++W.seq,name:'',os:'other',osType:'Other',osVer:'Other/Unknown (64-bit)',ram:1024,cpu:1,efi:false,disks:[],iso:null,net:'nat',netif:'eth',netOn:true,mac:newMac(),desc:'',state:'off',installed:false,started:false,base:false,user:'alumno',pass:'alumno',host:'ubuntu-server',scr:null,con:[],tty:null,sq:null},o)}
+function mkWorld(setup){
+  W={host:'win',seq:0,vbInstalled:true,ubVB:false,wins:[],dl:[],vms:[],sel:null,cap:false,media:[],ht:null,menu:null,macs:0};
+  if(setup==='install'){W.vbInstalled=false;return}
+  W.wins.push({k:'mgr'});
+  if(setup==='mgrOne'){const v=mkVM({name:'Ubuntu Server 24.04',os:'ubuntu',osType:'Linux',osVer:'Ubuntu (64-bit)',ram:2048,cpu:2,installed:true,base:true,mac:'080027A1B2C3',disks:[{name:'Ubuntu Server 24.04-disk001.vdi',size:25,fixed:false}]});W.vms.push(v);W.sel=v.id}
+}
+function openWin(w){W.wins=W.wins.filter(x=>!(x.k===w.k&&(w.k!=='vm'||x.id===w.id)));W.wins.push(w)}
+function closeWin(k,id){W.wins=W.wins.filter(x=>!(x.k===k&&(id==null||x.id===id)));if(k==='vm')W.cap=false}
+function detectOS(file){
+  if(/^ubuntu/.test(file))return {os:'ubuntu',osType:'Linux',osVer:'Ubuntu (64-bit)',ram:1024,cpu:1,efi:false,size:20};
+  if(/^Win11/.test(file))return {os:'win11',osType:'Microsoft Windows',osVer:'Windows 11 (64-bit)',ram:4096,cpu:2,efi:true,size:80};
+  return {os:'other',osType:'Other',osVer:'Other/Unknown (64-bit)',ram:1024,cpu:1,efi:false,size:20};
+}
+const guestIP=vm=>!vm.netOn||vm.net==='none'||vm.net==='intnet'?null:vm.net==='bridged'?'192.168.1.'+(110+vm.id):vm.net==='hostonly'?'192.168.56.'+(100+vm.id):'10.0.2.15';
+const mineVMs=()=>W.vms.filter(v=>!v.base);
+
+/* ═══ §INVITADO ═══ Lo que se ve dentro de la máquina: arranque, consola de Linux, instalador de Ubuntu Server. Y la terminal del anfitrión Ubuntu. */
+function bootVM(vm){
+  vm.con=[];vm.tty=null;vm.sq=null;
+  if(vm.iso&&/^ubuntu/.test(vm.iso)){vm.scr='grub';return}
+  if(vm.iso&&/^Win11/.test(vm.iso)){vm.scr='wboot';return}
+  if(!vm.installed){vm.scr='nobm';return}
+  if(vm.os==='win11'){vm.scr='wdesk';return}
+  vm.scr='tty';vm.tty={st:'user',u:''};
+  vm.con=['','Ubuntu 24.04.1 LTS '+vm.host+' tty1',''];
+}
+function startVM(vm){
+  if(vm.state==='run'){openWin({k:'vm',id:vm.id});return}
+  const resume=vm.state==='saved';vm.state='run';vm.started=true;W.cap=false;openWin({k:'vm',id:vm.id});
+  if(!resume){bootVM(vm);anim('boot',1500,vm.id)}
+}
+function powerOff(vm){vm.state='off';vm.scr=null;vm.tty=null;vm.sq=null;closeWin('vm',vm.id)}
+const ttyPrompt=vm=>vm.tty.st==='user'?vm.host+' login: ':vm.tty.st==='pass'?'Password: ':vm.user+'@'+vm.host+':~$ ';
+function guestLine(vm,v){
+  const T=vm.tty,C=vm.con;
+  if(T.st==='user'){C.push(vm.host+' login: '+v);if(!v.trim())return;T.u=v.trim();T.st='pass';return}
+  if(T.st==='pass'){C.push('Password: ');
+    if(T.u===vm.user&&v===vm.pass){T.st='sh';C.push('Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)','',' * Documentation:  https://help.ubuntu.com',' * Management:     https://landscape.canonical.com',' * Support:        https://ubuntu.com/pro','',' System information as of Fri Nov 27 18:41:07 UTC 2026','','  System load:  0.08              Processes:               121','  Usage of /:   23.1% of 23.45GB  Users logged in:         0','  Memory usage: '+Math.round(600/vm.ram*100)+'%                IPv4 address for enp0s3: '+(guestIP(vm)||'-'),'  Swap usage:   0%','')}
+    else{C.push('','Login incorrect');T.st='user'}return}
+  C.push(ttyPrompt(vm)+v);const a=v.trim().split(/\s+/),c=a[0]||'',args=a.slice(1).join(' ');if(!c)return;
+  const out=s=>C.push(...s.split('\n'));const ip=guestIP(vm);
+  if(c==='ip'&&/^(a|addr|address)( s| show)?$/.test(args)){
+    out('1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n    inet 127.0.0.1/8 scope host lo\n       valid_lft forever preferred_lft forever');
+    out('2: enp0s3: <BROADCAST,MULTICAST'+(ip?',UP,LOWER_UP':'')+'> mtu 1500 qdisc fq_codel state '+(ip?'UP':'DOWN')+' group default qlen 1000\n    link/ether '+fmtMac(vm.mac)+' brd ff:ff:ff:ff:ff:ff');
+    if(ip)out('    inet '+ip+'/24 metric 100 brd '+ip.replace(/\.\d+$/,'.255')+' scope global dynamic enp0s3\n       valid_lft 86394sec preferred_lft 86394sec');return}
+  if(c==='hostname'&&!args){out(vm.host);return}
+  if(c==='whoami'){out(vm.user);return}
+  if(c==='nproc'){out(String(vm.cpu));return}
+  if(c==='uname'){out(args==='-r'?'6.8.0-48-generic':args==='-a'?'Linux '+vm.host+' 6.8.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux':'Linux');return}
+  if(c==='free'){const t=(vm.ram/1024*0.94).toFixed(1).replace(/\.0$/,'');out('               total        used        free      shared  buff/cache   available\nMem:           '+t+'Gi       412Mi       '+(vm.ram/1024*0.7).toFixed(1)+'Gi       1.1Mi       298Mi       '+(vm.ram/1024*0.8).toFixed(1)+'Gi\nSwap:          2.0Gi          0B       2.0Gi');return}
+  if(c==='lsblk'){const L=['NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS'];vm.disks.forEach((d,i)=>{const n='sd'+'abcdefgh'[i];L.push((n+'      ').slice(0,7)+'8:'+(i*16)+'      0   '+d.size+'G  0 disk ');if(i===0)L.push('├─'+n+'1   8:1      0    1M  0 part ','├─'+n+'2   8:2      0    2G  0 part /boot','└─'+n+'3   8:3      0   '+(d.size-2)+'G  0 part /')});if(vm.iso)L.push('sr0     11:0    1  2.6G  0 rom  ');out(L.join('\n'));return}
+  if(c==='ping'){const h=args.replace(/-c\s*\d+\s*/,'').trim()||'';if(!h){out('ping: usage error: Destination address required');return}if(!ip){out('ping: connect: Network is unreachable');return}const n=Math.min(+((args.match(/-c\s*(\d+)/)||[])[1]||4),6),addr=/^[\d.]+$/.test(h)?h:'142.250.184.'+(h.length*7%200+10);out('PING '+h+' ('+addr+') 56(84) bytes of data.');for(let i=1;i<=n;i++)out('64 bytes from '+addr+': icmp_seq='+i+' ttl='+(vm.net==='nat'?255:116)+' time='+(11+i*0.4).toFixed(1)+' ms');out('','--- '+h+' ping statistics ---',n+' packets transmitted, '+n+' received, 0% packet loss, time '+(n-1)*1001+'ms');return}
+  if(c==='clear'){vm.con=[];return}
+  if(c==='exit'||c==='logout'){vm.con=['','Ubuntu 24.04.1 LTS '+vm.host+' tty1',''];T.st='user';return}
+  if(/^(sudo )?(poweroff|shutdown( -h)? now|halt -p)$/.test(v.trim())){vm._off=true;return}
+  if(c==='sudo'&&!args){out('usage: sudo -h | -K | -k | -V');return}
+  out(c+': command not found');
+}
+function profErr(vm){const p=vm&&vm.sq&&vm.sq.prof;if(!p)return 'Rellena el perfil.';
+  if(!p.name.trim())return 'Falta <b>Your name</b>.';
+  if(!/^[a-z0-9][a-z0-9-]{0,62}$/.test(p.srv))return '<b>Your server\'s name</b>: solo minúsculas, números y guiones (por ejemplo, <code>servidor1</code>).';
+  if(!/^[a-z_][a-z0-9_-]{0,31}$/.test(p.user))return '<b>Pick a username</b>: en minúsculas, sin espacios (por ejemplo, <code>alumno</code>).';
+  if(!p.pw)return 'Falta <b>Choose a password</b>.';
+  if(p.pw!==p.pw2)return 'Las dos contraseñas no coinciden.';
+  return null}
+// Terminal del anfitrión Ubuntu
+const HT_PROMPT='alumno@ubuntu:~$ ';
+function hostLine(v){
+  const H=W.ht,out=s=>H.lines.push(...s.split('\n'));H.lines.push(HT_PROMPT+v);const t=v.trim().replace(/\s+/g,' ');if(!t)return;
+  if(t==='sudo apt update'){out('Hit:1 http://es.archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://es.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]\nGet:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 252 kB in 1s (310 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\nAll packages are up to date.');H.upd=true;return}
+  if(/^sudo apt (-y )?install (-y )?build-essential linux-headers-\$\(uname -r\)$/.test(t)||t==='sudo apt install -y build-essential linux-headers-6.8.0-48-generic'){out('Reading package lists... Done\nBuilding dependency tree... Done\nThe following NEW packages will be installed:\n  build-essential dpkg-dev g++ g++-13 gcc gcc-13 make linux-headers-6.8.0-48-generic\n0 upgraded, 8 newly installed, 0 to remove and 0 not upgraded.\nSetting up make (4.3-4.1build2) ...\nSetting up gcc-13 (13.2.0-23ubuntu4) ...\nSetting up linux-headers-6.8.0-48-generic (6.8.0-48.48) ...\nSetting up build-essential (12.10ubuntu1) ...');H.hdr=true;return}
+  if(/^ls( ~\/| \.\/)?( ?Descargas\/?)?$/.test(t)&&/Descargas/.test(t)){out(DEB);return}
+  if(t==='ls'){out('Descargas  Documentos  Escritorio  Imágenes  Música  Plantillas  Público  Vídeos');return}
+  if(/^sudo apt (-y )?install (-y )?\.\/Descargas\/virtualbox-7\.2_(\*|7\.2\.10-174163~Ubuntu~noble_amd64)\.deb$/.test(t)){out('Reading package lists... Done\nNote, selecting \'virtualbox-7.2\' instead of \'./Descargas/'+DEB+'\'\nThe following NEW packages will be installed:\n  virtualbox-7.2\nGet:1 /home/alumno/Descargas/'+DEB+' virtualbox-7.2 amd64 '+VBVER+'-'+VBREV+'~Ubuntu~noble [96,8 MB]\nSelecting previously unselected package virtualbox-7.2.\nUnpacking virtualbox-7.2 ('+VBVER+'-'+VBREV+'~Ubuntu~noble) ...\nSetting up virtualbox-7.2 ('+VBVER+'-'+VBREV+'~Ubuntu~noble) ...\ninfo: Selecting GID from range 100 to 999 ...\ninfo: Adding group `vboxusers\' (GID 133) ...');W.ubVB=true;return}
+  if(t==='sudo apt install virtualbox'||t==='sudo apt install -y virtualbox'){out('Reading package lists... Done\n(En este bloque se instala el paquete oficial de virtualbox.org. Usa el comando de la guía.)');return}
+  if(/^sudo usermod -a ?G vboxusers (\$USER|alumno)$/.test(t)||/^sudo usermod -a -G vboxusers (\$USER|alumno)$/.test(t)){return}
+  if(t==='uname -r'){out('6.8.0-48-generic');return}
+  if(t==='groups'){out('alumno adm cdrom sudo dip plugdev users lpadmin');return}
+  if(t==='clear'){H.lines=[];return}
+  if(t==='virtualbox'){if(!W.ubVB){out("Command 'virtualbox' not found, but can be installed with:\nsudo apt install virtualbox");return}openWin({k:'mgr'});return}
+  out(t.split(' ')[0]+': command not found');
+}
+
+/* ═══ §ACCIONES ═══ perform(id,v): aplica una acción al mundo. Devuelve false si en ese momento no hace nada.
+ NAV: acciones que se pueden hacer en cualquier momento de un bloque guiado sin que cuenten como error (moverse, seleccionar, escribir en un campo). */
+const NAV=/^(vm:sel|fd:sel|fd:cancel|imp:back|imp:name|imp:mac|imp:vdi|wz:back|wz:isobrowse|wz:name|wz:unatt|wz:u:|wz:ram|wz:cpu|wz:efi|wz:size|wz:fixed|wz:disk|set:page|set:tab|set:name|set:desc|set:ram|set:cpu|set:efi|set:net|set:netif|set:neton|st:sel|hd:sel|hn:name|hn:size|hn:fmt|hn:fixed|vc:opt|sq:opt|sq:f:|sq:ssh|sq:back|gt:machines|vbtab:det|ins:launch|tb:|desk:vbox|dock:vbox|vmscr:focus|vm:release|focus:)/;
+const NOLOG=/^(focus:|tb:)/;
+let ANIM=null,REPLAY=false,animT=null;
+function anim(kind,ms,vm){if(REPLAY)return;ANIM={kind,vm,until:Date.now()+ms,ms};clearTimeout(animT);animT=setTimeout(()=>{ANIM=null;render()},ms)}
+function perform(id,v){
+  const d=top();
+  if(/^(g:boot|sq:|wb:key)/.test(id)){const vm=curVM();if(vm&&vm.state==='run')W.cap=true}  // hacer clic dentro de la máquina captura el teclado
+  if(id.startsWith('focus:')){const i=+v;const w=W.wins[i];if(!w)return false;W.wins.splice(i,1);W.wins.push(w);return true}
+  switch(id){
+  /* Escritorio Windows e instalador */
+  case 'desk:exe':if(W.vbInstalled||W.wins.some(w=>w.k==='inst'))return false;W.dl.push({k:'uac'});return true;
+  case 'uac:si':if(!d||d.k!=='uac')return false;W.dl.pop();openWin({k:'inst',page:0,launch:true});return true;
+  case 'uac:no':if(!d||d.k!=='uac')return false;W.dl.pop();return true;
+  case 'ins:next':{const w=W.wins.find(x=>x.k==='inst');if(!w||w.page>1)return false;w.page++;return true}
+  case 'ins:back':{const w=W.wins.find(x=>x.k==='inst');if(!w||w.page<1||w.page>4)return false;w.page--;return true}
+  case 'ins:si':{const w=W.wins.find(x=>x.k==='inst');if(!w||(w.page!==2&&w.page!==3))return false;w.page++;return true}
+  case 'ins:install':{const w=W.wins.find(x=>x.k==='inst');if(!w||w.page!==4)return false;w.page=5;W.dl.push({k:'drv'});anim('inst',1400);return true}
+  case 'drv:ok':if(!d||d.k!=='drv')return false;W.dl.pop();{const w=W.wins.find(x=>x.k==='inst');w.page=6}return true;
+  case 'ins:launch':{const w=W.wins.find(x=>x.k==='inst');if(!w)return false;w.launch=!!v;return true}
+  case 'ins:finish':{const w=W.wins.find(x=>x.k==='inst');if(!w||w.page!==6)return false;closeWin('inst');W.vbInstalled=true;if(w.launch)openWin({k:'mgr'});return true}
+  case 'ins:cancel':{const w=W.wins.find(x=>x.k==='inst');if(!w)return false;closeWin('inst');return true}
+  case 'desk:vbox':case 'tb:vbox':case 'dock:vbox':if(W.host==='win'?!W.vbInstalled:!W.ubVB)return false;openWin({k:'mgr'});return true;
+  case 'tb:vm':{const vm=vmById(+v);if(!vm||vm.state!=='run')return false;openWin({k:'vm',id:vm.id});return true}
+  case 'mgr:close':if(!W.wins.some(w=>w.k==='mgr'))return false;closeWin('mgr');return true;
+  /* Escritorio Ubuntu */
+  case 'dock:term':if(!W.ht)W.ht={lines:[]};openWin({k:'term'});return true;
+  case 'term:close':closeWin('term');return true;
+  case 'ht:line':if(!W.wins.some(w=>w.k==='term'))return false;hostLine(String(v));return true;
+  /* Administrador de VirtualBox */
+  case 'gt:machines':case 'vbtab:det':return true;
+  case 'vm:sel':if(!vmById(+v))return false;W.sel=+v;return true;
+  case 'vm:new':W.dl.push({k:'wiz',page:0,name:'',iso:null,unatt:true,uu:'vboxuser',up:'changeme',ram:1024,cpu:1,efi:false,disk:'new',size:20,fixed:false,os:'other',osType:'Other',osVer:'Other/Unknown (64-bit)'});return true;
+  case 'imp:open':W.dl.push({k:'imp',page:0,file:null,name:'Ubuntu Server 24.04',mac:'nat',vdi:true});return true;
+  case 'vm:start':{const vm=vmById(v!=null&&v!==''?+v:W.sel);if(!vm)return false;W.sel=vm.id;startVM(vm);return true}
+  case 'vm:settings':{const vm=vmById(W.sel);if(!vm)return false;if(vm.state!=='off'){note('La máquina no está apagada','Para cambiar su configuración, apágala primero'+(vm.state==='saved'?' (o pulsa <b>Descartar</b> para borrar el estado guardado).':'.'));return false}
+    W.dl.push({k:'set',vm:vm.id,page:'general',tab:'basic',stSel:'sata',dr:{name:vm.name,desc:vm.desc,ram:vm.ram,cpu:vm.cpu,efi:vm.efi,net:vm.net,netif:vm.netif,netOn:vm.netOn,disks:vm.disks.map(x=>Object.assign({},x)),iso:vm.iso}});return true}
+  case 'vm:discard':{const vm=vmById(W.sel);if(!vm||vm.state!=='saved')return false;vm.state='off';vm.scr=null;return true}
+  /* Selector de archivos */
+  case 'fd:sel':if(!d||d.k!=='fd')return false;d.sel=v;return true;
+  case 'fd:cancel':if(!d||d.k!=='fd')return false;W.dl.pop();return true;
+  case 'fd:open':{if(!d||d.k!=='fd'||!d.sel)return false;W.dl.pop();const u=top();
+    if(d.for==='import')u.file=d.sel;
+    else if(d.for==='iso'){u.iso=d.sel;Object.assign(u,detectOS(d.sel))}
+    else if(d.for==='hd'){if(!W.media.some(m=>m.name===d.sel))W.media.push({name:d.sel,size:8,fixed:false});u.sel=d.sel}
+    return true}
+  /* Importar */
+  case 'imp:browse':if(!d||d.k!=='imp')return false;W.dl.push({k:'fd',for:'import',sel:null});return true;
+  case 'imp:next':if(!d||d.k!=='imp'||d.page!==0)return false;if(!d.file){note('Falta el archivo','Elige primero el archivo que quieres importar.');return false}d.page=1;return true;
+  case 'imp:back':if(!d||d.k!=='imp')return false;d.page=0;return true;
+  case 'imp:name':if(!d||d.k!=='imp'||badName(v))return false;d.name=String(v).trim();return true;
+  case 'imp:mac':if(!d||d.k!=='imp')return false;d.mac=v;return true;
+  case 'imp:vdi':if(!d||d.k!=='imp')return false;d.vdi=!!v;return true;
+  case 'imp:cancel':if(!d||d.k!=='imp')return false;W.dl.pop();return true;
+  case 'imp:finish':{if(!d||d.k!=='imp'||d.page!==1)return false;if(dupName(d.name)){note('Ese nombre ya existe','Ya hay una máquina llamada <b>'+esc(d.name)+'</b>. Cambia el nombre.');return false}
+    const vm=mkVM({name:d.name,os:'ubuntu',osType:'Linux',osVer:'Ubuntu (64-bit)',ram:2048,cpu:2,installed:true,mac:d.mac==='all'?newMac():'080027A1B2C3',disks:[{name:d.name+'-disk001.'+(d.vdi?'vdi':'vmdk'),size:25,fixed:false}]});
+    W.vms.push(vm);W.sel=vm.id;W.dl.pop();anim('import',1500);return true}
+  /* Asistente de máquina nueva */
+  case 'wz:name':if(!d||d.k!=='wiz')return false;d.name=String(v).trim();return true;
+  case 'wz:isobrowse':if(!d||d.k!=='wiz')return false;W.dl.push({k:'fd',for:'iso',sel:null});return true;
+  case 'wz:unatt':if(!d||d.k!=='wiz')return false;d.unatt=!!v;return true;
+  case 'wz:u:user':if(!d||d.k!=='wiz')return false;d.uu=String(v);return true;
+  case 'wz:u:pass':if(!d||d.k!=='wiz')return false;d.up=String(v);return true;
+  case 'wz:ram':if(!d||d.k!=='wiz')return false;d.ram=clamp(+v,4,HOST.ram);return true;
+  case 'wz:cpu':if(!d||d.k!=='wiz')return false;d.cpu=clamp(+v,1,HOST.cpu);return true;
+  case 'wz:efi':if(!d||d.k!=='wiz')return false;d.efi=!!v;return true;
+  case 'wz:size':if(!d||d.k!=='wiz')return false;d.size=clamp(+v,1,2000);return true;
+  case 'wz:fixed':if(!d||d.k!=='wiz')return false;d.fixed=!!v;return true;
+  case 'wz:disk':if(!d||d.k!=='wiz')return false;d.disk=v;return true;
+  case 'wz:next':{if(!d||d.k!=='wiz')return false;
+    if(d.page===0){const e=badName(d.name)||dupName(d.name);if(e){note('Revisa el nombre',e);return false}d.page=d.unatt&&d.iso?0.5:1;return true}
+    if(d.page===0.5){d.page=1;return true}if(d.page<3){d.page++;return true}return false}
+  case 'wz:back':if(!d||d.k!=='wiz'||d.page===0)return false;d.page=d.page===1?(d.unatt&&d.iso?0.5:0):d.page===0.5?0:d.page-1;return true;
+  case 'wz:cancel':if(!d||d.k!=='wiz')return false;W.dl.pop();return true;
+  case 'wz:finish':{if(!d||d.k!=='wiz'||d.page!==3)return false;const un=d.unatt&&!!d.iso;
+    const vm=mkVM({name:d.name,os:d.os,osType:d.osType,osVer:d.osVer,ram:d.ram,cpu:d.cpu,efi:d.efi,iso:un?null:d.iso,installed:un,user:un?d.uu:'',pass:un?d.up:'',host:d.name.toLowerCase().replace(/[^a-z0-9-]/g,'-').slice(0,30)||'vm',disks:d.disk==='new'?[{name:d.name+'.vdi',size:d.size,fixed:d.fixed}]:[]});
+    W.vms.push(vm);W.sel=vm.id;W.dl.pop();return true}
+  /* Configuración de la máquina */
+  case 'set:page':if(!d||d.k!=='set')return false;d.page=v;d.tab={general:'basic',system:'mb',network:'a1'}[v]||'';return true;
+  case 'set:tab':if(!d||d.k!=='set')return false;d.tab=v;return true;
+  case 'set:name':if(!d||d.k!=='set'||badName(v))return false;d.dr.name=String(v).trim();return true;
+  case 'set:desc':if(!d||d.k!=='set')return false;d.dr.desc=String(v);return true;
+  case 'set:ram':if(!d||d.k!=='set')return false;d.dr.ram=clamp(+v,4,HOST.ram);return true;
+  case 'set:cpu':if(!d||d.k!=='set')return false;d.dr.cpu=clamp(+v,1,HOST.cpu);return true;
+  case 'set:efi':if(!d||d.k!=='set')return false;d.dr.efi=!!v;return true;
+  case 'set:net':if(!d||d.k!=='set'||!NETS[v])return false;d.dr.net=v;return true;
+  case 'set:netif':if(!d||d.k!=='set'||!NICS[v])return false;d.dr.netif=v;return true;
+  case 'set:neton':if(!d||d.k!=='set')return false;d.dr.netOn=!!v;return true;
+  case 'st:sel':if(!d||d.k!=='set')return false;d.stSel=v;return true;
+  case 'st:adddisk':if(!d||d.k!=='set')return false;if(d.dr.disks.length>=4){note('No caben más discos','En el simulador, el controlador SATA admite hasta 4 discos.');return false}d.stSel='sata';W.dl.push({k:'hdsel',sel:null});return true;
+  case 'st:remove':{if(!d||d.k!=='set')return false;const m=/^d(\d+)$/.exec(d.stSel||'');if(m){d.dr.disks.splice(+m[1],1);d.stSel='sata';return true}if(d.stSel==='dvd'&&d.dr.iso){d.dr.iso=null;return true}return false}
+  case 'set:cancel':if(!d||d.k!=='set')return false;W.dl.pop();return true;
+  case 'set:ok':{if(!d||d.k!=='set')return false;const vm=vmById(d.vm);if(d.dr.name!==vm.name&&dupName(d.dr.name)){note('Ese nombre ya existe','Ya hay otra máquina con ese nombre.');return false}
+    Object.assign(vm,{name:d.dr.name,desc:d.dr.desc,ram:d.dr.ram,cpu:d.dr.cpu,efi:d.dr.efi,net:d.dr.net,netif:d.dr.netif,netOn:d.dr.netOn,disks:d.dr.disks,iso:d.dr.iso});W.dl.pop();return true}
+  /* Selector y creación de discos */
+  case 'hd:sel':if(!d||d.k!=='hdsel')return false;d.sel=v;return true;
+  case 'hd:create':{if(!d||d.k!=='hdsel')return false;const s=W.dl[W.dl.length-2],vm=vmById(s.vm);W.dl.push({k:'hdnew',name:(s.dr.name||vm.name)+'_1',size:8,fmt:'VDI',fixed:false});return true}
+  case 'hd:add':if(!d||d.k!=='hdsel')return false;W.dl.push({k:'fd',for:'hd',sel:null});return true;
+  case 'hd:cancel':if(!d||d.k!=='hdsel')return false;W.dl.pop();return true;
+  case 'hd:choose':{if(!d||d.k!=='hdsel'||!d.sel)return false;const m=W.media.find(x=>x.name===d.sel);if(!m||attachedTo(m.name))return false;W.dl.pop();const s=top();s.dr.disks.push({name:m.name,size:m.size,fixed:m.fixed});s.stSel='d'+(s.dr.disks.length-1);return true}
+  case 'hn:name':if(!d||d.k!=='hdnew')return false;d.name=String(v).trim().replace(/\.(vdi|vhd|vmdk)$/i,'');return true;
+  case 'hn:size':if(!d||d.k!=='hdnew')return false;d.size=clamp(+v,1,2000);return true;
+  case 'hn:fmt':if(!d||d.k!=='hdnew')return false;d.fmt=v;return true;
+  case 'hn:fixed':if(!d||d.k!=='hdnew')return false;d.fixed=!!v;return true;
+  case 'hn:cancel':if(!d||d.k!=='hdnew')return false;W.dl.pop();return true;
+  case 'hn:finish':{if(!d||d.k!=='hdnew')return false;const e=badName(d.name);if(e){note('Revisa el nombre',e);return false}const fn=d.name+'.'+d.fmt.toLowerCase();
+    if(W.media.some(m=>m.name===fn)||W.vms.some(x=>x.disks.some(k=>k.name===fn))){note('Ese disco ya existe','Ya hay un disco llamado <b>'+esc(fn)+'</b>. Elige otro nombre.');return false}
+    W.media.push({name:fn,size:d.size,fixed:d.fixed});W.dl.pop();top().sel=fn;return true}
+  /* Ventana de la máquina */
+  case 'vmscr:focus':{const vm=curVM();if(!vm||vm.state!=='run')return false;W.cap=true;return true}
+  case 'vm:release':if(!W.cap)return false;W.cap=false;return true;
+  case 'vm:line':{const vm=curVM();if(!vm||vm.scr!=='tty'||!W.cap)return false;guestLine(vm,String(v));if(vm._off){delete vm._off;powerOff(vm)}return true}
+  case 'vmm:acpi':{const vm=curVM();if(!vm||vm.state!=='run')return false;powerOff(vm);return true}
+  case 'vmm:reset':{const vm=curVM();if(!vm||vm.state!=='run')return false;bootVM(vm);anim('boot',1200,vm.id);return true}
+  case 'vmd:eject':{const vm=curVM();if(!vm||!vm.iso)return false;vm.iso=null;return true}
+  case 'vm:close':{const vm=curVM();if(!vm)return false;W.dl.push({k:'vmclose',vm:vm.id,opt:'acpi'});return true}
+  case 'vc:opt':if(!d||d.k!=='vmclose')return false;d.opt=v;return true;
+  case 'vc:cancel':if(!d||d.k!=='vmclose')return false;W.dl.pop();return true;
+  case 'vc:ok':{if(!d||d.k!=='vmclose')return false;W.dl.pop();const vm=vmById(d.vm);if(d.opt==='save'){vm.state='saved';closeWin('vm',vm.id)}else powerOff(vm);return true}
+  /* GRUB, instalador de Ubuntu Server y arranque de Windows */
+  case 'g:boot':{const vm=curVM();if(!vm||vm.scr!=='grub')return false;vm.scr='sq';vm.sq={pg:'lang',lang:'English',ssh:false,err:'',prof:{name:'',srv:'',user:'',pw:'',pw2:''}};anim('boot',900,vm.id);return true}
+  case 'sq:opt':{const vm=curVM();if(!vm||!vm.sq)return false;vm.sq.lang=v;return true}
+  case 'sq:ssh':{const vm=curVM();if(!vm||!vm.sq)return false;vm.sq.ssh=!!v;return true}
+  case 'sq:back':{const vm=curVM();if(!vm||!vm.sq||vm.sq.pg!=='confirm')return false;vm.sq.pg='sum';return true}
+  case 'sq:done':{const vm=curVM();if(!vm||!vm.sq)return false;const q=vm.sq,o=['lang','kbd','type','net','disk','sum'],i=o.indexOf(q.pg);
+    if(i>=0&&i<o.length-1){if(q.pg==='disk'&&!vm.disks.length){q.err='No disk found: add a virtual hard disk to this machine.';return true}q.pg=o[i+1];q.err='';return true}
+    if(q.pg==='sum'){q.pg='confirm';return true}
+    if(q.pg==='prof'){const e=profErr(vm);if(e){q.err=e.replace(/<[^>]+>/g,'');return true}q.err='';q.pg='ssh';return true}
+    if(q.pg==='ssh'){q.pg='done';anim('install',3200,vm.id);return true}return false}
+  case 'sq:confirm':{const vm=curVM();if(!vm||!vm.sq||vm.sq.pg!=='confirm')return false;vm.sq.pg='prof';return true}
+  case 'sq:reboot':{const vm=curVM();if(!vm||!vm.sq||vm.sq.pg!=='done')return false;vm.sq.pg='rm';return true}
+  case 'sq:enter':{const vm=curVM();if(!vm||!vm.sq||vm.sq.pg!=='rm')return false;
+    if(vm.iso){bootVM(vm);anim('boot',1200,vm.id);note('La ISO sigue en la unidad','La máquina ha vuelto a arrancar el instalador. Quita la ISO en <b>Dispositivos › Unidades ópticas</b>.',true);return true}
+    const p=vm.sq.prof;Object.assign(vm,{installed:true,user:p.user,pass:p.pw,host:p.srv});bootVM(vm);anim('boot',1500,vm.id);return true}
+  case 'wb:key':{const vm=curVM();if(!vm||vm.scr!=='wboot')return false;vm.scr='wsetup';return true}
+  }
+  if(/^sq:f:/.test(id)){const vm=curVM();if(!vm||!vm.sq)return false;vm.sq.prof[id.slice(5)]=String(v);return true}
+  return false;
+}
+const clamp=(n,a,b)=>isNaN(n)?a:Math.max(a,Math.min(b,Math.round(n)));
+const attachedTo=name=>W.vms.find(x=>x.disks.some(k=>k.name===name))||(()=>{const s=W.dl.find(x=>x.k==='set');return s&&s.dr.disks.some(k=>k.name===name)?vmById(s.vm):null})();
+
+/* ═══ §PANTALLA ═══ Todo se dibuja desde W en una pantalla interna fija de 1600×900 que se escala sin deformarse.
+ Cada elemento que hace algo lleva data-t="acción" (clic), data-dt (doble clic) o data-ed (edición en línea), y data-v con el valor. */
+let EDIT=null;
+const RECT={inst:[500,170,600,480],mgr:[110,26,1380,808],vm:[230,40,1140,800],term:[330,120,980,600]};
+const RECTU={mgr:[110,52,1400,820],term:[300,110,1000,620]};
+const T=(t,v)=>' data-t="'+t+'"'+(v!=null?' data-v="'+esc(v)+'"':'');
+const ico=(s,c)=>'<span class="wic'+(c?' '+c:'')+'">'+s+'</span>';
+const opt=(v,l,cur)=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>';
+const chk=(t,on,label,dis)=>'<label class="chk"><input type="checkbox" data-t="'+t+'"'+(on?' checked':'')+(dis?' disabled':'')+'> '+label+'</label>';
+const rad=(t,v,cur,label)=>'<label class="chk"><input type="radio" name="'+t+'" data-t="'+t+'" value="'+esc(v)+'"'+(v===cur?' checked':'')+'> '+label+'</label>';
+function slider(t,val,min,max,unit,zones){const z=zones.map(([c,p])=>c+' '+p+'%').join(',');
+  return '<div class="sld"><div><input type="range" min="'+min+'" max="'+max+'" value="'+val+'" data-t="'+t+'" data-k="'+t+'r"><div class="zone" style="background:linear-gradient(90deg,'+z+')"></div></div><div class="qrow"><input class="qi" type="number" min="'+min+'" max="'+max+'" value="'+val+'" data-t="'+t+'" data-k="'+t+'n" style="width:84px"> '+unit+'</div><div class="ends"><span>'+min+' '+unit+'</span><span>'+max+' '+unit+'</span></div></div>'}
+const ZRAM=[['#7ed67e',0],['#7ed67e',50],['#f5c451',50],['#f5c451',80],['#ef6b6b',80],['#ef6b6b',100]];
+const ZCPU=[['#7ed67e',0],['#7ed67e',50],['#ef6b6b',50],['#ef6b6b',100]];
+function render(){
+  const st=$('stage');if(!st||!W)return;
+  const ae=document.activeElement,fk=ae&&st.contains(ae)?ae.getAttribute('data-k'):null,sel=fk&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
+  st.className=W.host==='win'?'win':'ubu';
+  st.innerHTML=(W.host==='win'?deskWin():deskUbu())+dialogs()+animOverlay();
+  applyHL();
+  st.querySelectorAll('.term,.con').forEach(e=>e.scrollTop=e.scrollHeight);
+  let f=fk?st.querySelector('[data-k="'+fk+'"]'):null;
+  if(!f){const vm=curVM();if(vm&&W.cap&&!W.dl.length&&vm.scr==='tty')f=st.querySelector('[data-k="vmin"]');else if(!W.dl.length&&frontWin()&&frontWin().k==='term')f=st.querySelector('[data-k="htin"]');else if(EDIT)f=st.querySelector('[data-k="edit"]')}
+  if(f&&!f.disabled){f.focus({preventScroll:true});if(sel&&f.setSelectionRange&&f.type!=='number')try{f.setSelectionRange(sel[0],sel[1])}catch(e){}}
+}
+/* Escritorios */
+function deskWin(){
+  let h='<div class="desk w11"><div class="dicons"><div class="dicon"'+T('x:bin')+'>'+I.bin+'Papelera de reciclaje</div>';
+  if(!W.vbInstalled)h+='<div class="dicon" data-dt="desk:exe">'+I.exe+esc(EXE)+'</div>';
+  else h+='<div class="dicon" data-dt="desk:vbox">'+I.vbox.replace('<svg','<svg width="48" height="48"')+'Oracle VirtualBox</div>';
+  h+='</div>';
+  W.wins.forEach((w,i)=>{h+=winWin(w,i)});
+  const mg=W.wins.some(w=>w.k==='mgr'||w.k==='inst'),fw=frontWin();
+  h+='<div class="tbar11"><div class="tbi"'+T('x:start')+'>'+I.start+'</div><div class="tbi"'+T('x:search')+'>'+I.search+'</div><div class="tbi"'+T('x:explorer')+'>'+I.folder+'</div>';
+  if(mg||W.vbInstalled)h+='<div class="tbi'+(mg?' open':'')+(fw&&(fw.k==='mgr'||fw.k==='inst')?' act':'')+'"'+T('tb:vbox')+' title="Oracle VirtualBox">'+I.vbox+'</div>';
+  W.wins.filter(w=>w.k==='vm').forEach(w=>{const vm=vmById(w.id);h+='<div class="tbi open'+(fw===w?' act':'')+'"'+T('tb:vm',vm.id)+' title="'+esc(vm.name)+'">'+osIcon(vm.os).replace('class="os"','')+'</div>'});
+  h+='<div class="tray"><span>ESP</span>'+'<span style="width:18px;display:inline-block">'+I.wifi+'</span><span style="width:18px;display:inline-block">'+I.vol+'</span><div class="clk">19:40<br>27/11/2026</div></div></div></div>';
+  return h}
+function deskUbu(){
+  let h='<div class="desk u24"><div class="utop"><span class="act">Actividades</span>vie 27 nov  19:40<span class="pw">⏻</span></div>';
+  const op=k=>W.wins.some(w=>w.k===k)?' open':'';
+  h+='<div class="udock"><div class="udi"'+T('x:files')+' title="Archivos">'+I.files+'</div><div class="udi"'+T('x:web')+' title="Navegador">'+I.web+'</div><div class="udi'+op('term')+'"'+T('dock:term')+' title="Terminal">'+I.term+'</div>'+(W.ubVB?'<div class="udi'+op('mgr')+'"'+T('dock:vbox')+' title="Oracle VirtualBox">'+I.vbox+'</div>':'')+'</div>';
+  W.wins.forEach((w,i)=>{h+=winUbu(w,i)});
+  return h+'</div>'}
+function winWin(w,i){
+  const act=i===W.wins.length-1,R=RECT[w.k],st='left:'+R[0]+'px;top:'+R[1]+'px;width:'+R[2]+'px;height:'+R[3]+'px';
+  let title,icon=I.vbox,body,close,cls='';
+  if(w.k==='inst'){title='Instalación de Oracle VirtualBox '+VBVER;body=instHTML(w);close='ins:cancel'}
+  else if(w.k==='mgr'){title='Oracle VirtualBox Administrador';body=mgrHTML();close='mgr:close'}
+  else if(w.k==='vm'){const vm=vmById(w.id);title=esc(vm.name)+' [Corriendo] - Oracle VirtualBox';icon=osIcon(vm.os).replace('class="os"','');body=vmWinHTML(vm);close='vm:close';cls=' vmw'}
+  return '<div class="ww'+(act?'':' inact')+cls+'" style="'+st+'" data-win="'+i+'"><div class="wtb">'+ico(icon)+'<span class="wtt">'+title+'</span>'+(w.k!=='inst'?'<button class="wbtn"'+T('x:min')+'>─</button><button class="wbtn"'+T('x:max')+'>□</button>':'')+'<button class="wbtn x"'+T(close)+' aria-label="Cerrar">✕</button></div><div class="wbody">'+body+'</div></div>'}
+function winUbu(w,i){
+  const R=RECTU[w.k]||RECT[w.k],st='left:'+R[0]+'px;top:'+R[1]+'px;width:'+R[2]+'px;height:'+R[3]+'px';
+  if(w.k==='term'){const H=W.ht;return '<div class="uw" style="'+st+'" data-win="'+i+'"><div class="uwt">alumno@ubuntu: ~<span class="dots"><i></i><i></i><i class="c"'+T('term:close')+'></i></span></div><div class="term">'+H.lines.map(l=>'<div class="l">'+promptColor(l)+'</div>').join('')+'<div class="tin"><span><span class="p-u">alumno@ubuntu</span>:<span class="p-d">~</span>$ </span><input data-k="htin" data-line="ht:line" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Línea de comandos"></div></div></div>'}
+  if(w.k==='mgr')return '<div class="uw" style="'+st+';background:#f6f6f6" data-win="'+i+'"><div class="uwt">Oracle VirtualBox Administrador<span class="dots"><i></i><i></i><i class="c"'+T('mgr:close')+'></i></span></div><div class="wbody" style="color:#1a1a1a">'+mgrHTML()+'</div></div>';
+  if(w.k==='vm'){const vm=vmById(w.id);return '<div class="uw vmw" style="'+st+';background:#f3f3f3" data-win="'+i+'"><div class="uwt">'+esc(vm.name)+' [Corriendo] - Oracle VirtualBox<span class="dots"><i></i><i></i><i class="c"'+T('vm:close')+'></i></span></div><div class="wbody" style="color:#1a1a1a">'+vmWinHTML(vm)+'</div></div>'}
+  return ''}
+const promptColor=l=>l.startsWith(HT_PROMPT)?'<span class="p-u">alumno@ubuntu</span>:<span class="p-d">~</span>$ '+esc(l.slice(HT_PROMPT.length)):esc(l);
+/* Instalador de VirtualBox para Windows */
+function instHTML(w){
+  const side='<div style="width:150px;background:linear-gradient(180deg,#1f4f8f,#2f6fb8);display:grid;place-items:center">'+I.vbox.replace('<svg','<svg width="92" height="92"')+'</div>';
+  let tit='',txt='',btns='';const nb=(t,l,def,dis)=>'<button class="cbtn'+(def?' def':'')+'"'+(dis?' disabled':T(t))+'>'+l+'</button>';
+  const p=w.page;
+  if(p===0){tit='Bienvenido al asistente de instalación de Oracle VirtualBox '+VBVER;txt='<p>El asistente instalará Oracle VirtualBox '+VBVER+' en el equipo.</p><p>Haga clic en Siguiente para continuar o en Cancelar para salir del asistente.</p>';btns=nb('',' &lt; Atrás',0,1)+nb('ins:next','Siguiente &gt;',1)+nb('ins:cancel','Cancelar')}
+  else if(p===1){tit='Funciones personalizadas';txt='<p style="margin-top:0">Seleccione cómo quiere instalar las funciones.</p><div style="border:1px solid #bbb;background:#fff;padding:8px 10px;font-size:14px;line-height:1.7">▾ '+I.hdd.replace('<svg','<svg width="16" height="16" style="vertical-align:-3px"')+' VirtualBox Application<div style="padding-left:22px">'+['VirtualBox USB Support','VirtualBox Networking','VirtualBox Bridged Networking','VirtualBox Host-Only Networking','VirtualBox Python Support'].map((x,i)=>'<div style="padding-left:'+(i===2||i===3?22:0)+'px">'+I.hdd.replace('<svg','<svg width="16" height="16" style="vertical-align:-3px"')+' '+x+'</div>').join('')+'</div></div><p style="font-size:13px;color:#444">Ubicación: C:\\Program Files\\Oracle\\VirtualBox\\</p>';btns=nb('ins:back','&lt; Atrás')+nb('ins:next','Siguiente &gt;',1)+nb('ins:cancel','Cancelar')}
+  else if(p===2){tit='Advertencia: interfaces de red';txt='<p>La instalación de la función de red de Oracle VirtualBox restablecerá la conexión de red y le desconectará temporalmente de la red.</p><p>¿Continuar con la instalación ahora?</p>';btns=nb('ins:back','&lt; Atrás')+nb('ins:si','Sí',1)+nb('ins:cancel','No')}
+  else if(p===3){tit='Faltan dependencias: Python Core / win32api';txt='<p>La instalación del soporte de Python de Oracle VirtualBox requiere el paquete Python Core y el paquete win32api.</p><p>Si continúa, el soporte de Python no estará disponible. ¿Continuar con la instalación ahora?</p>';btns=nb('ins:back','&lt; Atrás')+nb('ins:si','Sí',1)+nb('ins:cancel','No')}
+  else if(p===4){tit='Preparado para instalar';txt='<p>El asistente está preparado para comenzar la instalación personalizada.</p><p>Haga clic en Instalar para empezar. Para revisar o cambiar alguna opción, haga clic en Atrás.</p>';btns=nb('ins:back','&lt; Atrás')+nb('ins:install','Instalar',1)+nb('ins:cancel','Cancelar')}
+  else if(p===5){tit='Instalando Oracle VirtualBox '+VBVER;txt='<p>Espere mientras el asistente instala Oracle VirtualBox.</p><p style="font-size:13px">Estado: instalando controladores…</p><div class="prog"><i style="--d:1.4s"></i></div>';btns=nb('','&lt; Atrás',0,1)+nb('','Siguiente &gt;',0,1)+nb('','Cancelar',0,1)}
+  else{tit='La instalación de Oracle VirtualBox '+VBVER+' se ha completado.';txt='<p>Haga clic en Finalizar para salir del asistente.</p>'+chk('ins:launch',w.launch,'Iniciar Oracle VirtualBox '+VBVER+' tras la instalación');btns=nb('','&lt; Atrás',0,1)+nb('ins:finish','Finalizar',1)+nb('','Cancelar',0,1)}
+  return '<div style="flex:1;display:flex;min-height:0;background:#fff;font-size:15px">'+side+'<div style="flex:1;padding:20px 24px;overflow:auto"><div style="font-size:19px;font-weight:600;margin-bottom:10px;color:#1a1a1a">'+tit+'</div>'+txt+'</div></div><div class="qfoot" style="background:#f0f0f0">'+btns+'</div>'}
+/* Administrador de VirtualBox */
+function menuHTML(id,items,left){
+  if(W.menu!==id)return '';
+  return '<div class="menu" style="left:'+left+'px;top:27px">'+items.map(it=>it==='-'?'<div class="msep"></div>':it.h?'<div class="mi dis" style="font-weight:600;color:#555">'+it.h+'</div>':'<div class="mi'+(it.dis?' dis':'')+'"'+(it.dis?'':T(it.t,it.v))+(it.ind?' style="padding-left:30px"':'')+'>'+(it.i||'<span class="sp"></span>')+'<span>'+it.l+'</span>'+(it.k?'<span class="k">'+it.k+'</span>':'')+'</div>').join('')+'</div>'}
+function mbar(pref,list){return '<div class="'+(pref==='v'?'vmbar':'mbar')+'">'+list.map(([id,l])=>'<span class="mt'+(W.menu===pref+id?' on':'')+'"'+T('menu:'+pref+id)+'>'+l+'</span>').join('')+list.map(([id,,items,left])=>menuHTML(pref+id,items,left)).join('')+'</div>'}
+const sm=s=>s.replace('<svg','<svg width="18" height="18"');
+function mgrHTML(){
+  const vm=vmById(W.sel),off=vm&&vm.state==='off';
+  let h=mbar('m',[
+   ['archivo','Archivo',[{t:'imp:open',l:'Importar servicio virtualizado…',k:'Ctrl+I',i:sm(I.imp)},{t:'x:export',l:'Exportar servicio virtualizado…',k:'Ctrl+E'},'-',{t:'x:tools',l:'Herramientas'},{t:'x:prefs',l:'Preferencias…',k:'Ctrl+G',i:sm(I.gear)},'-',{t:'mgr:close',l:'Salir',k:'Ctrl+Q'}],4],
+   ['maquina','Máquina',[{t:'vm:new',l:'Nueva…',k:'Ctrl+N',i:sm(I.newvm)},{t:'x:add',l:'Añadir…',k:'Ctrl+A',i:sm(I.add)},'-',{t:'vm:settings',l:'Configuración…',k:'Ctrl+S',i:sm(I.gear),dis:!vm},{t:'x:clone',l:'Clonar…',k:'Ctrl+O',dis:!vm},{t:'x:remove',l:'Eliminar…',dis:!vm},'-',{t:'vm:start',l:'Iniciar',i:sm(I.play),dis:!vm},{t:'vm:discard',l:'Descartar estado guardado…',dis:!vm||vm.state!=='saved'}],70],
+   ['ayuda','Ayuda',[{t:'x:help',l:'Contenido…',k:'F1'},{t:'x:about',l:'Acerca de VirtualBox…'}],144]]);
+  const gts=[['x:home','Inicio',I.home],['gt:machines','Máquinas',I.machines,1],['x:ext','Extensiones',I.ext],['x:media','Medios',I.media],['x:net','Red',I.net],['x:cloud','Nube',I.cloud],['x:act','Actividad',I.activity]];
+  h+='<div class="vbmain"><div class="vbs">'+gts.map(([t,l,i,on])=>'<div class="gt'+(on?' on':'')+'"'+T(t)+'>'+i+l+'</div>').join('')+'</div>';
+  h+='<div class="vbl">'+(W.vms.length?W.vms.map(m=>'<div class="vmi'+(m.id===W.sel?' sel':'')+'"'+T('vm:sel',m.id)+' data-dt="vm:start" data-dv="'+m.id+'">'+osIcon(m.os)+'<div style="min-width:0"><div class="n">'+esc(m.name)+'</div><div class="s"><i class="'+(m.state==='run'?'run':m.state==='saved'?'sav':'')+'"></i>'+(m.state==='run'?'Corriendo':m.state==='saved'?'Guardada':'Apagada')+'</div></div></div>').join(''):'<div style="color:#888;font-size:14px;padding:14px 8px">No hay máquinas virtuales.</div>')+'</div>';
+  const tb=(t,l,i,dis)=>'<div class="tbb'+(dis?' dis':'')+'"'+(dis?'':T(t))+'>'+i+l+'</div>';
+  h+='<div class="vbr"><div class="vbtool">'+tb('vm:new','Nueva',I.newvm)+tb('x:add','Añadir',I.add)+tb('imp:open','Importar',I.imp)+'<span style="width:1px;background:#ddd;margin:8px 6px"></span>'+tb('vm:settings','Configuración',I.gear,!vm)+tb('vm:discard','Descartar',I.discard,!vm||vm.state!=='saved')+tb('vm:start',vm&&vm.state==='run'?'Mostrar':'Iniciar',I.play,!vm)+'</div>';
+  if(!vm)h+='<div class="home"><h2>Te damos la bienvenida a VirtualBox</h2><p>La parte izquierda de esta ventana muestra las herramientas globales y la lista de máquinas virtuales de tu ordenador. Aún no hay ninguna.</p><p>Crea una con <b>Nueva</b> o trae una ya hecha con <b>Importar</b>.</p><div class="acts"><div class="hcard"'+T('vm:new')+'>'+I.newvm+'<div><b>Nueva</b><br><span style="font-size:13px;color:#555">Crear una máquina virtual</span></div></div><div class="hcard"'+T('imp:open')+'>'+I.imp+'<div><b>Importar</b><br><span style="font-size:13px;color:#555">Desde un archivo OVA</span></div></div></div></div>';
+  else{h+='<div class="vbtabs"><span class="on"'+T('vbtab:det')+'>Detalles</span><span'+T('x:snap')+'>Instantáneas</span><span'+T('x:logs')+'>Registros</span></div>'+detailsHTML(vm)}
+  return '<div class="vb">'+h+'</div></div></div>'}
+function detailsHTML(vm){
+  const c=(i,t,rows,wide)=>'<div class="dc'+(wide?' wide':'')+'"><h4>'+i+t+'</h4>'+rows.map(([a,b])=>'<div class="dr"><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>';
+  const st=[['Controlador: IDE',''],['&nbsp;&nbsp;IDE secundario maestro:','[Unidad óptica] '+(vm.iso?esc(vm.iso):'Vacío')],['Controlador: SATA','']].concat(vm.disks.map((d,i)=>['&nbsp;&nbsp;Puerto SATA '+i+':',esc(d.name)+' (Normal, '+gb(d.size)+')']));
+  return '<div class="vbdet">'+c(I.general,'General',[['Nombre:',esc(vm.name)],['Sistema operativo:',esc(vm.osVer)]])+c(I.system,'Sistema',[['Memoria base:',mb(vm.ram)],['Procesadores:',String(vm.cpu)],['Orden de arranque:','Disquete, Óptica, Disco duro'],['EFI:',vm.efi?'Habilitado':'Inhabilitado']])
+   +c(I.display,'Pantalla',[['Memoria de vídeo:','16 MB'],['Controlador gráfico:','VMSVGA']])+c(I.storage,'Almacenamiento',st)+c(I.audio,'Audio',[['Controlador anfitrión:','Predeterminado'],['Controlador:','ICH AC97']])
+   +c(I.netw,'Red',[['Adaptador 1:',vm.netOn?'Intel PRO/1000 MT Desktop ('+(vm.net==='bridged'?'Adaptador puente, '+esc(NICS[vm.netif]):NETS[vm.net])+')':'Inhabilitado']])+c(I.usb,'USB',[['Controlador USB:','OHCI, EHCI']])+c(I.share,'Carpetas compartidas',[['','Ninguna']])
+   +c(I.desc,'Descripción',[['',vm.desc?esc(vm.desc).replace(/\n/g,'<br>'):'Ninguna']],true)+'</div>'}
+/* Ventana de la máquina virtual */
+function vmWinHTML(vm){
+  const opt=vm.iso;
+  let h=mbar('v',[
+   ['archivo','Archivo',[{t:'x:vprefs',l:'Preferencias…'},'-',{t:'vm:close',l:'Cerrar…',k:'Host+Q'}],4],
+   ['maquina','Máquina',[{t:'x:vset',l:'Configuración…',k:'Host+S',i:sm(I.gear)},{t:'x:vsnap',l:'Tomar instantánea…',k:'Host+T'},'-',{t:'x:pause',l:'Pausar',k:'Host+P'},{t:'vmm:reset',l:'Reiniciar',k:'Host+R'},{t:'vmm:acpi',l:'ACPI apagado',k:'Host+H'}],66],
+   ['ver','Ver',[{t:'x:full',l:'Modo pantalla completa',k:'Host+F'},{t:'x:scale',l:'Modo escalado',k:'Host+C'}],142],
+   ['entrada','Entrada',[{t:'x:cad',l:'Teclado › Insertar Ctrl+Alt+Supr',k:'Host+Supr'}],188],
+   ['disp','Dispositivos',[{h:'Unidades ópticas'},{t:'x:iso',l:(opt?'✓ ':'')+(opt?esc(opt):'Ningún disco'),ind:1,dis:!opt},{t:'x:choose',l:'Elegir/crear un disco…',ind:1},{t:'vmd:eject',l:'Eliminar disco de la unidad virtual',ind:1,dis:!opt},'-',{t:'x:netd',l:'Red'},{t:'x:usbd',l:'USB'},'-',{t:'x:ga',l:'Insertar imagen de CD de las «Guest Additions»…'}],252],
+   ['ayuda','Ayuda',[{t:'x:vhelp',l:'Contenido…'}],352]]);
+  h+='<div class="vmscr'+(W.cap?' cap':'')+'"'+T('vmscr:focus')+'>'+guestHTML(vm)+'</div>';
+  const sb=[I.hdd,I.dvd,I.netw,I.usb,I.share,I.display].map(s=>s.replace('<svg','<svg width="18" height="18"')).join('');
+  h+='<div class="vmsb">'+sb+'<span class="hk'+(W.cap?' cap':'')+'"'+T('vm:release')+' title="Tecla anfitrión">'+I.arrow.replace('<svg','<svg width="16" height="16"')+'Ctrl derecho</span></div>';
+  return h}
+function guestHTML(vm){
+  if(ANIM&&ANIM.kind==='boot'&&ANIM.vm===vm.id)return '<div class="con">'+(vm.scr==='grub'||vm.scr==='wboot'?'\n\n  Booting from DVD/CD...':vm.scr==='sq'?'[    0.000000] Linux version 6.8.0-41-generic\n[    1.204311] systemd[1]: Detected virtualization oracle.\n[  OK  ] Started casper-md5check.service\n[  OK  ] Reached target Subiquity.':vm.scr==='nobm'?'':'[    0.000000] Linux version 6.8.0-48-generic (buildd@lcy02-amd64)\n[    0.412220] Hypervisor detected: KVM\n[    1.902231] systemd[1]: Detected virtualization oracle.\n[  OK  ] Reached target Network.\n[  OK  ] Started OpenBSD Secure Shell server.\n[  OK  ] Reached target Multi-User System.')+'</div>';
+  switch(vm.scr){
+  case 'tty':{const pw=vm.tty.st==='pass';return '<div class="con">'+vm.con.map(l=>'<div class="l">'+esc(l)+'</div>').join('')+'<div class="tin"><span>'+esc(ttyPrompt(vm))+'</span><input data-k="vmin" data-line="vm:line" class="'+(pw?'pw':'')+'" autocomplete="off" autocapitalize="off" spellcheck="false"'+(W.cap?'':' disabled')+' aria-label="Teclado de la máquina"></div></div>'}
+  case 'grub':return '<div class="grub"><div style="text-align:center">GNU GRUB  version 2.12</div><div class="box"><div class="e on f"'+T('g:boot')+'>*Try or Install Ubuntu Server</div><div class="e"'+T('x:hwe')+'> Ubuntu Server with the HWE kernel</div><div class="e"'+T('x:next')+'> Boot from next volume</div><div class="e"'+T('x:uefi')+'> UEFI Firmware Settings</div></div><div style="font-size:16px;line-height:1.4">      Use the ▲ and ▼ keys to select which entry is highlighted.\n      Press enter to boot the selected OS, `e\' to edit the commands\n      before booting or `c\' for a command-line.</div></div>';
+  case 'sq':return sqHTML(vm);
+  case 'nobm':return '<div class="con">FATAL: No bootable medium found! System halted.</div>';
+  case 'wboot':return '<div class="wboot"><div class="f"'+T('wb:key')+' style="cursor:default;padding:30px">Press any key to boot from CD or DVD..</div></div>';
+  case 'wsetup':return '<div class="wsetup"><div class="card"><div style="font-size:22px;margin-bottom:6px">Configuración de Windows 11</div><div style="color:#555;margin-bottom:16px">Selecciona la configuración de idioma</div><div class="fr"><label>Idioma que va a instalarse</label><select class="qi"><option>Español (España)</option></select></div><div class="fr"><label>Formato de hora y moneda</label><select class="qi"><option>Español (España, internacional)</option></select></div><div style="text-align:right;margin-top:14px"><button class="mbtn pri"'+T('x:winsetup')+'>Siguiente</button></div></div></div>';
+  case 'wdesk':return '<div class="wsetup"><div class="card">Windows 11 está instalado. (El escritorio del invitado no se simula.)</div></div>';
+  }
+  return '<div class="vmoff">Máquina apagada</div>'}
+function sqHTML(vm){
+  const q=vm.sq,b=(t,l,f)=>'<button class="b'+(f?' f':'')+'"'+T(t)+'>[ '+l+' ]</button>',ft=x=>'<div class="ft">'+x+'</div>';
+  const hd=t=>'<div class="hd">'+t+'</div>';
+  if(q.pg==='done'&&ANIM&&ANIM.kind==='install'&&ANIM.vm===vm.id)return '<div class="sq">'+hd('Installing system')+'<div class="bd">  configuring apt\n  curtin command install\n    preparing for installation\n    configuring storage\n    running \'curtin extract\'\n      writing install sources to disk\n    configuring installed system\n  installing kernel\n  final system configuration…\n<div class="pb"><i style="--d:3.2s"></i></div></div>'+ft(b('x:log','View full log'))+'</div>';
+  const ip=guestIP(vm),err=q.err?'\n\n<span class="warn">'+esc(q.err)+'</span>':'';
+  switch(q.pg){
+  case 'lang':return '<div class="sq">'+hd('Willkommen! Bienvenue! Welcome! Добро пожаловать! Welkom!')+'<div class="bd">Use UP, DOWN and ENTER keys to select your language.\n\n'+['English','Asturianu','Català','Deutsch','Español','Français','Galego','Italiano','Português'].map(l=>'<span class="opt'+(q.lang===l?' on':'')+'"'+T('sq:opt',l)+'>[ '+(l+'                ').slice(0,16)+' ▸ ]</span>').join('')+'</div>'+ft(b('sq:done','Done',1))+'</div>';
+  case 'kbd':return '<div class="sq">'+hd('Keyboard configuration')+'<div class="bd">Please select your keyboard layout below, or select "Identify keyboard" to\ndetect your layout automatically.\n\n                 Layout:  [ Spanish                    ▾ ]\n\n                Variant:  [ Spanish                    ▾ ]\n\n                          [ Identify keyboard ]</div>'+ft(b('sq:done','Done',1)+b('x:back','Back'))+'</div>';
+  case 'type':return '<div class="sq">'+hd('Choose the type of installation')+'<div class="bd">Choose the base for the installation.\n\n  (X)  Ubuntu Server\n       The default install contains a curated set of packages that provide a\n       comfortable experience for operating your server.\n\n  ( )  Ubuntu Server (minimized)\n       This version has been customized to have a small runtime footprint.\n\n  [ ]  Search for third-party drivers</div>'+ft(b('sq:done','Done',1)+b('x:back','Back'))+'</div>';
+  case 'net':return '<div class="sq">'+hd('Network configuration')+'<div class="bd">Configure at least one interface this server can use to talk to other\nmachines, and which preferably provides sufficient access for updates.\n\n  NAME    TYPE  NOTES\n[ enp0s3  eth   -                                                    ▸ ]\n  '+(ip?'DHCPv4  '+ip+'/24':'<span class="warn">disabled  autoconfiguration failed</span>')+'\n  <span class="dim">'+fmtMac(vm.mac)+' / Intel Corporation / 82540EM Gigabit Ethernet Controller\n  (PRO/1000 MT Desktop Adapter)</span>\n\n[ Create bond ▸ ]</div>'+ft(b('sq:done','Done',1)+b('x:back','Back'))+'</div>';
+  case 'disk':{const d=vm.disks[0];return '<div class="sq">'+hd('Guided storage configuration')+'<div class="bd">Configure a guided storage layout, or create a custom one:\n\n(X)  Use an entire disk\n\n       '+(d?'[ VBOX_HARDDISK_VB'+(vm.id*7919).toString(16)+'  local disk  '+d.size.toFixed(3)+'G  ▾ ]':'<span class="warn">No disks found</span>')+'\n\n       [X]  Set up this disk as an LVM group\n\n( )  Custom storage layout'+err+'</div>'+ft(b('sq:done','Done',1)+b('x:back','Back'))+'</div>'}
+  case 'sum':case 'confirm':{const d=vm.disks[0],s=d?d.size:25,base='<div class="sq">'+hd('Storage configuration')+'<div class="bd">FILE SYSTEM SUMMARY\n\n  MOUNT POINT  SIZE     TYPE      DEVICE TYPE\n[ /            '+((s-2)/2).toFixed(3)+'G  new ext4  new LVM logical volume       ▸ ]\n[ /boot        2.000G   new ext4  new partition of local disk  ▸ ]\n\nAVAILABLE DEVICES\n\n  DEVICE                         TYPE                 SIZE\n[ ubuntu-vg (new)                LVM volume group  '+(s-2).toFixed(3)+'G ▸ ]\n  free space                                       '+((s-2)/2).toFixed(3)+'G ▸\n\nUSED DEVICES\n\n[ VBOX_HARDDISK                  local disk        '+s.toFixed(3)+'G ▸ ]</div>'+ft(b(q.pg==='sum'?'sq:done':'x:wait','Done',q.pg==='sum')+b('x:reset','Reset')+b('x:back','Back'))+'</div>';
+    if(q.pg==='sum')return base;
+    return base.replace(/<\/div>$/,'')+'<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;background:#000;border:1px solid #e6e6e6;padding:14px 20px;white-space:pre-wrap;line-height:1.3"><div style="text-align:center;margin-bottom:10px">Confirm destructive action</div>Selecting Continue below will begin the installation process and result in the loss of data on the disks selected to be formatted.\n\nYou will not be able to return to this or a previous screen once the installation has started.\n\nAre you sure you want to continue?<div style="text-align:center;margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:4px">'+b('sq:back','No')+b('sq:confirm','Continue',1)+'</div></div></div>'}
+  case 'prof':{const p=q.prof,f=(k,l,ty)=>'<div class="fld"><label>'+l+'</label><input'+(ty?' type="password"':'')+' value="'+esc(p[k])+'" data-t="sq:f:'+k+'" data-k="sq'+k+'" autocomplete="off" spellcheck="false"></div>';
+    return '<div class="sq">'+hd('Profile configuration')+'<div class="bd">Enter the username and password you will use to log in to the system. You can\nconfigure SSH access on a later screen, but a password is still needed for\nsudo.\n\n'+f('name','Your name:')+f('srv','Your server\'s name:')+'<div class="fld"><span></span><span class="dim">The name it uses when it talks to other computers.</span></div>'+f('user','Pick a username:')+f('pw','Choose a password:',1)+f('pw2','Confirm your password:',1)+err+'</div>'+ft(b('sq:done','Done',1))+'</div>'}
+  case 'ssh':return '<div class="sq">'+hd('SSH configuration')+'<div class="bd">You can choose to install the OpenSSH server package to enable secure remote\naccess to your server.\n\n  <span class="opt" style="display:inline"'+T('sq:ssh',q.ssh?'':'1')+'>['+(q.ssh?'X':' ')+']  Install OpenSSH server</span>\n\n  ( )  Allow password authentication over SSH</div>'+ft(b('sq:done','Done',1)+b('x:back','Back'))+'</div>';
+  case 'done':return '<div class="sq">'+hd('<b>Install complete!</b>')+'<div class="bd">  configuring apt\n  installing system\n  final system configuration\n    configuring cloud-init\n    calculating extra packages to install\n    installing openssh-server\n    restoring apt configuration\n  downloading and installing security updates\n  copying logs to installed system\n\n<span class="ok" style="color:#3fbf3f">  The installation has finished. Reboot to start the new system.</span></div>'+ft(b('x:log','View full log')+b('sq:reboot','Reboot Now',1))+'</div>';
+  case 'rm':return '<div class="con">[  OK  ] Stopped target Subiquity.\n[  OK  ] Unmounted /target.\n[  OK  ] Finished casper-md5check.service.\n[  OK  ] Reached target Final Step.\n\nPlease remove the installation medium, then press ENTER: <button class="b f" style="background:#c8c8c8;color:#000;border:0;font:inherit;padding:0 6px"'+T('sq:enter')+'>[ ENTER ]</button></div>';
+  }return ''}
+
+/* Diálogos: se dibujan encima de todo, en el orden de W.dl (el último es el activo). */
+function qd(x,y,w,h,title,body,foot,o){o=o||{};
+  return '<div class="qd" style="left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px"><div class="wtb">'+ico(o.icon||I.vbox)+'<span class="wtt">'+title+'</span><button class="wbtn x"'+T(o.close)+' aria-label="Cerrar">✕</button></div><div class="qbody"'+(o.flex?' style="display:flex;padding:0"':'')+'>'+body+'</div>'+(foot?'<div class="qfoot">'+foot+'</div>':'')+'</div>'}
+const qb=(t,l,def,dis)=>'<button class="cbtn'+(def?' def':'')+'"'+(dis?' disabled':T(t))+'>'+l+'</button>';
+function dialogs(){
+  if(!W.dl.length)return '';
+  let h='';
+  W.dl.forEach((d,i)=>{if(i===W.dl.length-1)h+='<div class="shade'+(d.k==='uac'?' uac':'')+'"></div>';h+=dlgHTML(d)});
+  return h}
+function dlgHTML(d){
+  switch(d.k){
+  case 'uac':return '<div class="qd" style="left:560px;top:230px;width:480px;height:360px;background:#f3f3f3;border-radius:8px"><div style="background:#fff;padding:18px 22px 14px;font-size:14px;color:#1a1a1a">Control de cuentas de usuario<div style="font-size:20px;font-weight:600;margin-top:8px">¿Quieres permitir que esta aplicación haga cambios en el dispositivo?</div></div><div style="padding:16px 22px;font-size:14px;color:#1a1a1a;flex:1"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'+I.vbox.replace('<svg','<svg width="40" height="40"')+'<b style="font-size:16px">Oracle VirtualBox '+VBVER+'</b></div>Editor comprobado: Oracle Corporation<br>Origen del archivo: unidad de disco duro en este equipo<div style="color:#0067c0;margin-top:8px">Mostrar más detalles</div></div><div style="display:flex;gap:8px;padding:14px 22px"><button class="mbtn pri" style="flex:1"'+T('uac:si')+'>Sí</button><button class="mbtn" style="flex:1"'+T('uac:no')+'>No</button></div></div>';
+  case 'drv':return qd(530,300,540,280,'Seguridad de Windows','<div style="display:flex;gap:14px">'+I.shield.replace('<svg','<svg width="44" height="44"')+'<div><div style="font-size:17px;margin-bottom:10px">¿Desea instalar este software de dispositivo?</div><div style="font-size:14px;line-height:1.6">Nombre: Oracle Corporation Controladores de bus serie universal (USB)<br>Editor: Oracle Corporation</div>'+chk('x:trust',false,'Siempre confiar en el software de "Oracle Corporation"')+'</div></div>',qb('drv:ok','Instalar',1)+qb('drv:no','No instalar'),{icon:I.shield,close:'drv:no'});
+  case 'fd':{const flt=d.for==='import'?['ova']:d.for==='iso'?['iso']:['vdi'],fl=FILES.filter(f=>flt.includes(f.t)),lab=d.for==='import'?'Servicio virtualizado abierto (*.ova *.ovf)':d.for==='iso'?'Archivos de imagen de disco (*.iso)':'Archivos de disco duro (*.vdi *.vmdk *.vhd)';
+    return qd(420,200,760,470,d.for==='import'?'Seleccione un archivo de servicio virtualizado para importar…':d.for==='iso'?'Seleccione un archivo de imagen de disco óptico virtual':'Seleccione un archivo de disco duro virtual','<div class="fdpath">'+I.folder.replace('<svg','<svg width="18" height="18"')+' Este equipo › alumno › <b>Descargas</b></div><div class="fdlist"><div class="fdi" style="font-size:12.5px;color:#666;border-bottom:1px solid #eee"><span></span><span>Nombre</span><span>Tipo</span><span>Tamaño</span></div>'+fl.map(f=>'<div class="fdi'+(d.sel===f.n?' sel':'')+'"'+T('fd:sel',f.n)+' data-dt="fd:open" data-dv="'+esc(f.n)+'">'+(f.t==='ova'?I.ova:f.t==='iso'?I.iso:I.hdd)+'<span>'+esc(f.n)+'</span><span>'+esc(f.ty)+'</span><span>'+f.s+'</span></div>').join('')+'</div><div class="fr" style="margin-top:12px;grid-template-columns:90px 1fr 280px"><label>Nombre:</label><input class="qi" readonly value="'+esc(d.sel||'')+'"><select class="qi" disabled><option>'+lab+'</option></select></div>',qb('fd:open','Abrir',1,!d.sel)+qb('fd:cancel','Cancelar'),{icon:I.folder,close:'fd:cancel'})}
+  case 'imp':return impHTML(d);
+  case 'wiz':return wizHTML(d);
+  case 'set':return setHTML(d);
+  case 'hdsel':return hdselHTML(d);
+  case 'hdnew':return hdnewHTML(d);
+  case 'vmclose':return qd(560,300,480,290,'Cerrar máquina virtual','<div style="display:flex;gap:14px">'+I.info.replace('<svg','<svg width="36" height="36"')+'<div><p class="qp">Quieres:</p>'+rad('vc:opt','save',d.opt,'Guardar el estado de la máquina')+rad('vc:opt','acpi',d.opt,'Enviar señal de apagado')+rad('vc:opt','off',d.opt,'Apagar la máquina')+'</div></div>',qb('vc:ok','Aceptar',1)+qb('vc:cancel','Cancelar'),{close:'vc:cancel'});
+  }return ''}
+function impHTML(d){
+  const x=330,y=110,w=940,h=640,foot0=qb('x:help','Ayuda')+'<span style="flex:1"></span>'+qb('x:expert','Configuración experta')+qb('imp:next','Siguiente',1)+qb('imp:cancel','Cancelar');
+  if(d.page===0)return qd(x,y,w,h,'Importar servicio virtualizado','<h3 class="qh">Servicio a importar</h3><p class="qp">Elige la fuente desde la que importar el servicio. Puede ser un archivo local (OVF/OVA) o un proveedor de la nube.</p><div class="fr"><label>Fuente:</label><select class="qi"><option>Sistema de archivos local</option></select></div><div class="fr"><label>Archivo:</label><div class="qrow"><input class="qi" readonly value="'+esc(d.file?'C:\\Users\\alumno\\Descargas\\'+d.file:'')+'" placeholder="Selecciona un archivo .ova u .ovf"><span class="ibtn"'+T('imp:browse')+' title="Elegir un archivo">'+I.folder+'</span></div></div>',foot0,{close:'imp:cancel'});
+  const ed=EDIT==='imp:name'?'<input class="qi" data-k="edit" data-t="imp:name" value="'+esc(d.name)+'" style="height:24px">':esc(d.name);
+  const row=(i,l,v,e)=>'<tr><td style="width:40%">'+(i?i.replace('<svg','<svg width="16" height="16"'):'')+l+'</td><td'+(e?' class="ed" data-ed="'+e+'"':'')+'>'+v+'</td></tr>';
+  const body='<h3 class="qh">Configuración del servicio</h3><p class="qp">Estos son los valores de la máquina que contiene el servicio. Puedes cambiar muchos de ellos haciendo doble clic sobre ellos.</p><div style="height:300px;overflow:auto"><table class="qtable"><tr><th colspan="2">Sistema virtual 1</th></tr>'+row(I.general,'Nombre',ed,'imp:name')+row(I.general,'Tipo de SO invitado','Ubuntu (64-bit)')+row(I.system,'CPU','2')+row(I.system,'RAM','2048 MB')+row(I.dvd,'Unidad DVD','✓')+row(I.usb,'Controlador USB','✓')+row(I.audio,'Tarjeta de sonido','✓ ICH AC97')+row(I.netw,'Adaptador de red','✓ Intel PRO/1000 MT Desktop (82540EM)')+row(I.ctrl,'Controlador de almacenamiento (SATA)','AHCI')+row(I.hdd,'Imagen de disco virtual',esc(d.name)+'-disk001.'+(d.vdi?'vdi':'vmdk'))+'</table></div>'
+   +'<div class="fr" style="margin-top:12px"><label>Carpeta base de la máquina:</label><input class="qi" readonly value="C:\\Users\\alumno\\VirtualBox VMs"></div><div class="fr"><label>Política de dirección MAC:</label><select class="qi" data-t="imp:mac">'+opt('nat','Incluir solo direcciones MAC de adaptador de red NAT',d.mac)+opt('keep','Incluir todas las direcciones MAC de adaptador de red',d.mac)+opt('all','Generar nuevas direcciones MAC para todos los adaptadores de red',d.mac)+'</select></div><div class="fr"><label>Opciones adicionales:</label>'+chk('imp:vdi',d.vdi,'Importar discos duros como VDI')+'</div>';
+  return qd(x,y,w,h,'Importar servicio virtualizado',body,qb('x:help','Ayuda')+'<span style="flex:1"></span>'+qb('x:restore','Restaurar valores predeterminados')+qb('imp:back','Atrás')+qb('imp:finish','Terminar',1)+qb('imp:cancel','Cancelar'),{close:'imp:cancel'})}
+function wizHTML(d){
+  const pages=[[0,'Nombre y sistema operativo'],[0.5,'Instalación desatendida'],[1,'Hardware'],[2,'Disco duro virtual'],[3,'Resumen']].filter(p=>p[0]!==0.5||(d.unatt&&d.iso));
+  const side='<div class="steps">'+pages.map(p=>'<div class="'+(p[0]===d.page?'on':p[0]<d.page?'ok':'')+'">'+p[1]+'</div>').join('')+'</div>';
+  let c='';
+  if(d.page===0)c='<h3 class="qh">Nombre y sistema operativo</h3><p class="qp">Elige un nombre y una carpeta para la máquina. Si eliges una imagen ISO, VirtualBox reconoce el sistema y rellena el tipo y la versión.</p>'
+   +'<div class="fr"><label>Nombre:</label><input class="qi" data-t="wz:name" data-k="wzname" value="'+esc(d.name)+'" autocomplete="off" spellcheck="false"></div>'
+   +'<div class="fr"><label>Carpeta:</label><input class="qi" readonly value="C:\\Users\\alumno\\VirtualBox VMs"></div>'
+   +'<div class="fr"><label>Imagen ISO:</label><div class="qrow"><input class="qi" readonly value="'+esc(d.iso||'<no seleccionada>')+'"><span class="ibtn"'+T('wz:isobrowse')+' title="Elegir una imagen ISO">'+I.folder+'</span></div></div>'
+   +'<div class="fr"><label>Edición:</label><select class="qi" disabled><option></option></select></div>'
+   +'<div class="fr"><label>Tipo:</label><select class="qi" disabled><option>'+esc(d.osType)+'</option></select></div>'
+   +'<div class="fr"><label>Versión:</label><select class="qi" disabled><option>'+esc(d.osVer)+'</option></select></div>'
+   +'<div class="fr"><span></span>'+chk('wz:unatt',d.unatt&&!!d.iso,'Instalación desatendida',!d.iso)+'</div>'
+   +(d.iso?'<p class="qnote">'+(d.unatt?'Se ha detectado el sistema. Con la instalación desatendida, VirtualBox lo instalará solo al arrancar.':'El sistema se instalará a mano: la ISO quedará puesta en la unidad óptica de la máquina.')+'</p>':'');
+  else if(d.page===0.5)c='<h3 class="qh">Instalación desatendida</h3><p class="qp">Usuario y contraseña de la cuenta que se creará en el sistema invitado.</p><div class="fr"><label>Usuario:</label><input class="qi" data-t="wz:u:user" value="'+esc(d.uu)+'"></div><div class="fr"><label>Contraseña:</label><input class="qi" type="password" data-t="wz:u:pass" value="'+esc(d.up)+'"></div>'+chk('x:ga',true,'Instalar Guest Additions');
+  else if(d.page===1)c='<h3 class="qh">Hardware</h3><p class="qp">Memoria (RAM) y procesadores virtuales. Este equipo tiene 16 GB de RAM y 8 hilos de procesador.</p><div class="grp"><span class="gl">Memoria base</span>'+slider('wz:ram',d.ram,4,HOST.ram,'MB',ZRAM)+'</div><div class="grp"><span class="gl">Procesadores</span>'+slider('wz:cpu',d.cpu,1,HOST.cpu,'CPU',ZCPU)+'</div>'+chk('wz:efi',d.efi,'Habilitar EFI (solo algunos sistemas operativos)');
+  else if(d.page===2)c='<h3 class="qh">Disco duro virtual</h3><p class="qp">Añade un disco duro virtual a la máquina. Puedes crear uno nuevo o usar uno que ya exista.</p>'+rad('wz:disk','new',d.disk,'Crear un disco duro virtual ahora')
+   +(d.disk==='new'?'<div class="grp" style="margin-left:24px"><span class="gl">Tamaño del disco</span>'+slider('wz:size',d.size,4,200,'GB',[['#e0e8f2',0],['#e0e8f2',100]])+'<p class="qnote">Tipo de archivo: VDI (VirtualBox Disk Image)</p>'+chk('wz:fixed',d.fixed,'Reservar tamaño completo')+'<p class="qnote">'+(d.fixed?'<b>Tamaño fijo</b>: el archivo ocupará ya '+gb(d.size)+' en tu disco y tardará en crearse.':'<b>Reservado dinámicamente</b>: el archivo empezará ocupando muy poco y crecerá hasta '+gb(d.size)+'.')+'</p></div>':'')
+   +rad('x:existing','exist',d.disk,'Usar un archivo de disco duro virtual existente')+rad('wz:disk','none',d.disk,'No añadir un disco duro virtual');
+  else c='<h3 class="qh">Resumen</h3><p class="qp">Se creará una máquina virtual con estos valores.</p><table class="qtable"><tr><th colspan="2">Nombre y sistema operativo</th></tr><tr><td>Nombre de la máquina</td><td>'+esc(d.name)+'</td></tr><tr><td>Carpeta</td><td>C:\\Users\\alumno\\VirtualBox VMs\\'+esc(d.name)+'</td></tr><tr><td>Imagen ISO</td><td>'+esc(d.iso||'—')+'</td></tr><tr><td>Tipo de SO invitado</td><td>'+esc(d.osVer)+'</td></tr><tr><td>Instalación desatendida</td><td>'+(d.unatt&&d.iso?'Sí':'No')+'</td></tr><tr><th colspan="2">Hardware</th></tr><tr><td>Memoria base</td><td>'+mb(d.ram)+'</td></tr><tr><td>Procesadores</td><td>'+d.cpu+'</td></tr><tr><td>EFI</td><td>'+(d.efi?'Habilitado':'Inhabilitado')+'</td></tr><tr><th colspan="2">Disco</th></tr><tr><td>Disco duro</td><td>'+(d.disk==='new'?esc(d.name)+'.vdi, '+gb(d.size)+(d.fixed?', tamaño fijo':', reservado dinámicamente'):'Ninguno')+'</td></tr></table>';
+  const last=d.page===3;
+  return qd(320,90,960,690,'Crear máquina virtual',side+'<div style="flex:1;min-width:0;padding:16px 20px;overflow:auto">'+c+'</div>',qb('x:help','Ayuda')+'<span style="flex:1"></span>'+qb('wz:back','Atrás',0,d.page===0)+(last?qb('wz:finish','Terminar',1):qb('wz:next','Siguiente',1))+qb('wz:cancel','Cancelar'),{flex:1,close:'wz:cancel'})}
+function setHTML(d){
+  const vm=vmById(d.vm),r=d.dr;
+  const pages=[['general','General',I.general],['system','Sistema',I.system],['display','Pantalla',I.display],['storage','Almacenamiento',I.storage],['audio','Audio',I.audio],['network','Red',I.netw],['serial','Puertos serie',I.serial],['usb','USB',I.usb],['shared','Carpetas compartidas',I.share],['ui','Interfaz de usuario',I.ui]];
+  const left='<div class="sdl">'+pages.map(([k,l,i])=>'<div class="sdi'+(d.page===k?' on':'')+'"'+T('set:page',k)+'>'+i+l+'</div>').join('')+'</div>';
+  const tabs=list=>'<div class="qtabs">'+list.map(([k,l,x])=>'<span class="'+(d.tab===k?'on':'')+'"'+T(x?'x:tab':'set:tab',k)+'>'+l+'</span>').join('')+'</div>';
+  let c='';const pg=pages.find(p=>p[0]===d.page);
+  if(d.page==='general'){c=tabs([['basic','Básico'],['adv','Avanzado',1],['desc','Descripción'],['enc','Cifrado de disco',1]]);
+    if(d.tab==='desc')c+='<p class="qnote">Notas sobre la máquina. Se muestran en la ventana principal.</p><textarea class="qi" style="height:300px" data-t="set:desc" data-k="setdesc">'+esc(r.desc)+'</textarea>';
+    else c+='<div class="fr"><label>Nombre:</label><input class="qi" data-t="set:name" data-k="setname" value="'+esc(r.name)+'" autocomplete="off" spellcheck="false"></div><div class="fr"><label>Carpeta:</label><input class="qi" readonly value="C:\\Users\\alumno\\VirtualBox VMs\\'+esc(vm.name)+'"></div><div class="fr"><label>Tipo:</label><select class="qi" disabled><option>'+esc(vm.osType)+'</option></select></div><div class="fr"><label>Versión:</label><select class="qi" disabled><option>'+esc(vm.osVer)+'</option></select></div>'}
+  else if(d.page==='system'){c=tabs([['mb','Placa base'],['cpu','Procesador'],['acc','Aceleración',1]]);
+    if(d.tab==='cpu')c+='<div class="grp"><span class="gl">Procesadores</span>'+slider('set:cpu',r.cpu,1,HOST.cpu,'CPU',ZCPU)+'</div><div class="fr"><label>Límite de ejecución:</label><input class="qi" readonly value="100 %" style="width:120px"></div>';
+    else c+='<div class="grp"><span class="gl">Memoria base</span>'+slider('set:ram',r.ram,4,HOST.ram,'MB',ZRAM)+'</div><div class="fr" style="align-items:start"><label>Orden de arranque:</label><div style="border:1px solid #cfcfcf;background:#fff;padding:4px 8px;width:220px;font-size:14px;line-height:1.8">☐ Disquete<br>☑ Óptica<br>☑ Disco duro<br>☐ Red</div></div><div class="fr"><label>Características extendidas:</label>'+chk('set:efi',r.efi,'Habilitar EFI (solo algunos SO)')+'</div>'}
+  else if(d.page==='storage'){const s=d.stSel,m=/^d(\d+)$/.exec(s||''),dk=m?r.disks[+m[1]]:null;
+    let tr='<div class="c'+(s==='ide'?' sel':'')+'"'+T('st:sel','ide')+'>'+I.ctrl+'Controlador: IDE</div><div class="d'+(s==='dvd'?' sel':'')+'"'+T('st:sel','dvd')+'>'+I.dvd+(r.iso?esc(r.iso):'Vacío')+'</div>';
+    tr+='<div class="c'+(s==='sata'?' sel':'')+'"'+T('st:sel','sata')+' style="justify-content:space-between"><span style="display:flex;gap:7px;align-items:center">'+I.ctrl+'Controlador: SATA</span><span style="display:flex;gap:4px"><span class="ibtn" style="width:24px;height:22px"'+T('x:adddvd')+' title="Añade unidad óptica">'+I.dvd+'</span><span class="ibtn" style="width:24px;height:22px"'+T('st:adddisk')+' title="Añade disco duro">'+I.hddplus+'</span></span></div>';
+    r.disks.forEach((k,i)=>{tr+='<div class="d'+(s==='d'+i?' sel':'')+'"'+T('st:sel','d'+i)+'>'+I.hdd+esc(k.name)+'</div>'});
+    let at='<p class="qnote">Selecciona un controlador o un dispositivo.</p>';
+    if(dk)at='<div class="fr"><label>Disco duro:</label><span>Puerto SATA '+m[1]+'</span></div><div class="fr"><label>Archivo:</label><span>'+esc(dk.name)+'</span></div><div class="fr"><label>Tamaño virtual:</label><span>'+gb(dk.size)+'</span></div><div class="fr"><label>Detalles:</label><span>'+(dk.fixed?'Tamaño fijo':'Reservado dinámicamente')+'</span></div>';
+    else if(s==='dvd')at='<div class="fr"><label>Unidad óptica:</label><span>IDE secundario maestro</span></div><div class="fr"><label>Disco:</label><span>'+(r.iso?esc(r.iso):'Vacío')+'</span></div>';
+    else if(s==='sata'||s==='ide')at='<div class="fr"><label>Nombre:</label><span>'+(s==='sata'?'SATA':'IDE')+'</span></div><div class="fr"><label>Tipo:</label><span>'+(s==='sata'?'AHCI':'PIIX4')+'</span></div>';
+    c='<div style="display:grid;grid-template-columns:360px 1fr;gap:16px"><div><div style="font-size:13.5px;margin-bottom:4px">Dispositivos de almacenamiento</div><div class="stree">'+tr+'</div><div class="stbar"><span class="ibtn"'+T('x:addctrl')+' title="Añade controlador">'+I.ctrl+'</span><span class="ibtn"'+T('st:remove')+' title="Elimina el dispositivo seleccionado">'+I.discard+'</span></div></div><div><div style="font-size:13.5px;margin-bottom:8px">Atributos</div>'+at+'</div></div>'}
+  else if(d.page==='network'){c=tabs([['a1','Adaptador 1'],['a2','Adaptador 2',1],['a3','Adaptador 3',1],['a4','Adaptador 4',1]]);
+    const br=r.net==='bridged';
+    c+=chk('set:neton',r.netOn,'Habilitar adaptador de red')+'<div class="fr" style="margin-top:8px"><label>Conectado a:</label><select class="qi" data-t="set:net"'+(r.netOn?'':' disabled')+'>'+Object.keys(NETS).map(k=>opt(k,NETS[k],r.net)).join('')+'</select></div><div class="fr"><label>Nombre:</label><select class="qi" data-t="set:netif"'+(br&&r.netOn?'':' disabled')+'>'+(br?Object.keys(NICS).map(k=>opt(k,NICS[k],r.netif)).join(''):'<option></option>')+'</select></div>'
+     +'<div class="grp"><span class="gl">Avanzado</span><div class="fr"><label>Tipo de adaptador:</label><select class="qi" disabled><option>Intel PRO/1000 MT Desktop (82540EM)</option></select></div><div class="fr"><label>Modo promiscuo:</label><select class="qi" disabled><option>Denegar</option></select></div><div class="fr"><label>Dirección MAC:</label><input class="qi" readonly value="'+vm.mac+'"></div>'+chk('x:cable',true,'Cable conectado')+'</div>'
+     +'<p class="qnote">'+(r.net==='nat'?'<b>NAT</b>: la máquina sale a Internet a través de tu ordenador y recibe la IP 10.0.2.15. Los demás equipos de la red no la ven.':br?'<b>Adaptador puente</b>: la máquina se conecta a tu red real a través de la tarjeta elegida y recibe una IP de tu router.':'Este modo no se usa en este simulador.')+'</p>'}
+  else c='<p class="qnote">Esta sección no se usa en este simulador.</p>';
+  return qd(310,80,980,700,esc(vm.name)+' - Configuración',left+'<div class="sdp"><h3>'+pg[1]+'</h3>'+c+'</div>',qb('x:help','Ayuda')+'<span style="flex:1"></span>'+qb('set:ok','Aceptar',1)+qb('set:cancel','Cancelar'),{flex:1,close:'set:cancel'})}
+function hdselHTML(d){
+  const s=W.dl.find(x=>x.k==='set'),vm=vmById(s.vm);
+  const att=[];W.vms.forEach(v=>(v.id===s.vm?s.dr.disks:v.disks).forEach(k=>att.push(k)));
+  if(!W.vms.some(v=>v.id===s.vm))s.dr.disks.forEach(k=>att.push(k));
+  const un=W.media.filter(m=>!att.some(k=>k.name===m.name));
+  const real=k=>k.fixed?gb(k.size):k.size>=20?gb(k.size*0.19):'2,00 MB';
+  const row=(k,sel,click)=>'<tr class="'+(click?'click':'')+(sel?' sel':'')+'"'+(click?T('hd:sel',k.name):'')+'><td style="padding-left:24px">'+I.hdd+esc(k.name)+'</td><td>'+gb(k.size)+'</td><td>'+real(k)+'</td></tr>';
+  const tb=(t,l,i)=>'<div class="tbb" style="min-width:70px"'+T(t)+'>'+i.replace('<svg','<svg width="26" height="26"')+l+'</div>';
+  return qd(380,140,840,560,esc(s.dr.name||vm.name)+' - Selector de disco duro','<div style="display:flex;gap:4px;margin:-6px 0 10px">'+tb('hd:add','Añadir',I.add)+tb('hd:create','Crear',I.hddplus)+tb('x:refresh','Actualizar',I.activity)+'</div><table class="qtable"><tr><th>Nombre</th><th>Tamaño virtual</th><th>Tamaño real</th></tr><tr><td colspan="3" style="font-weight:600">▾ Conectado</td></tr>'+att.map(k=>row(k,false,false)).join('')+'<tr><td colspan="3" style="font-weight:600">▾ No conectado</td></tr>'+(un.length?un.map(k=>row(k,d.sel===k.name,true)).join(''):'<tr><td colspan="3" style="padding-left:24px;color:#888">(ninguno)</td></tr>')+'</table>',qb('hd:choose','Elegir',1,!d.sel)+qb('hd:cancel','Cancelar'),{close:'hd:cancel'})}
+function hdnewHTML(d){
+  return qd(420,150,760,560,'Crear disco duro virtual','<h3 class="qh">Ubicación y tamaño del disco duro</h3><p class="qp">Nombre del archivo y tamaño máximo que verá la máquina.</p><div class="fr"><label>Nombre:</label><div class="qrow"><input class="qi" data-t="hn:name" data-k="hnname" value="'+esc(d.name)+'" autocomplete="off" spellcheck="false"><span style="color:#555">.'+d.fmt.toLowerCase()+'</span></div></div>'
+   +'<div class="grp"><span class="gl">Tamaño</span>'+slider('hn:size',d.size,4,200,'GB',[['#e0e8f2',0],['#e0e8f2',100]])+'</div>'
+   +'<div class="grp"><span class="gl">Tipo de archivo de disco duro</span>'+rad('hn:fmt','VDI',d.fmt,'VDI (VirtualBox Disk Image)')+rad('hn:fmt','VHD',d.fmt,'VHD (Virtual Hard Disk)')+rad('hn:fmt','VMDK',d.fmt,'VMDK (Virtual Machine Disk)')+'</div>'
+   +chk('hn:fixed',d.fixed,'Reservar tamaño completo')+chk('x:split',false,'Dividir en archivos de menos de 2 GB'),qb('hn:finish','Terminar',1)+qb('hn:cancel','Cancelar'),{close:'hn:cancel'})}
+function animOverlay(){
+  if(!ANIM)return '';
+  if(ANIM.kind==='import')return '<div class="shade"></div>'+qd(560,330,480,170,'Importar servicio virtualizado','<p class="qp">Importando servicio virtualizado…<br><span style="font-size:13px;color:#555">Copiando el disco a C:\\Users\\alumno\\VirtualBox VMs</span></p><div class="prog"><i style="--d:1.5s"></i></div>','',{close:'x:wait'});
+  if(ANIM.kind==='inst')return '';
+  return ''}
+
+/* ═══ §GUIA ═══ */
+const fillHTML=s=>String(s).replace(/«(\w+)»/g,(m,k)=>V[k]!=null?'<span class="kn">'+esc(V[k])+'</span>':'<span class="ph">'+k+'</span>');
+const subVars=s=>String(s).replace(/«(\w+)»/g,(m,k)=>V[k]!=null?V[k]:m);
+let guideMin=false,HL=false;const OPENH=new Set();
+const PHC=b=>{const ph=[];(b.steps||[]).forEach(s=>{if(!ph.includes(s.phase))ph.push(s.phase)});return p=>['p1','pr','p3'][ph.indexOf(p)%3]};
+function renderGuide(){
+  const G=$('guide'),p=progress(B),done=p.n>=p.total,last=BLOCKS.indexOf(B)===BLOCKS.length-1;
+  G.className='guide'+(B.free?' free':'')+(done?' done':'')+(guideMin&&!done?' min':'');$('frame').classList.toggle('gopen',!guideMin||done);
+  const head='<div class="g-head"><div class="g-blk">'+B.id+' - '+esc(B.name)+'</div>'+(done?'':'<button class="g-min" id="gmin" type="button" aria-label="'+(guideMin?'Mostrar la guía':'Minimizar la guía')+'">'+(guideMin?'+':'–')+'</button>')+'</div>';
+  const fin='<div class="g-text"><b>¡Bloque completado!</b> '+(B.doneMsg||'')+'</div>'+(last?'':'<button class="g-next" id="gnext" type="button">Ir al bloque siguiente →</button>');
+  let h=head;
+  if(B.free){const got=new Set(BS.got);
+    h+='<div class="g-meta"><span class="chip lb">Ejercicio libre</span><span>'+got.size+' de '+p.total+' objetivos</span></div><div class="bar"><i style="width:'+(got.size/p.total*100)+'%"></i></div>'+(done?fin:B.intro?'<div class="g-text">'+fillHTML(B.intro)+'</div>':'');
+    h+='<ul class="objs">'+B.objs.map(o=>{const ok=got.has(o.id);return '<li class="obj'+(ok?' ok':'')+(NEW.has(o.id)?' new':'')+'"><span class="ck" aria-hidden="true">'+(ok?'✓':'')+'</span><span class="ot">'+fillHTML(o.text)+'</span>'+(o.hint&&!ok?'<details data-id="'+esc(o.id)+'"'+(OPENH.has(o.id)?' open':'')+'><summary>Pista</summary>'+fillHTML(o.hint)+'</details>':'')+'</li>'}).join('')+'</ul>';
+    if(B.tools&&!done)h+='<div class="tools">Herramientas: '+B.tools.map(t=>'<code>'+esc(t)+'</code>').join(' ')+'</div>';
+  }else if(done)h+='<div class="bar"><i style="width:100%"></i></div>'+fin;
+  else{const s=B.steps[idx];
+    h+='<div class="g-meta"><span class="chip '+PHC(B)(s.phase)+'">'+esc(s.phase)+'</span><span>Paso '+(idx+1)+' de '+p.total+'</span></div><div class="bar"><i style="width:'+(idx/p.total*100)+'%"></i></div><div class="g-text">'+fillHTML(s.text)+'</div>';
+    if(s.cmd!=null)h+='<div class="g-lab">'+(s.act==='ht:line'?'ESCRIBE ESTE COMANDO':s.pw?'ESCRIBE LA CONTRASEÑA':'ESCRIBE EN LA MÁQUINA')+'</div><div class="g-cmd">'+(s.act==='ht:line'?'<span class="pre">$ </span>':'')+fillHTML(esc(s.cmd))+'</div>';
+    else h+='<div class="g-lab">HAZ ESTO<button type="button" id="ghl">'+(HL?'Ocultar':'Mostrar dónde')+'</button></div><div class="g-act">'+fillHTML(s.how||'')+'</div>';
+  }
+  G.innerHTML=h;NEW.clear();
+  const b=$('gmin');if(b)b.onclick=()=>{guideMin=!guideMin;renderGuide()};
+  const n=$('gnext');if(n)n.onclick=()=>enterBlock(BLOCKS[BLOCKS.indexOf(B)+1].id);
+  const l=$('ghl');if(l)l.onclick=()=>{HL=!HL;renderGuide();render()};
+  G.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)OPENH.add(d.dataset.id);else OPENH.delete(d.dataset.id)}));
+}
+// «Mostrar dónde»: señala el elemento del paso o, si aún no se ve, el que lleva hasta él
+const PRE={'fd:open':['[data-t="fd:sel"]','[data-t="wz:isobrowse"]','[data-t="imp:browse"]'],'set:desc':['[data-t="set:tab"][data-v="desc"]','[data-t="set:page"][data-v="general"]'],'set:name':['[data-t="set:tab"][data-v="basic"]','[data-t="set:page"][data-v="general"]'],
+ 'set:ram':['[data-t="set:tab"][data-v="mb"]','[data-t="set:page"][data-v="system"]'],'set:cpu':['[data-t="set:tab"][data-v="cpu"]','[data-t="set:page"][data-v="system"]'],'set:net':['[data-t="set:page"][data-v="network"]'],'set:netif':['[data-t="set:page"][data-v="network"]'],
+ 'st:adddisk':['[data-t="set:page"][data-v="storage"]'],'hd:choose':['[data-t="hd:sel"]'],'vmm:acpi':['[data-t="menu:vmaquina"]'],'vmd:eject':['[data-t="menu:vdisp"]'],'imp:open':['[data-t="menu:marchivo"]'],'vm:new':['[data-t="menu:mmaquina"]']};
+function applyHL(){
+  if(!HL||B.free||idx>=B.steps.length)return;const s=B.steps[idx],ST=$('stage');
+  let sel=s.cmd!=null?'[data-line="'+s.act+'"]':'[data-t="'+s.act+'"],[data-dt="'+s.act+'"]';
+  let els=[...ST.querySelectorAll(sel)];
+  if(!els.length)for(const p of PRE[s.act]||[]){els=[...ST.querySelectorAll(p)];if(els.length)break}
+  els.forEach(e=>{const t=e.matches('input[type=checkbox],input[type=radio]')?e.closest('label')||e:e;t.classList.add('hl')})}
+let errT=null;
+function showErr(head,msg,cmdHTML,info,mono){const E_=$('err');E_.className='errc'+(info?' info':'');
+  E_.innerHTML='<b class="h">'+head+'</b>'+(msg?'<div class="m">'+msg+'</div>':'')+(cmdHTML?'<div class="c'+(mono?' mono':'')+'">'+cmdHTML+'</div>':'')+'<button class="x" type="button" aria-label="Cerrar">×</button>';
+  E_.hidden=false;void E_.offsetWidth;E_.classList.add('shake');E_.querySelector('.x').onclick=hideErr;clearTimeout(errT);errT=setTimeout(hideErr,info?6000:9000)}
+function hideErr(){$('err').hidden=true;clearTimeout(errT)}
+function note(h,m,info){if(REPLAY)return;showErr(h,m,'',true)}
+
+/* ═══ §MOTOR ═══ Registro del bloque (BS.log): {a:acción, v:valor, adv:1 si completó un paso, caps:variables}. Al entrar en un bloque se crea el mundo limpio y se reaplica el registro. */
+let B=null,BS=null,V={},idx=0,NEW=new Set();
+const norm=s=>String(s).trim().replace(/\s+/g,' ');
+function lineOK(s,v){const t=norm(v);if(t===norm(subVars(s.cmd)))return true;return (s.alts||[]).some(a=>a instanceof RegExp?a.test(t):t===norm(subVars(a)))}
+function lineErr(s,v){showErr(s.pw?'✗ Contraseña incorrecta':'✗ Comando incorrecto',s.pw?'Escribe la contraseña que indica la guía.':'Ajústate a lo que indica la guía:',s.pw?'':fillHTML(esc(s.cmd)),false,true);const i=$('stage').querySelector('[data-line]');if(i){i.value=v;i.select()}}
+function evalObjs(){if(!B.free)return;const got=new Set(BS.got),E={mine:mineVMs,W};
+  for(const o of B.objs){let ok=false;try{ok=!!o.test(E)}catch(e){console.error(e)}if(ok&&!got.has(o.id)){got.add(o.id);NEW.add(o.id)}else if(!ok&&o.live)got.delete(o.id)}
+  BS.got=B.objs.filter(o=>got.has(o.id)).map(o=>o.id);if(BS.got.length===B.objs.length)BS.done=true}
+const logNav=(id,v)=>{if(!NOLOG.test(id))BS.log.push({a:id,v})};
+function act(id,v){
+  if(!B||!W)return;
+  if(ANIM&&!id.startsWith('x:'))return;
+  if(id.startsWith('menu:')){const m=id.slice(5);W.menu=W.menu===m?null:m;render();return}
+  W.menu=null;
+  if(id.startsWith('x:')){showErr('Esta opción no se usa en este simulador','En VirtualBox real sí funciona, pero aquí no hace falta para la actividad.','',true);render();return}
+  hideErr();
+  if(B.free){if(perform(id,v)){logNav(id,v);evalObjs();finish()}else render();return}
+  if(idx>=B.steps.length){if(NAV.test(id)&&perform(id,v))logNav(id,v);else if(!NAV.test(id))showErr('Este bloque ya está completado','Pulsa <b>Reiniciar bloque</b> para repetirlo o pasa al bloque siguiente.','',true);finish();return}
+  const s=B.steps[idx];
+  if(id===s.act&&(s.v===undefined||String(v)===String(s.v))){
+    if(s.cmd!=null&&!lineOK(s,v)){lineErr(s,v);return}
+    const e=s.check?s.check(v,W):null;
+    if(e){if(NAV.test(id)&&perform(id,v))logNav(id,v);finish();showErr('✗ Revisa este paso',e,'',false);return}
+    const caps=s.caps?s.caps(v,W):null;
+    if(!perform(id,v)){render();return}
+    if(caps)Object.assign(V,caps);if(s.after)s.after(W);
+    BS.log.push({a:id,v,adv:1,caps:caps||undefined});idx++;HL=false;finish();return}
+  if(id===s.act&&s.v!==undefined){if(NAV.test(id)&&perform(id,v))logNav(id,v);finish();HL=true;showErr('✗ Esa no es la opción que pide la guía','',fillHTML(s.how||''),false);render();return}
+  if(NAV.test(id)){if(perform(id,v))logNav(id,v);finish();return}
+  if(/:line$/.test(id)&&s.cmd!=null&&s.act===id){lineErr(s,v);return}
+  HL=true;showErr('✗ Esa no es la acción de este paso','Sigue la guía:',s.cmd!=null?fillHTML(esc(s.cmd)):fillHTML(s.how||''),false,s.cmd!=null);renderGuide();render();
+  if(/:line$/.test(id)){const i=$('stage').querySelector('[data-line]');if(i){i.value=v;i.select()}}
+}
+const blankBlock=()=>({log:[],vars:{},got:[],done:false});
+function progress(b){const s=b===B?BS:state.b[b.id];
+  if(b.free)return {n:s?(s.done?b.objs.length:(s.got||[]).length):0,total:b.objs.length};
+  return {n:Math.min(b===B?idx:s?s.log.filter(e=>e.adv).length:0,b.steps.length),total:b.steps.length}}
+function rebuild(id){
+  B=BLOCKS.find(b=>b.id===id)||BLOCKS[0];BS=state.b[B.id]||(state.b[B.id]=blankBlock());
+  V={};idx=0;REPLAY=true;ANIM=null;clearTimeout(animT);EDIT=null;HL=false;mkWorld(B.setup);
+  const L=BS.log;BS.log=[];BS.got=[];evalObjs();
+  for(const e of L){try{if(e.caps)Object.assign(V,e.caps);perform(e.a,e.v);if(e.adv){const s=B.steps[idx];if(s&&s.after)s.after(W);idx++}}catch(err){console.error(err)}BS.log.push(e);evalObjs()}
+  REPLAY=false;W.menu=null;V=Object.assign({},BS.vars||{},V);NEW=new Set()}
+function enterBlock(id){hideErr();rebuild(id);state.cur=B.id;finish()}
+function finish(){save();renderGuide();renderTabs();render()}
+
+/* ═══ §ESTADO ═══ El progreso se guarda en el navegador (localStorage, clave STORE).
+ ACTIVIDAD REALIZADA: cuando todos los bloques están completos se llama una vez a actividadRealizada(), que pone <html data-sim-done="1">
+ y lanza el evento 'sim:complete' (también al cargar, si ya estaba completa). Es lo único que usa el paquete SCORM: no la quites ni la renombres. */
+let state={cur:BLOCKS[0].id,b:{}};
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return resumen().blocks;}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function loadState(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)));if(s&&s.b)return s}catch(e){}return {cur:BLOCKS[0].id,b:{}}}
+function save(){BS.vars=Object.assign({},V);simStore(JSON.stringify(state));simReport()}
+function resumen(){const blocks=BLOCKS.map(b=>{const p=progress(b);return {id:b.id,name:b.name,step:p.n,total:p.total,done:p.n>=p.total}});return {done:blocks.every(b=>b.done),blocks}}
+function comprobarFin(){reportProgress()}
+function actividadRealizada(){actividadRealizada.hecha=true;document.documentElement.dataset.simDone='1';window.dispatchEvent(new CustomEvent('sim:complete'))}
+
+/* ═══ §UI ═══ */
+function renderTabs(){const Tb=$('tabs');Tb.classList.toggle('many',BLOCKS.length>3);
+  Tb.innerHTML=BLOCKS.map(b=>{const p=progress(b),d=p.n>=p.total;return '<button type="button" class="tab'+(b===B?' on':'')+(d?' done':'')+'" data-id="'+b.id+'" title="'+esc(b.id+' - '+b.name)+'"'+(b===B?' aria-current="step"':'')+'><span class="num">'+(d?'✓':b.id)+'</span><span class="bname">'+esc(b.id+' - '+b.name)+'</span><span class="prog">'+p.n+'/'+p.total+'</span></button>'}).join('');
+  Tb.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{const id=+t.dataset.id;if(id!==B.id)enterBlock(id)})}
+let armT=null;
+$('bReset').onclick=function(){
+  if(!this.classList.contains('arm')){this.classList.add('arm');this.textContent='¿Seguro? Pulsa otra vez';clearTimeout(armT);armT=setTimeout(()=>{this.classList.remove('arm');this.textContent='Reiniciar bloque'},3500);return}
+  clearTimeout(armT);this.classList.remove('arm');this.textContent='Reiniciar bloque';state.b[B.id]=blankBlock();enterBlock(B.id)};
+const strip=s=>String(s||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+function transcript(b){const s=state.b[b.id];if(!s)return [];let i=0;const L=[];
+  for(const e of s.log){const st=!b.free&&e.adv?b.steps[i++]:null;
+    if(/:line$/.test(e.a))L.push((e.adv?'✓ ':'  ')+(e.a==='ht:line'?'$ ':'[máquina] ')+(st&&st.pw?'********':e.v));
+    else L.push((e.adv?'✓ ':'  ')+(st?strip(st.how):e.a+(e.v!=null&&e.v!==''?' = '+e.v:'')))}
+  return L}
+let downloads=null;
+if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{if(d){downloads=d;$('bDown').hidden=false}}).catch(()=>{});
+else{downloads={save:({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return Promise.resolve({status:'saved'})}};$('bDown').hidden=false}
+$('bDown').onclick=async()=>{if(!downloads)return;const L=['Registro de práctica · '+ACT.title,'Generado: '+new Date().toLocaleString('es-ES'),''];
+  for(const b of BLOCKS){const p=progress(b),s=state.b[b.id];L.push('='.repeat(60),'Bloque '+b.id+' - '+b.name+' ('+(b.free?'libre':'guiado')+') · '+p.n+'/'+p.total,'='.repeat(60));
+    if(!s||!s.log.length){L.push('(sin empezar)','');continue}
+    const vs=s.vars||{};if(Object.keys(vs).length)L.push('Valores elegidos: '+Object.keys(vs).filter(k=>k!=='pass').map(k=>k+' = '+vs[k]).join(', '));
+    L.push('',...transcript(b),'')}
+  try{await downloads.save({filename:'registro_practica_'+ACT.code+'.txt',data:L.join('\n')})}catch(err){if(err&&err.code!=='declined')showErr('No se ha podido descargar el registro','Inténtalo de nuevo dentro de un momento.','',true)}};
+// Ratón y teclado sobre la pantalla simulada
+const ST=$('stage');
+const valOf=el=>el.type==='checkbox'?el.checked:el.value;
+function toFront(el){const w=el.closest('[data-win]');if(!w||W.dl.length)return;const i=+w.dataset.win;if(i!==W.wins.length-1){const x=W.wins.splice(i,1)[0];W.wins.push(x);return true}}
+// Doble clic propio: el primer clic redibuja la pantalla y el navegador perdería el evento dblclick
+let lastC={k:null,t:0};
+function doDouble(el){if(el.dataset.ed){EDIT=el.dataset.ed;render();return}const t=el.dataset.dt,v=el.dataset.dv;if(t==='fd:open'){act('fd:sel',v);act('fd:open',v)}else act(t,v)}
+ST.addEventListener('click',e=>{
+  const dd=e.target.closest('[data-dt],[data-ed]');
+  if(dd&&!e.target.closest('input,select,textarea')){const k=(dd.dataset.dt||'ed:'+dd.dataset.ed)+'|'+(dd.dataset.dv||''),now=Date.now();
+    if(lastC.k===k&&now-lastC.t<500){lastC={k:null,t:0};e.preventDefault();doDouble(dd);return}lastC={k,t:now}}
+  const el=e.target.closest('[data-t]');
+  const moved=toFront(e.target);
+  if(el&&ST.contains(el)){if(el.matches('input,select,textarea'))return;e.preventDefault();act(el.dataset.t,el.dataset.v);return}
+  if(W.menu){W.menu=null;render();return}
+  if(moved)render()});
+ST.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.t)return;const t=el.dataset.t;if(t.startsWith('x:')){act(t);return}
+  if(el.dataset.k==='edit')EDIT=null;act(t,valOf(el))});
+ST.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.dataset.k)return;const k=el.dataset.k;
+  if(/r$/.test(k)){const n=ST.querySelector('[data-k="'+k.slice(0,-1)+'n"]');if(n)n.value=el.value}
+  else if(/n$/.test(k)&&el.type==='number'){const r=ST.querySelector('[data-k="'+k.slice(0,-1)+'r"]');if(r)r.value=el.value}
+  if(!$('err').hidden&&!$('err').classList.contains('info')&&el.dataset.line)hideErr()});
+function hostTab(inp){const v=inp.value,m=/(\S*)$/.exec(v),w=m[1],pre=w.replace(/^\.\//,'');
+  for(const base of ['Descargas/']){const full=base+DEB;if(pre.length>=base.length&&full.startsWith(pre)){inp.value=v.slice(0,v.length-w.length)+(w.startsWith('./')?'./':'')+full;return}if(base.startsWith(pre)&&pre){inp.value=v.slice(0,v.length-w.length)+(w.startsWith('./')?'./':'')+base;return}}}
+ST.addEventListener('keydown',e=>{const el=e.target;
+  if(el.dataset&&el.dataset.line){
+    if(e.key==='Enter'){e.preventDefault();act(el.dataset.line,el.value);return}
+    if(e.key==='Tab'){e.preventDefault();if(el.dataset.line==='ht:line')hostTab(el);return}
+    if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();return}return}
+  if(e.key==='Enter'&&el.matches&&el.matches('input[data-t]:not([type=checkbox]):not([type=radio])')){e.preventDefault();el.blur();return}
+  if(e.key==='Escape'&&EDIT){EDIT=null;render()}});
+document.addEventListener('keydown',e=>{
+  if(!W||!B)return;
+  if(e.code==='ControlRight'&&W.cap){e.preventDefault();act('vm:release');return}
+  if(e.key==='Escape'&&W.menu){W.menu=null;render();return}
+  const t=e.target;if(t&&t.matches&&t.matches('input,textarea,select')&&!t.disabled)return;
+  if(!W.cap||W.dl.length)return;const vm=curVM();if(!vm||vm.state!=='run')return;
+  if(vm.scr==='wboot'||e.key==='Enter'){const f=ST.querySelector('.vmscr .f[data-t]');if(f){e.preventDefault();act(f.dataset.t,f.dataset.v)}}});
+// Escalado de la pantalla interna de 1600×900
+const SW=$('sw');
+function fitScreen(){const w=SW.clientWidth,h=SW.clientHeight;if(!w||!h)return;const s=Math.min(w/1600,h/900);ST.style.transform='scale('+s+')';ST.style.left=((w-1600*s)/2)+'px';ST.style.top=((h-900*s)/2)+'px'}
+if(window.ResizeObserver)new ResizeObserver(fitScreen).observe(SW);window.addEventListener('resize',fitScreen);
+window.__SIM={  // para pruebas automáticas
+  state:()=>{const p=progress(B),s=!B.free&&B.steps[idx];return {block:B.id,mode:B.free?'libre':'guiado',step:p.n,total:p.total,act:s?s.act:null,v:s?s.v:undefined,cmd:s&&s.cmd!=null?subVars(s.cmd):null,how:s?strip(s.how):null,vars:Object.assign({},V),dialog:top()?top().k:null,wins:W.wins.map(w=>w.k),cap:W.cap,objs:B.free?B.objs.map(o=>({id:o.id,done:BS.got.includes(o.id)})):null,done:p.n>=p.total,anim:!!ANIM}},
+  enter:n=>enterBlock(n),act:(id,v)=>act(id,v),
+  line:t=>act(frontWin()&&frontWin().k==='term'?'ht:line':'vm:line',t),
+  world:()=>JSON.parse(JSON.stringify(W)),skipAnim:()=>{ANIM=null;clearTimeout(animT);render()},
+  progress:()=>resumen()};
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();document.title=ACT.title;$('t1').textContent=ACT.title;
+  comprobarFin();
+  enterBlock(state.cur||BLOCKS[0].id);fitScreen();
+})();
+})();
+</script>
+</body>
+</html>

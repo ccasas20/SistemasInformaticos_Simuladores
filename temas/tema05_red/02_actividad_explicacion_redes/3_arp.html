@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<title>Redes · Protocolo ARP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: aula de redes, preciso y sereno (Guía del Simulador de Redes v1)
+   IDEA: una LAN real: cuatro ordenadores con su terminal, un switch, un router y las tramas viajando por los cables
+   PICTURE: topología SVG con tramas ARP animadas, inspector por capas y pantallas de los equipos
+   COLOUR and TYPE: tokens de la guía (Ubuntu / Ubuntu Mono, naranja #E95420, colores por capa; ARP en cian)
+   LAYOUT: cabecera con pestañas, ventana con escenario y guía superpuesta; terminal flotante y arrastrable */
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;
+  --txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;
+  --green:#4ec931;--blue:#4a90f0;--cyan:#34c6d9;--red:#ef4444;--mag:#c678dd;
+  --ok:#2ea043;--err:#c62828;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--page);color:var(--txt);font-family:Ubuntu,system-ui,sans-serif;font-size:14px;overflow:hidden}
+button,input,select{font-family:inherit}
+code,.mono{font-family:var(--mono)}
+
+/* Cabecera */
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--orange);display:grid;place-items:center;flex:none}
+.ttl{flex:none;line-height:1.25}
+.ttl b{font-size:15px;display:block}
+.ttl small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;justify-content:center;scrollbar-width:thin}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px;flex:none}
+.tab:hover{border-color:var(--line);color:var(--txt)}
+.tab .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#2a2a31;border:1px solid var(--line);font-weight:700;font-size:12px;color:var(--txt)}
+.tab .pg{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.tab.on{background:#33231c;border-color:#5a2f1d;color:#ffb48f}
+.tab.on .n{background:var(--orange);border-color:var(--orange);color:#fff}
+.tab.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+#reset{flex:none;white-space:nowrap}
+#reset.arm{border-color:var(--orange);color:#ffb48f}
+@media (min-width:821px) and (max-width:1550px){.tab:not(.on) .nm,.tab:not(.on) .pg{display:none}}
+
+/* Ventana principal */
+main{flex:1;min-height:0;padding:14px 16px 16px;display:flex}
+.win{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);background:var(--term-bg);border:1px solid #000}
+.tbar{height:36px;flex:none;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;padding:0 90px}
+.wb{position:absolute;right:12px;top:11px;display:flex;gap:8px}
+.wb i{width:14px;height:14px;border-radius:50%;background:#4a4a52;display:block}
+.wb i:last-child{background:var(--orange)}
+.stagewrap{flex:1;position:relative;min-height:0;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:calc(100% - 440px);height:100%;display:block}
+.stagewrap.gmin #stage{width:100%}
+
+/* Guía */
+.guide{position:absolute;top:14px;right:16px;width:400px;max-height:calc(100% - 28px);overflow:auto;background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;box-shadow:0 12px 34px rgba(0,0,0,.5);z-index:6}
+.guide.q{border-color:var(--blue)}
+.guide.done{border-color:var(--ok)}
+.guide.min{width:auto;padding:0;border:0;background:none;box-shadow:none;overflow:visible}
+.gpill{background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.g-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.g-x{background:none;border:1px solid var(--line);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+.g-x:hover{color:var(--txt);border-color:#4a4a52}
+.g-m{display:flex;align-items:center;gap:10px;margin:8px 0 7px;font-size:12px;color:var(--muted)}
+.chip{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid}
+.chip.p1{background:#33231c;color:#ffb48f;border-color:#5a2f1d}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.g-bar{height:4px;background:#2a2a31;border-radius:3px;overflow:hidden;margin-bottom:12px}
+.g-bar i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.q .g-bar i{background:var(--blue)}
+.guide.done .g-bar i{background:var(--ok)}
+.g-t{font-size:14px;line-height:1.55;color:#dcdce0}
+.g-t b{color:#fff}
+.g-t code,.g-done code,.objs code,.g-i code,.cmdl code{background:#2a2a31;border:1px solid #3a3a42;padding:0 5px;border-radius:4px;font-size:13.5px;color:#ffd2bd;white-space:nowrap}
+.g-q{margin-top:12px;padding-top:12px;border-top:1px dashed #2c4a6e}
+.g-q.do{border-top-color:#5a2f1d}
+.g-r{font-size:11px;font-weight:700;letter-spacing:.12em;color:#9cc7ff;margin-bottom:8px}
+.g-q.do .g-r{color:#ffb48f}
+.g-i{margin:0 0 9px;font-size:13px;color:#cfd3dc;line-height:1.45}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{background:#1d2a3a;border:1px solid #2c4a6e;color:#cfe3ff;padding:9px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;text-align:left;line-height:1.35}
+.opt:hover:not(:disabled){border-color:var(--blue);background:#22344c}
+.opt.sel{background:#24406a;border-color:var(--blue)}
+.opt:disabled{opacity:.5;cursor:default}
+.opts.col{flex-direction:column}
+.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vrow input{flex:1;min-width:140px;background:#0c0c0c;border:1px solid #2c4a6e;color:#e8e8ea;font-family:var(--mono);font-size:16px;padding:8px 10px;border-radius:8px;outline:none}
+.vrow input:focus,.qt input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(74,144,240,.25)}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--orange2)}
+.btn:disabled,.btn2:disabled{opacity:.45;cursor:default}
+.btn2{background:#2a2a31;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.btn2:hover:not(:disabled){border-color:#4a4a52}
+.g-n{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.g-n .btn{margin-left:auto}
+.g-hint{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.g-hint b{color:#cfcfd6}
+.g-done{margin-top:14px;padding:12px 13px;border-radius:10px;background:#15291b;border:1px solid #2e6b3a}
+.g-done b{color:#9be39b;font-size:15px}
+.g-done p{margin:6px 0 10px;font-size:13.5px;line-height:1.5;color:#cfe9d2}
+.qt{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+.qt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:4px;font-weight:500}
+.qt td{padding:3px 4px;font-family:var(--mono);color:#d3d7cf;font-size:13.5px;white-space:nowrap}
+.qt td.lk{color:#9be39b}
+.qt input{width:100%;min-width:0;background:#0c0c0c;border:1px solid #2c4a6e;color:#fff;font-family:var(--mono);font-size:14px;padding:6px;border-radius:6px;outline:none}
+.qt input.bad{border-color:var(--red)}
+.objs{list-style:none;padding:0;margin:12px 0}
+.objs li{display:flex;gap:9px;padding:7px 0;font-size:13.5px;line-height:1.4;border-bottom:1px dashed #2e2e35}
+.objs li i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #4a4a52;display:grid;place-items:center;font-style:normal;font-size:11px;margin-top:1px}
+.objs li.ok i{background:var(--ok);border-color:var(--ok);color:#fff}
+.objs li.ok .ot{text-decoration:line-through;color:#9be39b}
+.objs small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.cmdl{font-size:12.5px;color:var(--muted);line-height:1.9}
+
+/* Error */
+.err{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:#c62828;border:1px solid #ff8a80;border-radius:10px;padding:12px 44px 12px 16px;color:#fff;display:none;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
+.err.show{display:block;animation:shake .45s}
+.err b{display:block;margin-bottom:2px}
+.err code{font-family:var(--mono);background:rgba(0,0,0,.22);padding:0 4px;border-radius:4px}
+.err .ex{position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;width:30px;height:30px;line-height:1}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+
+/* Pantalla del equipo (monitor + escritorio + terminal) */
+.mon{position:absolute;left:16px;bottom:14px;width:min(720px,calc(100% - 32px));z-index:9;display:none;flex-direction:column;align-items:center;filter:drop-shadow(0 18px 28px rgba(0,0,0,.65))}
+.mon.show{display:flex}
+.mon-frame{width:100%;background:#1b1b1f;border:1px solid #3a3a42;border-radius:12px;padding:9px 9px 17px;position:relative}
+.mon-frame::after{content:'';position:absolute;right:14px;bottom:6px;width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.mon-stand{width:84px;height:14px;background:linear-gradient(#2a2a31,#1f1f24);clip-path:polygon(22% 0,78% 0,100% 100%,0 100%)}
+.mon-base{width:150px;height:6px;border-radius:3px;background:#2a2a31}
+.desk{background:radial-gradient(circle at 80% 20%,#7a2e4a 0,#3b1c36 40%,#1c1426 100%);border-radius:4px;overflow:hidden}
+.desk-top{height:24px;background:#0f0f12;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-size:12px;color:#ddd;cursor:move;user-select:none}
+.desk-top b{font-weight:500}
+.twin{margin:10px 12px 12px;border-radius:9px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5);border:1px solid #000}
+.mon.con .desk{background:none}
+.mon.con .desk-top{display:none}
+.mon.con .twin{margin:0}
+.mon.con .mon-frame{padding:0;border-radius:10px;overflow:hidden}
+.mon.con .mon-frame::after,.mon.con .mon-stand,.mon.con .mon-base{display:none}
+.twin-bar{height:34px;background:#2b2b2b;display:flex;align-items:center;justify-content:center;position:relative;color:#ddd;font-size:13px;cursor:move;user-select:none;padding:0 80px}
+.twin-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.twin-btn{position:absolute;right:8px;top:6px;display:flex;gap:6px}
+.twin-btn button{width:22px;height:22px;border-radius:50%;border:0;background:#4a4a52;color:#fff;font-size:12px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.twin-btn button.x{background:var(--orange)}
+.tbody{background:var(--term-bg);color:var(--term-fg);font-family:var(--mono);font-size:13px;line-height:1.38;padding:8px 10px;height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;cursor:text}
+.tline{min-height:1.38em}
+.tp-u{color:var(--green);font-weight:700}.tp-d{color:var(--blue);font-weight:700}
+.tc-y{color:#e5c07b}.tc-m{color:#d78ef0}.tc-c{color:#56d4e4}.tc-g{color:#7ee07e}.tc-r{color:#ff6b6b}.tc-k{color:#7d7d87}
+.tin-row{display:flex;white-space:pre}
+.tin-row input{flex:1;min-width:20px;background:transparent;border:0;outline:none;color:var(--term-fg);font-family:var(--mono);font-size:13px;padding:0;caret-color:#e8e8ea}
+.tin-row input:disabled{color:#62626c}
+.mon-help{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.mon-help button{background:#202027;border:1px solid #3a3a42;color:#cfd3dc;font-family:var(--mono);font-size:12.5px;border-radius:6px;padding:4px 8px;cursor:pointer}
+.mon-help button:hover{border-color:var(--orange);color:#fff}
+.monmin{position:absolute;left:16px;bottom:14px;z-index:9;display:none;background:#202027;border:1px solid #3a3a42;color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.monmin.show{display:block}
+.monmin.new{border-color:var(--orange);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(233,84,32,.25)}}
+
+/* Inspector de PDU */
+.ovl{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;z-index:20;align-items:center;justify-content:center;padding:16px}
+.ovl.show{display:flex}
+.insp{background:#18181c;border:1px solid #3a3a42;border-radius:12px;width:min(880px,100%);max-height:100%;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.insp.sel{border-color:var(--blue)}
+.ih{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #2a2a31}
+.ih b{font-size:15px}
+.ih small{color:var(--muted);font-size:12.5px;margin-left:6px}
+.isel{margin:12px 16px 0;padding:9px 12px;border-radius:8px;background:#1d2a3a;border:1px solid #2c4a6e;color:#cfe3ff;font-size:13.5px}
+.crumb{display:flex;gap:6px;align-items:center;padding:12px 16px 2px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.crumb button{border:1px solid;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;font-weight:500}
+.crumb button.cur{box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.lvl{display:flex;gap:12px;padding:12px 16px 4px;align-items:stretch;flex-wrap:wrap}
+.hdr{display:flex;flex-wrap:wrap;gap:8px;flex:3;min-width:260px;align-content:flex-start}
+.fbox{border:1px solid;border-radius:8px;padding:7px 10px;min-width:118px;flex:1 1 auto}
+.fbox small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;margin-bottom:2px}
+.fbox b{font-family:var(--mono);font-size:14.5px;font-weight:400;color:#fff;white-space:nowrap}
+.insp.sel .fbox{cursor:pointer;outline:2px dashed rgba(74,144,240,.7);outline-offset:1px}
+.insp.sel .fbox:hover{outline-color:#b5d3ff;filter:brightness(1.15)}
+.cont{flex:1.1;min-width:150px;border:2px dashed;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;cursor:pointer;text-align:center}
+.cont b{font-size:14px}.cont small{font-size:12px;opacity:.85}
+.cont.none{cursor:default;border-style:dotted;opacity:.8}
+.brs{display:flex;gap:12px;padding:6px 16px 10px;font-size:11.5px;color:var(--muted)}
+.brs span{border-top:2px solid #3a3a42;padding-top:3px;text-align:center}
+.inote{padding:4px 16px 14px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.ibar{display:flex;gap:8px;padding:0 16px 14px}
+.nest{border:1.5px solid;border-radius:10px;padding:8px 10px 10px;margin-top:6px}
+.nest>.nt{font-size:12px;font-weight:700;margin-bottom:6px}
+.nest .hdr{min-width:0}
+.L2{background:#33231c;border-color:#5a2f1d;color:#ffb48f}
+.LA{background:#0f272c;border-color:#1f5560;color:#8fe3ef}
+.L3{background:#1d2a3a;border-color:#2c4a6e;color:#9cc7ff}
+.LI{background:#172238;border-color:#36507a;color:#b9d4ff}
+.cont.LA{border-color:#34c6d9}.cont.L3{border-color:#4a90f0}.cont.LI{border-color:#7aa5e8}
+
+/* Escenario SVG */
+#stage text{font-family:Ubuntu,system-ui,sans-serif}
+#stage .mono{font-family:var(--mono)}
+.lk{stroke:#4b4b55;stroke-width:3}
+.lk.wan{stroke:#34c6d9;stroke-width:2.5;stroke-dasharray:7 7;animation:dash 1.4s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.node{cursor:pointer}
+.mon-r{fill:#2a2a31;stroke:#9a9aa3;stroke-width:1.5}
+.node:hover .mon-r,.node:hover .rt,.node:hover .swb,.node:hover .cld{stroke:#E95420}
+.scr{fill:#13253a}
+.prm{fill:#4ec931;font-size:13px;font-weight:700}
+.stand{fill:#3a3a42}
+.dname{fill:#e8e8ea;font-size:14px;font-weight:700;text-anchor:middle}
+.dip{fill:#9a9aa3;font-size:12.5px;text-anchor:middle}
+.rt{fill:#1d2a3a;stroke:#4a90f0;stroke-width:2}
+.rta{stroke:#9cc7ff;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.swb{fill:#202027;stroke:#9a9aa3;stroke-width:1.5}
+.swa{stroke:#9a9aa3;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cld{fill:#1a1d24;stroke:#5a6170;stroke-width:1.5}
+.cldt{fill:#cfd3dc;font-size:13px;text-anchor:middle;font-weight:500}
+.lbl{fill:#e8e8ea;font-size:14px;font-weight:700}
+.lbl2{fill:#9a9aa3;font-size:12.5px}
+.swl{fill:#9a9aa3;font-size:12.5px;text-anchor:middle}
+.pt rect{fill:#3a3a42;stroke:#5a5a64;stroke-width:1}
+.pt.known rect{fill:#1b3b24;stroke:#2ea043}
+.pt.in rect{fill:#E95420;stroke:#ff9a70}
+.pt.out rect{fill:#4a90f0;stroke:#b5d3ff}
+.ptl{fill:#7d7d87;font-size:9.5px;text-anchor:middle}
+.arpc rect{fill:#0f2230;stroke:#2b6a8a}
+.arpc text{fill:#8fd3ff;font-size:11.5px;text-anchor:middle;dominant-baseline:central}
+.arpc.f rect{fill:#3a2418;stroke:#E95420}.arpc.f text{fill:#ffb48f}
+.st text{font-size:12.5px;dominant-baseline:central;font-weight:500}
+.st.info rect{fill:#1d2a3a;stroke:#4a90f0}.st.info text{fill:#9cc7ff}
+.st.warn rect{fill:#33231c;stroke:#E95420}.st.warn text{fill:#ffb48f}
+.st.ok rect{fill:#15301e;stroke:#2ea043}.st.ok text{fill:#a6e3a1}
+.bdg text{font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#fff}
+.bdg.ok rect{fill:#2ea043}.bdg.x rect{fill:#c62828}
+.hint{fill:none;stroke:#4a90f0;stroke-width:2;stroke-dasharray:6 5;animation:hintp 1.4s ease-in-out infinite}
+@keyframes hintp{50%{stroke:#b5d3ff;stroke-width:3}}
+.fr{cursor:pointer}
+.fr .bx{fill:#33231c;stroke:#E95420;stroke-width:1.5}
+.fr .lb{fill:#ffb48f;font-size:11.5px;font-weight:700;dominant-baseline:central}
+.fr .ch{stroke-width:1.2}
+.fr .ch.arp{fill:#0f272c;stroke:#34c6d9}.fr .ct.arp{fill:#8fe3ef}
+.fr .ch.ip{fill:#1d2a3a;stroke:#4a90f0}.fr .ct.ip{fill:#9cc7ff}
+.fr .ct{font-size:9.5px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.fr.x .body{opacity:.45}
+.fr .ring{fill:none;stroke:#ff7a45;stroke-width:2;animation:ringp 1.2s ease-in-out infinite}
+@keyframes ringp{50%{stroke-opacity:.25}}
+.fr .mk circle{stroke:#fff;stroke-width:1.2}
+.fr .mk.ok circle{fill:#2ea043}.fr .mk.x circle{fill:#c62828}
+.fr .mk text{fill:#fff;font-size:10px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.fr:hover .bx{stroke:#ffb48f}
+[data-fx]{animation-duration:.45s;animation-fill-mode:both;animation-timing-function:ease-out}
+[data-fx="in"]{animation-name:fxIn}
+[data-fx="pop"]{animation-name:fxPop;transform-box:fill-box;transform-origin:center}
+@keyframes fxIn{from{opacity:0}to{opacity:1}}
+@keyframes fxPop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.12)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){[data-fx]{animation-duration:.01s!important}.lk.wan,.hint,.fr .ring,.monmin.new{animation:none}.err.show{animation:none}}
+
+/* Responsive */
+@media (max-width:820px){
+  html,body{height:auto}
+  body{overflow:auto}
+  header{flex-wrap:wrap;gap:10px 14px}
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .nm,.tab .pg{display:none}
+  main{padding:10px}
+  .tbar{padding:0 70px}
+  .stagewrap{display:flex;flex-direction:column;overflow:visible}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:12px 12px 0;order:-1}
+  .guide.min{margin:10px 12px 0}
+  #stage,.stagewrap.gmin #stage{position:relative;width:100%;height:auto;aspect-ratio:900/640}
+  .err{position:fixed}
+  .mon{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:8px!important;width:auto}
+  .mon .tbody{height:38vh;font-size:12px}
+  .mon .tin-row input{font-size:16px}
+  .monmin{position:fixed}
+  .ovl{position:fixed}
+  .lvl{flex-direction:column}
+}
+</style>
+<!-- SIM:HOST_SLOT -->
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></div>
+  <div class="ttl"><b id="hTitle"></b><small id="hSub"></small></div>
+  <nav class="tabs" id="tabs" aria-label="Bloques"></nav>
+  <button class="btn2" id="reset">Reiniciar bloque</button>
+</header>
+<main>
+  <div class="win">
+    <div class="tbar"><span id="winTitle"></span><div class="wb" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <div class="stagewrap" id="stagewrap">
+      <svg id="stage" viewBox="0 0 900 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Topología de la red"></svg>
+      <div class="guide" id="guide"></div>
+      <div class="mon" id="mon">
+        <div class="mon-frame">
+          <div class="desk">
+            <div class="desk-top" data-drag="1"><b>Actividades</b><span id="monHost"></span><span id="monClock">mié 10:24</span></div>
+            <div class="twin">
+              <div class="twin-bar" data-drag="1"><span id="twinTitle"></span><div class="twin-btn"><button data-w="min" title="Minimizar" aria-label="Minimizar">–</button><button class="x" data-w="close" title="Cerrar" aria-label="Cerrar">×</button></div></div>
+              <div class="tbody" id="tbody"><div id="tlines"></div><div class="tin-row"><span id="tprompt"></span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Línea de comandos"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="mon-stand"></div><div class="mon-base"></div>
+        <div class="mon-help" id="monHelp"></div>
+      </div>
+      <button class="monmin" id="monmin"></button>
+      <div class="ovl" id="ovl"><div class="insp" id="insp"></div></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </div>
+</main>
+<script>
+{
+/* ======================================================================
+   CONTENIDO: TITLE / STORE / NET / PDUS / BLOCKS
+   ====================================================================== */
+const TITLE='Redes · Protocolo ARP';
+const SUBTITLE='Simulador de red · ARP en una LAN';
+const STORE='simRed_ARP_v1';
+
+/* ---------- Contrato SIM v1 ---------- */
+const SIMHOST=window.SIM_HOST||null;   // (no usar el nombre HOST)
+function progress(B){
+  const st=state&&state.b?state.b[B.id]:null;
+  if(B.free){const t=B.objs.length;return{n:Math.min(st?st.done.length:0,t),total:t};}
+  const total=B.steps.length-1;
+  return{n:Math.min(st?st.max:0,total),total};
+}
+function reportProgress(){
+  const blocks=BLOCKS.map(B=>{const p=progress(B);return{id:B.id,name:B.name,step:p.n,total:p.total,done:p.n>=p.total};});
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,
+           percent:Math.round(100*blocks.reduce((s,b)=>s+b.step/b.total,0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+
+/* ---------- Utilidades ---------- */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ip2n=s=>s.split('.').reduce((a,o)=>a*256+Number(o),0);
+const n2ip=n=>[Math.floor(n/16777216)%256,Math.floor(n/65536)%256,Math.floor(n/256)%256,n%256].join('.');
+const sameNet=(a,b,p)=>Math.floor(ip2n(a)/2**(32-p))===Math.floor(ip2n(b)/2**(32-p));
+const bcastOf=(ip,p)=>n2ip(Math.floor(ip2n(ip)/2**(32-p))*2**(32-p)+2**(32-p)-1);
+const BCAST='FF:FF:FF:FF:FF:FF', ZERO='00:00:00:00:00:00';
+const lc=s=>s.toLowerCase();
+const cisco=m=>{const h=m.replace(/:/g,'').toLowerCase();return h.slice(0,4)+'.'+h.slice(4,8)+'.'+h.slice(8);};
+
+/* ---------- La red (sección 7.1) ---------- */
+const NET={
+  label:'Topología · LAN 10.0.5.0/24',
+  view:[900,640],
+  detail:'std',
+  nets:{lan1:{cidr:'10.0.5.0/24',label:'LAN 1'}},
+  dev:{
+    A:{type:'pc',name:'PC-A',host:'pc-a',at:[130,130],ifs:{enp0s3:{ip:'10.0.5.10/24',mac:'00:1B:44:11:3A:B7',gw:'10.0.5.1'}}},
+    B:{type:'pc',name:'PC-B',host:'pc-b',at:[770,130],ifs:{enp0s3:{ip:'10.0.5.11/24',mac:'3C:52:82:5C:E1:09',gw:'10.0.5.1'}}},
+    C:{type:'pc',name:'PC-C',host:'pc-c',at:[130,450],ifs:{enp0s3:{ip:'10.0.5.12/24',mac:'08:00:27:7F:02:D4',gw:'10.0.5.1'}}},
+    D:{type:'pc',name:'PC-D',host:'pc-d',at:[770,450],ifs:{enp0s3:{ip:'10.0.5.13/24',mac:'F0:1F:AF:9D:4C:21',gw:'10.0.5.1'}}},
+    SW1:{type:'switch',name:'SW1',at:[450,330],size:[260,60],
+         ports:{'Fa0/1':[340,300],'Fa0/2':[560,300],'Fa0/3':[340,360],'Fa0/4':[560,360],'Gi0/1':[450,300]}},
+    R1:{type:'router',name:'R1',at:[450,168],
+        ifs:{'G0/0':{ip:'10.0.5.1/24',mac:'00:1E:7A:0F:00:01'},'G0/1':{ip:'198.51.100.2/30',mac:'00:1E:7A:0F:00:02'}},
+        routes:[{net:'0.0.0.0/0',via:'198.51.100.1',ifc:'G0/1'}]},
+    WAN:{type:'cloud',name:'Internet',at:[450,46]},
+  },
+  links:[['A.enp0s3','SW1.Fa0/1'],['B.enp0s3','SW1.Fa0/2'],['C.enp0s3','SW1.Fa0/3'],['D.enp0s3','SW1.Fa0/4'],['R1.G0/0','SW1.Gi0/1'],['R1.G0/1','WAN',{wan:true}]],
+  isp:{ip:'198.51.100.1',mac:'00:25:9C:4E:11:02'},
+  server:'203.0.113.10',
+};
+const PCS=['A','B','C','D'];
+const lanIf=d=>{const D=NET.dev[d];return D.type==='router'?D.ifs['G0/0']:D.ifs.enp0s3;};
+const ipOf=d=>lanIf(d).ip.split('/')[0];
+const macOf=d=>lanIf(d).mac;
+const gwOf=d=>NET.dev[d].type==='router'?null:lanIf(d).gw;
+const nameOf=d=>NET.dev[d]?NET.dev[d].name:d;
+const devByIp=ip=>Object.keys(NET.dev).find(k=>(NET.dev[k].type==='pc'||NET.dev[k].type==='router')&&ipOf(k)===ip)||null;
+const devByMac=m=>Object.keys(NET.dev).find(k=>(NET.dev[k].type==='pc'||NET.dev[k].type==='router')&&macOf(k)===m)||null;
+const LINKS=NET.links.map(l=>{const[a,ai]=l[0].split('.'),[b,bi]=l[1].split('.');return{a,ai,b,bi:bi||null,wan:!!(l[2]&&l[2].wan)};});
+const swPortTo=d=>{const L=LINKS.find(l=>l.a===d&&l.b==='SW1');return L?L.bi:null;};
+const swNeighbor=p=>{const L=LINKS.find(l=>l.b==='SW1'&&l.bi===p);return L?L.a:null;};
+
+/* ---------- PDU (sección 7.2) ---------- */
+function arpReq(src,tpa){return{l2:{dst:BCAST,src:macOf(src),type:'0x0806'},arp:{op:1,sha:macOf(src),spa:ipOf(src),tha:ZERO,tpa},label:'Petición ARP'};}
+function arpRep(src,dst){return{l2:{dst:macOf(dst),src:macOf(src),type:'0x0806'},arp:{op:2,sha:macOf(src),spa:ipOf(src),tha:macOf(dst),tpa:ipOf(dst)},label:'Respuesta ARP'};}
+function icmp(src,dst,o={}){
+  const sIp=NET.dev[src]?ipOf(src):src,dIp=NET.dev[dst]?ipOf(dst):dst;
+  return{l2:{dst:o.l2dst||macOf(dst),src:o.l2src||macOf(src),type:'0x0800'},l3:{src:sIp,dst:dIp,ttl:o.ttl||64,proto:1},
+         icmp:{type:o.reply?0:8,id:o.id||'0x1a2b',seq:o.seq||1},label:o.reply?'Ping · echo reply':'Ping · echo request'};
+}
+const R1G1=NET.dev.R1.ifs['G0/1'].mac, ISPM=NET.isp.mac, SRV=NET.server;
+const PDUS={
+  q_AB:arpReq('A','10.0.5.11'),
+  r_BA:arpRep('B','A'),
+  e_AB:icmp('A','B'),
+  e_BA:icmp('B','A',{reply:true}),
+  q_CA:arpReq('C','10.0.5.10'),
+  r_AC:arpRep('A','C'),
+  e_CA:icmp('C','A',{id:'0x2c41'}),
+  e_AC:icmp('A','C',{reply:true,id:'0x2c41'}),
+  q_DR:arpReq('D','10.0.5.1'),
+  r_RD:arpRep('R1','D'),
+  e_DW:icmp('D',SRV,{l2dst:macOf('R1'),id:'0x3d07'}),
+  e_RW:icmp('D',SRV,{l2src:R1G1,l2dst:ISPM,ttl:63,id:'0x3d07'}),
+  e_WR:icmp(SRV,'D',{l2src:ISPM,l2dst:R1G1,ttl:55,reply:true,id:'0x3d07'}),
+  e_RD:icmp(SRV,'D',{l2src:macOf('R1'),l2dst:macOf('D'),ttl:54,reply:true,id:'0x3d07'}),
+};
+const pingDone=(ip,ttl,t)=>[`64 bytes from ${ip}: icmp_seq=1 ttl=${ttl} time=${t} ms`,'',`--- ${ip} ping statistics ---`,'1 packets transmitted, 1 received, 0% packet loss, time 0ms',`rtt min/avg/max/mdev = ${Number(t).toFixed(3)}/${Number(t).toFixed(3)}/${Number(t).toFixed(3)}/0.000 ms`];
+
+/* ---------- Ayudas para los pasos ---------- */
+const P1='Comunicación guiada', PR='Comprueba';
+const MA=macOf('A'),MB=macOf('B'),MC=macOf('C'),MD=macOf('D'),MR=macOf('R1');
+const st_=(dev,k,t)=>({status:{dev,k,t}});
+const WRONG_MAC={[MA]:'Esa es la MAC de PC-A.',[MB]:'Esa es la MAC de PC-B.',[MC]:'Esa es la MAC de PC-C.',[MD]:'Esa es la MAC de PC-D.',[MR]:'Esa es la MAC del router R1.'};
+
+/* ======================================================================
+   BLOQUES
+   ====================================================================== */
+const BLOCKS=[
+/* ---------------------------------------------------------------- 1 */
+{id:1,name:'Configuración y tabla ARP',
+ doneMsg:'Con <code>ip a</code> ves la IP y la MAC de un ordenador; con <code>arp -n</code> (o <code>ip neigh</code>), su tabla ARP. Al principio está vacía: se llena cuando el ordenador se comunica.',
+ steps:[
+  {ph:P1,start:true,text:'Esta red local tiene <b>cuatro ordenadores</b>, un <b>switch</b> y un <b>router</b>, que es la puerta de enlace hacia Internet. Cada ordenador tiene una <b>IP</b> y una <b>MAC</b>. Vas a verlas desde el propio ordenador, escribiendo comandos en su terminal.',seq:[]},
+  {ph:P1,text:'Haz clic en <b>PC-A</b> para abrir su pantalla. En el terminal, escribe <code>ip a</code> y pulsa Enter.',seq:[],
+   q:{type:'cmd',dev:'A',want:'ipa',def:'ip a',wrong:{arp:'Ese comando muestra la tabla ARP. Para ver la configuración de red escribe <code>ip a</code>.'}}},
+  {ph:P1,text:'<b>Configuración de PC-A:</b> busca la interfaz <code>enp0s3</code>. La línea <code>link/ether</code> es la <b>MAC</b> (<code>00:1b:44:11:3a:b7</code>) y la línea <code>inet</code> es la <b>IP</b> con su máscara (<code>10.0.5.10/24</code>). La interfaz <code>lo</code> es interna del propio equipo: ignórala.',
+   seq:[{term:{dev:'A',from:1}},st_('A','info','IP 10.0.5.10 · MAC 00:1B:44:11:3A:B7')]},
+  {ph:P1,text:'Ahora escribe <code>arp -n</code> para ver la <b>tabla ARP</b> de PC-A.',seq:[],
+   q:{type:'cmd',dev:'A',want:'arp',def:'arp -n',wrong:{ipa:'Ese comando muestra la configuración. Para ver la tabla ARP escribe <code>arp -n</code>.'}}},
+  {ph:P1,text:'<b>Tabla ARP vacía:</b> <code>arp -n</code> no ha mostrado nada. La tabla ARP guarda parejas <b>IP → MAC</b> de los equipos de su red con los que ha hablado hace poco, y PC-A todavía no ha hablado con nadie.',
+   seq:[{term:{dev:'A',from:3}},st_('A','warn','Tabla ARP vacía')]},
+  {ph:P1,text:'Ahora haz clic en <b>PC-B</b> (se abrirá su pantalla) y mira su configuración con <code>ip a</code>.',seq:[],
+   q:{type:'cmd',dev:'B',want:'ipa',def:'ip a'}},
+  {ph:P1,text:'<b>PC-B</b> tiene la IP <code>10.0.5.11</code> y la MAC <code>3c:52:82:5c:e1:09</code>. El terminal escribe la MAC en minúsculas y la topología en mayúsculas: es la misma dirección.',
+   seq:[{term:{dev:'B',from:5}},st_('B','info','IP 10.0.5.11 · MAC 3C:52:82:5C:E1:09')]},
+  {ph:P1,text:'Comprueba también la tabla ARP de PC-B.',seq:[],
+   q:{type:'cmd',dev:'B',want:'arp',def:'arp -n'}},
+  {ph:P1,text:'<b>También vacía.</b> Cada ordenador tiene <b>su propia</b> tabla ARP, y se va llenando a medida que se comunica.',
+   seq:[{term:{dev:'B',from:7}},st_('B','warn','Tabla ARP vacía')]},
+  {ph:PR,text:'¿Cuál es la <b>MAC de PC-D</b>? Abre su pantalla y averígualo con un comando.',seq:[],
+   q:{type:'value',kind:'mac',answer:MD,
+      wrong:Object.assign({},WRONG_MAC,{[BCAST]:'Esa es la dirección de difusión (la que sale después de <code>brd</code>), no la MAC del ordenador.',_:'Abre PC-D, escribe <code>ip a</code> y copia la dirección de la línea <code>link/ether</code> de <code>enp0s3</code>.'}),
+      hint:'Puedes escribirla en mayúsculas o en minúsculas.'}},
+  {ph:P1,text:'<code>F0:1F:AF:9D:4C:21</code>. Da igual escribirla en mayúsculas o minúsculas, o con guiones en lugar de dos puntos: es la misma MAC.',
+   seq:[st_('D','info','IP 10.0.5.13 · MAC F0:1F:AF:9D:4C:21')]},
+  {ph:PR,text:'¿Cuántas entradas tiene ahora mismo la tabla ARP de <b>PC-C</b>? Compruébalo en su terminal.',seq:[],
+   q:{type:'choice',options:[{id:'0',label:'Ninguna'},{id:'1',label:'Una'},{id:'4',label:'Cuatro: una por cada equipo de la red'}],answer:'0',
+      wrong:{'4':'La tabla ARP no se rellena sola con todos los equipos de la red: solo con los que se comunica. Compruébalo con <code>arp -n</code> en PC-C.','1':'Compruébalo con <code>arp -n</code> en PC-C: no sale ninguna línea.'}}},
+  {ph:P1,text:'<b>Ninguna.</b> Todas las tablas ARP están vacías porque nadie se ha comunicado todavía. En el bloque siguiente verás cómo se llena con un ping.',seq:[]},
+ ]},
+
+/* ---------------------------------------------------------------- 2 */
+{id:2,name:'Petición y respuesta ARP',
+ doneMsg:'ARP funciona en dos pasos: una <b>petición en difusión</b> («¿quién tiene esta IP?») y una <b>respuesta en unicast</b> con la MAC. El que pregunta y el que responde se apuntan mutuamente en su tabla ARP; los demás no apuntan nada.',
+ steps:[
+  {ph:P1,start:true,text:'PC-A va a comprobar si llega a PC-B con un <b>ping</b>. Para enviarle algo dentro de la red necesita la <b>MAC</b> de PC-B, y su tabla ARP está vacía. Vas a ver cómo la consigue.',seq:[]},
+  {ph:P1,text:'Abre <b>PC-A</b> y escribe <code>ping -c 1 10.0.5.11</code> (<code>-c 1</code> envía un solo paquete).',seq:[],
+   q:{type:'cmd',dev:'A',want:'ping',ip:'10.0.5.11',def:'ping -c 1 10.0.5.11'}},
+  {ph:P1,text:'<b>¿Misma red?</b> PC-A compara su IP y la de destino con la máscara /24: las dos están en <code>10.0.5.0</code>. Así que necesita la MAC de 10.0.5.11. (Si el destino estuviera en otra red, buscaría la MAC de su puerta de enlace: lo verás en el bloque 4.)',
+   seq:[{term:{dev:'A',from:1}},st_('A','info','10.0.5.11 está en mi red')]},
+  {ph:P1,text:'<b>Busca en su tabla ARP:</b> no hay ninguna entrada para 10.0.5.11. El ping tiene que esperar: primero hay que preguntar.',
+   seq:[st_('A','warn','Tabla ARP: 10.0.5.11 no está')]},
+  {ph:P1,text:'<b>Petición ARP:</b> PC-A prepara un paquete ARP que dice «¿Quién tiene 10.0.5.11? Díselo a 10.0.5.10» y lo mete dentro de una <b>trama</b>. Haz clic en la trama para abrirla.',
+   seq:[{show:{id:'q',pdu:'q_AB',at:'A'}}]},
+  {ph:PR,text:'Abre la trama. ¿Qué <b>MAC de destino</b> lleva en su cabecera Ethernet?',seq:[],
+   q:{type:'value',kind:'mac',answer:BCAST,
+      wrong:{[MB]:'Esa es la MAC de PC-B, pero PC-A todavía no la conoce: justo por eso pregunta.',
+             [ZERO]:'Esa es la MAC destino del <b>paquete ARP</b>, que va dentro. La trama tiene su propia cabecera: mira la primera capa.',
+             [MA]:'Esa es la MAC de origen: la de PC-A.',
+             _:'Haz clic en la trama y mira el campo <b>MAC destino</b> de la trama Ethernet.'}}},
+  {ph:P1,text:'<b>Difusión:</b> la trama va a <code>FF:FF:FF:FF:FF:FF</code>, la dirección de difusión: la recibirán <b>todos</b> los equipos de la red. Su campo <b>Tipo</b> vale <code>0x0806</code>, que significa «dentro va ARP». Dentro, el paquete ARP lleva la MAC destino a <code>00:00:00:00:00:00</code> porque es justo lo que se pregunta.',seq:[]},
+  {ph:P1,text:'La trama sale por el cable y entra en el switch por <b>Fa0/1</b>.',
+   seq:[{move:[{id:'q',to:'SW1'}]}]},
+  {ph:P1,text:'<b>El switch inunda:</b> la MAC de destino es de difusión, así que envía la trama por <b>todos sus puertos menos Fa0/1</b>, también hacia el router. El switch no mira dentro: no sabe qué es ARP.',
+   seq:[{flood:{dev:'SW1',id:'q'}}]},
+  {ph:P1,text:'<b>Todos la leen, pero no todos responden:</b> como es una difusión, cada tarjeta acepta la trama y pasa el paquete ARP a su sistema. PC-C, PC-D y R1 ven que <code>10.0.5.11</code> no es su IP y lo <b>descartan</b>. El router, además, no la reenvía a Internet: las difusiones no salen de la red.',
+   seq:[{ignore:{id:'q_C',dev:'C',t:'No es mi IP: descarto'}},{ignore:{id:'q_D',dev:'D',t:'No es mi IP: descarto'}},{ignore:{id:'q_R1',dev:'R1',t:'No es mi IP'}}]},
+  {ph:P1,text:'<b>PC-B se reconoce:</b> 10.0.5.11 es su IP, así que acepta la petición.',
+   seq:[{accept:{id:'q_B',dev:'B',t:'¡10.0.5.11 soy yo!'}}]},
+  {ph:P1,text:'<b>PC-B aprende:</b> antes de responder, apunta en su tabla ARP la IP y la MAC de quien pregunta. Las tiene en el paquete: son la <b>IP emisor</b> y la <b>MAC emisor</b>. Así, cuando conteste al ping, no tendrá que preguntar.',
+   seq:[{arpAdd:{dev:'B',ip:'10.0.5.10',mac:MA}},st_('B','warn','ARP + 10.0.5.10 → 00:1B:44:11:3A:B7')]},
+  {ph:PR,text:'PC-B va a responder. ¿Qué <b>MAC de destino</b> llevará la trama de la respuesta?',seq:[],
+   q:{type:'value',kind:'mac',answer:MA,
+      wrong:{[BCAST]:'La respuesta no va en difusión: PC-B ya sabe quién ha preguntado y cuál es su MAC (venía en la petición). Va directa, en unicast.',
+             [MB]:'Esa es la MAC de PC-B: irá como MAC de origen.',
+             [ZERO]:'<code>00:00:00:00:00:00</code> solo se usa dentro de la petición, para la MAC que no se conoce.',
+             _:'¿Quién preguntó? Su MAC venía en la petición, en el campo <b>MAC emisor</b>.'}}},
+  {ph:P1,text:'<b>Respuesta ARP (unicast):</b> PC-B mete en una trama un paquete ARP que dice «10.0.5.11 está en 3C:52:82:5C:E1:09». La trama va directamente a la MAC de PC-A. Haz clic en ella y compárala con la petición: fíjate en el campo <b>Operación</b>.',
+   seq:[{clearFrames:true},{show:{id:'r',pdu:'r_BA',at:'B'}}]},
+  {ph:P1,text:'La trama entra en el switch por <b>Fa0/2</b>. Esta vez el switch <b>conoce</b> la MAC de destino: la aprendió en Fa0/1 cuando pasó la petición.',
+   seq:[{move:[{id:'r',to:'SW1'}]},st_('SW1','ok','00:1B:44:11:3A:B7 está en Fa0/1')]},
+  {ph:P1,text:'<b>Reenvío:</b> el switch envía la trama <b>solo por Fa0/1</b>. PC-C, PC-D y el router ni la ven.',
+   seq:[{forward:{dev:'SW1',id:'r'}}]},
+  {ph:P1,text:'<b>PC-A acepta la respuesta:</b> va dirigida a su MAC.',
+   seq:[{accept:{id:'r',dev:'A',t:'Respuesta para mí'}}]},
+  {ph:P1,text:'<b>PC-A aprende:</b> apunta en su tabla ARP <code>10.0.5.11 → 3C:52:82:5C:E1:09</code>. Ya puede enviar el ping que tenía esperando.',
+   seq:[{arpAdd:{dev:'A',ip:'10.0.5.11',mac:MB}},st_('A','warn','ARP + 10.0.5.11 → 3C:52:82:5C:E1:09')]},
+  {ph:P1,text:'<b>Ahora sí, el ping:</b> PC-A lo mete en una trama normal: MAC destino <code>3C:52:82:5C:E1:09</code> y Tipo <code>0x0800</code> (IPv4). Haz clic en ella y compárala con las tramas ARP.',
+   seq:[{clearFrames:true},{show:{id:'e',pdu:'e_AB',at:'A'}}]},
+  {ph:P1,text:'La trama viaja hasta PC-B. El switch la reenvía solo por Fa0/2, porque ya conoce esa MAC.',
+   seq:[{move:[{id:'e',path:['A','SW1','B']}]}]},
+  {ph:P1,text:'<b>PC-B recibe el ping y contesta.</b> No necesita preguntar por ARP: <b>ya tiene a PC-A en su tabla</b> desde la petición.',
+   seq:[{accept:{id:'e',dev:'B',t:'Ya conozco 10.0.5.10: no pregunto'}}]},
+  {ph:P1,text:'La respuesta al ping vuelve a PC-A y su terminal muestra el resultado: <code>64 bytes from 10.0.5.11…</code>',
+   seq:[{clearFrames:true},{show:{id:'e2',pdu:'e_BA',at:'B'},wait:400},{move:[{id:'e2',path:['B','SW1','A']}]},{accept:{id:'e2',dev:'A'}},{termOut:{dev:'A',lines:pingDone('10.0.5.11',64,'1.48')}}]},
+  {ph:PR,text:'Comprueba lo que ha aprendido <b>PC-A</b>: abre su terminal y mira su tabla ARP.',seq:[],
+   q:{type:'cmd',dev:'A',want:'arp',def:'arp -n'}},
+  {ph:P1,text:'Ahora la tabla de PC-A tiene una entrada: la IP <code>10.0.5.11</code> (<code>Address</code>) con su MAC (<code>HWaddress</code>). La <b>C</b> de <code>Flags</code> significa que la entrada está completa.',
+   seq:[{term:{dev:'A',from:22}}]},
+  {ph:PR,text:'Ahora comprueba la tabla ARP de <b>PC-B</b>.',seq:[],
+   q:{type:'cmd',dev:'B',want:'arp',def:'arp -n'}},
+  {ph:P1,text:'<b>PC-B también conoce a PC-A</b>, aunque PC-B no ha preguntado nada: lo aprendió de la petición. ¿Y PC-C? Su tabla sigue vacía: recibió la petición, pero la descartó. Puedes comprobarlo en su terminal.',
+   seq:[{term:{dev:'B',from:24}}]},
+ ]},
+
+/* ---------------------------------------------------------------- 3 */
+{id:3,name:'Otra comunicación',
+ doneMsg:'Solo aprenden el que pregunta y el que responde. Un equipo que recibe una petición que no es para él la descarta sin apuntar nada, aunque la trama le llegue.',
+ init:{tables:{A:[{ip:'10.0.5.11',mac:MB}],B:[{ip:'10.0.5.10',mac:MA}]},swmac:[{mac:MA,port:'Fa0/1'},{mac:MB,port:'Fa0/2'}]},
+ steps:[
+  {ph:P1,start:true,text:'Partimos de cómo acabó el bloque anterior: <b>PC-A y PC-B ya se conocen</b>. Ahora <b>PC-C</b> quiere hacer ping a <b>PC-A</b> (<code>10.0.5.10</code>). Esta vez respondes tú.',seq:[]},
+  {ph:PR,text:'Antes de nada, abre <b>PC-C</b> y mira su tabla ARP.',seq:[],
+   q:{type:'cmd',dev:'C',want:'arp',def:'arp -n'}},
+  {ph:PR,text:'La tabla de PC-C está vacía. ¿Qué tiene que hacer PC-C antes de enviar el ping?',
+   seq:[{term:{dev:'C',from:1}}],
+   q:{type:'choice',col:true,answer:'a',options:[
+      {id:'a',label:'Enviar una petición ARP en difusión preguntando por 10.0.5.10'},
+      {id:'b',label:'Enviar el ping directamente a la MAC de PC-A'},
+      {id:'c',label:'Preguntar a PC-B, que ya conoce a PC-A'},
+      {id:'d',label:'Enviar el ping a la puerta de enlace'}],
+      wrong:{b:'PC-C no conoce la MAC de PC-A: su tabla ARP está vacía.',
+             c:'ARP no pregunta a un equipo concreto: la petición va en difusión y solo contesta el dueño de la IP.',
+             d:'La puerta de enlace solo se usa para llegar a otras redes. 10.0.5.10 está en la misma red que PC-C.'}}},
+  {ph:PR,text:'Correcto. Lánzalo tú: escribe en <b>PC-C</b> el ping a PC-A, con un solo paquete.',seq:[],
+   q:{type:'cmd',dev:'C',want:'ping',ip:'10.0.5.10',def:'ping -c 1 10.0.5.10',hint:'Es como el ping del bloque anterior, pero con la IP de PC-A.'}},
+  {ph:P1,text:'<b>Petición ARP:</b> PC-C pregunta «¿Quién tiene 10.0.5.10? Díselo a 10.0.5.12». Haz clic en la trama para abrirla.',
+   seq:[{term:{dev:'C',from:3}},{show:{id:'q',pdu:'q_CA',at:'C'}}]},
+  {ph:PR,text:'En el inspector, <b>señala el campo</b> donde PC-C pone la IP por la que pregunta.',seq:[],
+   q:{type:'field',frame:'q',answer:'arp.tpa',
+      wrong:{'arp.spa':'Esa es la IP del emisor: la de PC-C, que es quien pregunta.',
+             'l2.dst':'Ese campo es de la trama Ethernet (la difusión). La IP por la que se pregunta va dentro del paquete ARP.',
+             'l2.src':'Esa es la MAC de origen de la trama: la de PC-C.',
+             'l2.type':'El Tipo solo dice que dentro va ARP.',
+             'arp.tha':'Esa es la MAC que se busca (por eso va a ceros). Busca la IP.',
+             'arp.sha':'Esa es la MAC de PC-C, el emisor.',
+             'arp.op':'La operación dice si es una petición (1) o una respuesta (2).',
+             _:'Abre el paquete ARP (el bloque de dentro de la trama) y busca la IP que no es la de PC-C.'}}},
+  {ph:P1,text:'<b>IP destino</b> <code>10.0.5.10</code>: es la de PC-A. La trama entra en el switch por <b>Fa0/3</b>.',
+   seq:[{move:[{id:'q',to:'SW1'}]}]},
+  {ph:P1,text:'Es una difusión: el switch la <b>inunda</b> por todos los puertos menos Fa0/3.',
+   seq:[{flood:{dev:'SW1',id:'q'}}]},
+  {ph:PR,text:'¿Qué equipos <b>apuntarán algo en su tabla ARP</b> al recibir esta petición? Marca todos los que creas y pulsa Comprobar.',seq:[],
+   q:{type:'choice',multi:true,answer:['A'],options:[{id:'A',label:'PC-A'},{id:'B',label:'PC-B'},{id:'D',label:'PC-D'},{id:'R1',label:'R1'}],
+      why:{B:'PC-B recibe la petición, pero 10.0.5.10 no es su IP: la descarta sin apuntar nada (aunque ya conozca a PC-A).',
+           D:'PC-D recibe la petición, pero 10.0.5.10 no es su IP: la descarta sin apuntar nada.',
+           R1:'El router recibe la petición, pero 10.0.5.10 no es su IP: la descarta sin apuntar nada.',
+           '-A':'Falta un equipo: el dueño de la IP apunta a quien pregunta antes de responder.'}}},
+  {ph:P1,text:'PC-B, PC-D y R1 la <b>descartan</b>. <b>PC-A</b> se reconoce y la acepta.',
+   seq:[{ignore:{id:'q_B',dev:'B',t:'No es mi IP: descarto'},wait:0},{ignore:{id:'q_D',dev:'D',t:'No es mi IP: descarto'},wait:0},{ignore:{id:'q_R1',dev:'R1',t:'No es mi IP'},wait:0},{accept:{id:'q_A',dev:'A',t:'¡10.0.5.10 soy yo!'}}]},
+  {ph:PR,text:'PC-A va a apuntar a PC-C. Escribe cómo quedará la <b>tabla ARP de PC-A</b>: una fila por equipo, con su IP y su MAC. Puedes abrir la trama o los terminales para consultar lo que necesites.',seq:[],
+   q:{type:'table',dev:'A',rows:2,answer:[['10.0.5.11',MB],['10.0.5.12',MC]],
+      hint:'PC-A no olvida lo que ya sabía. La MAC de PC-C viene en la petición (MAC emisor).'}},
+  {ph:P1,text:'<b>PC-A aprende:</b> conserva a PC-B y añade <code>10.0.5.12 → 08:00:27:7F:02:D4</code>.',
+   seq:[{arpAdd:{dev:'A',ip:'10.0.5.12',mac:MC}},st_('A','warn','ARP + 10.0.5.12 → 08:00:27:7F:02:D4')]},
+  {ph:P1,text:'PC-A responde con una <b>respuesta ARP en unicast</b>. El switch ya conoce la MAC de PC-C (la aprendió con la petición) y la reenvía solo por Fa0/3.',
+   seq:[{clearFrames:true},{show:{id:'r',pdu:'r_AC',at:'A'},wait:400},{move:[{id:'r',path:['A','SW1','C']}]},{accept:{id:'r',dev:'C',t:'Respuesta para mí'}}]},
+  {ph:P1,text:'<b>PC-C aprende:</b> apunta <code>10.0.5.10 → 00:1B:44:11:3A:B7</code>.',
+   seq:[{arpAdd:{dev:'C',ip:'10.0.5.10',mac:MA}},st_('C','warn','ARP + 10.0.5.10 → 00:1B:44:11:3A:B7')]},
+  {ph:P1,text:'Con las dos MAC conocidas, el ping va de PC-C a PC-A y vuelve <b>sin ninguna pregunta más</b>. El terminal de PC-C muestra la respuesta.',
+   seq:[{clearFrames:true},{show:{id:'e',pdu:'e_CA',at:'C'},wait:300},{move:[{id:'e',path:['C','SW1','A']}]},{accept:{id:'e',dev:'A'},wait:300},
+        {clearFrames:true},{show:{id:'e2',pdu:'e_AC',at:'A'},wait:300},{move:[{id:'e2',path:['A','SW1','C']}]},{accept:{id:'e2',dev:'C'}},{termOut:{dev:'C',lines:pingDone('10.0.5.10',64,'1.21')}}]},
+  {ph:PR,text:'Comprueba tu respuesta: mira la tabla ARP de <b>PC-A</b>.',seq:[],
+   q:{type:'cmd',dev:'A',want:'arp',def:'arp -n'}},
+  {ph:PR,text:'Ahí están PC-B y PC-C. ¿Y la tabla de <b>PC-B</b>? ¿Ha cambiado con esta comunicación?',
+   seq:[{term:{dev:'A',from:15}}],
+   q:{type:'choice',col:true,answer:'a',options:[
+      {id:'a',label:'No: sigue teniendo solo a PC-A'},
+      {id:'b',label:'Sí: ahora también tiene a PC-C'},
+      {id:'c',label:'Sí: se ha vaciado'}],
+      wrong:{b:'PC-B recibió la petición de PC-C, pero no era para él: la descartó sin apuntar nada. Compruébalo con <code>arp -n</code> en PC-B.',
+             c:'Las entradas no se borran por recibir otras tramas. (Sí caducan si pasa un rato sin usarse, pero eso queda fuera de este ejercicio.)'}}},
+  {ph:P1,text:'<b>Correcto:</b> PC-B no ha cambiado. Solo aprenden el que pregunta (PC-C) y el que responde (PC-A).',seq:[]},
+ ]},
+
+/* ---------------------------------------------------------------- 4 */
+{id:4,name:'ARP hacia la puerta de enlace',
+ doneMsg:'Si el destino está en otra red, el ordenador pregunta por la MAC de su <b>puerta de enlace</b>, no por la del destino. La trama lleva la MAC del router, pero el paquete IP conserva la IP del destino final.',
+ steps:[
+  {ph:P1,start:true,text:'Ahora <b>PC-D</b> quiere hacer ping a un servidor de Internet: <code>203.0.113.10</code>. Ese servidor no está en la red 10.0.5.0/24, así que PC-D no puede entregarle la trama directamente.',seq:[]},
+  {ph:PR,text:'Abre <b>PC-D</b> y averigua su <b>puerta de enlace</b> con <code>ip route</code>.',seq:[],
+   q:{type:'cmd',dev:'D',want:'route',def:'ip route',wrong:{ipa:'Ese comando muestra la IP y la MAC. La puerta de enlace sale con <code>ip route</code>.',arp:'La tabla ARP de PC-D está vacía. La puerta de enlace sale con <code>ip route</code>.'}}},
+  {ph:P1,text:'<b>Puerta de enlace:</b> la línea <code>default via 10.0.5.1</code> dice que todo lo que no es de su red se envía al router, <code>10.0.5.1</code>.',
+   seq:[{term:{dev:'D',from:1}},st_('D','info','Puerta de enlace: 10.0.5.1')]},
+  {ph:PR,text:'PC-D va a enviar una petición ARP. ¿<b>Por qué IP</b> preguntará?',seq:[],
+   q:{type:'value',kind:'ip',answer:'10.0.5.1',
+      wrong:{'203.0.113.10':'Ese servidor está en otra red. ARP solo funciona dentro de la red: PC-D necesita la MAC del equipo de su red al que entregará la trama, que es su puerta de enlace.',
+             '10.0.5.13':'Esa es la IP de PC-D: irá como IP emisor.',
+             _:'Fíjate en la salida de <code>ip route</code>: ¿a quién envía PC-D lo que no es de su red?'}}},
+  {ph:PR,text:'Correcto. Lánzalo tú: un solo ping desde <b>PC-D</b> al servidor <code>203.0.113.10</code>.',seq:[],
+   q:{type:'cmd',dev:'D',want:'ping',ip:'203.0.113.10',def:'ping -c 1 203.0.113.10'}},
+  {ph:P1,text:'<b>Otra red:</b> con la máscara /24, 203.0.113.10 no está en 10.0.5.0. PC-D necesita la MAC de su puerta de enlace, 10.0.5.1, y no la tiene: envía una <b>petición ARP por 10.0.5.1</b>. Haz clic en la trama.',
+   seq:[{term:{dev:'D',from:4}},st_('D','warn','Otra red → pregunto por 10.0.5.1'),{show:{id:'q',pdu:'q_DR',at:'D'}}]},
+  {ph:P1,text:'La petición entra en el switch por <b>Fa0/4</b>.',
+   seq:[{move:[{id:'q',to:'SW1'}]}]},
+  {ph:P1,text:'Es una difusión: el switch la <b>inunda</b> por todos los puertos menos Fa0/4.',
+   seq:[{flood:{dev:'SW1',id:'q'}}]},
+  {ph:P1,text:'Los ordenadores la descartan. <b>R1 se reconoce:</b> <code>10.0.5.1</code> es la IP de su interfaz G0/0.',
+   seq:[{ignore:{id:'q_A',dev:'A',t:'No es mi IP: descarto'},wait:0},{ignore:{id:'q_B',dev:'B',t:'No es mi IP: descarto'},wait:0},{ignore:{id:'q_C',dev:'C',t:'No es mi IP: descarto'},wait:0},{accept:{id:'q_R1',dev:'R1',t:'10.0.5.1 soy yo'}}]},
+  {ph:P1,text:'<b>El router también tiene tabla ARP:</b> apunta <code>10.0.5.13 → F0:1F:AF:9D:4C:21</code>. Puedes verla haciendo clic en R1 y escribiendo <code>show arp</code> en su consola.',
+   seq:[{arpAdd:{dev:'R1',ip:'10.0.5.13',mac:MD}},st_('R1','warn','ARP + 10.0.5.13')]},
+  {ph:P1,text:'R1 responde en unicast con la MAC de su interfaz G0/0. El switch la reenvía solo por Fa0/4.',
+   seq:[{clearFrames:true},{show:{id:'r',pdu:'r_RD',at:'R1'},wait:400},{move:[{id:'r',path:['R1','SW1','D']}]},{accept:{id:'r',dev:'D',t:'Respuesta para mí'}}]},
+  {ph:P1,text:'<b>PC-D aprende:</b> apunta <code>10.0.5.1 → 00:1E:7A:0F:00:01</code>, la MAC de su puerta de enlace.',
+   seq:[{arpAdd:{dev:'D',ip:'10.0.5.1',mac:MR}},st_('D','warn','ARP + 10.0.5.1 → 00:1E:7A:0F:00:01')]},
+  {ph:PR,text:'PC-D ya puede enviar el ping. ¿Qué <b>MAC de destino</b> llevará esa trama?',seq:[],
+   q:{type:'value',kind:'mac',answer:MR,
+      wrong:{[BCAST]:'El ping no va en difusión: PC-D ya sabe a quién entregar la trama.',[MD]:'Esa es la MAC de PC-D: irá como MAC de origen.',[ZERO]:'Esa MAC solo se usa dentro de una petición ARP.',
+             _:'La trama va al equipo de su red que hará llegar el paquete a Internet: la puerta de enlace. Mira la tabla ARP de PC-D.'}}},
+  {ph:PR,text:'¿Y qué <b>IP de destino</b> llevará el paquete IP que va dentro de esa trama?',seq:[],
+   q:{type:'value',kind:'ip',answer:SRV,
+      wrong:{'10.0.5.1':'La IP de destino es la del destino final, el servidor. Solo la MAC es la del router.','10.0.5.13':'Esa es la IP de origen: la de PC-D.',
+             _:'¿A quién quiere llegar PC-D al final?'}}},
+  {ph:P1,text:'<b>MAC del router, IP del servidor:</b> la trama va a <code>00:1E:7A:0F:00:01</code> (R1), pero el paquete IP de dentro va a <code>203.0.113.10</code>. Haz clic en la trama para comprobarlo.',
+   seq:[{clearFrames:true},{show:{id:'e',pdu:'e_DW',at:'D'}}]},
+  {ph:P1,text:'La trama llega a R1. El router la acepta (va a su MAC), mira la IP de destino y la <b>enruta</b> hacia Internet en una trama nueva. Cómo lo hace lo verás en otro ejercicio.',
+   seq:[{move:[{id:'e',path:['D','SW1','R1']}]},{accept:{id:'e',dev:'R1',t:'Va a otra red: la enruto'},wait:500},{remove:['e']},{show:{id:'w',pdu:'e_RW',at:'R1'},wait:300},{move:[{id:'w',to:'WAN'}]}]},
+  {ph:P1,text:'La respuesta vuelve por el mismo camino. R1 ya conoce a PC-D (lo apuntó con la petición ARP), así que se la entrega <b>sin preguntar</b>. El terminal de PC-D muestra el resultado.',
+   seq:[{clearFrames:true},{show:{id:'w2',pdu:'e_WR',at:'WAN'},wait:300},{move:[{id:'w2',to:'R1'}]},{remove:['w2'],wait:0},{show:{id:'e2',pdu:'e_RD',at:'R1'},wait:300},{move:[{id:'e2',path:['R1','SW1','D']}]},{accept:{id:'e2',dev:'D'}},{termOut:{dev:'D',lines:pingDone(SRV,54,'12.4')}}]},
+  {ph:PR,text:'Comprueba la tabla ARP de <b>PC-D</b>.',seq:[],
+   q:{type:'cmd',dev:'D',want:'arp',def:'arp -n'}},
+  {ph:PR,text:'¿Aparece el servidor <code>203.0.113.10</code> en la tabla ARP de PC-D?',
+   seq:[{term:{dev:'D',from:17}}],
+   q:{type:'choice',col:true,answer:'a',options:[
+      {id:'a',label:'No: solo aparece la puerta de enlace (10.0.5.1)'},
+      {id:'b',label:'Sí: aparece con la MAC del servidor'},
+      {id:'c',label:'Sí: aparece con la MAC del router'}],
+      wrong:{b:'PC-D nunca ha visto la MAC del servidor: está en otra red. Mira la salida de <code>arp -n</code>.',
+             c:'En la tabla aparece la MAC del router, pero asociada a la IP 10.0.5.1, no a la del servidor.'}}},
+  {ph:P1,text:'<b>Exacto.</b> Para hablar con otra red, ARP solo resuelve la puerta de enlace. R1 está en la tabla de PC-D, y PC-D en la de R1: compruébalo con <code>show arp</code> en la consola del router.',seq:[]},
+ ]},
+
+/* ---------------------------------------------------------------- 5 */
+{id:5,name:'Exploración libre',free:true,
+ intro:'Haz clic en cualquier ordenador y escribe comandos en su terminal. Cada ping se anima solo: verás las peticiones y respuestas ARP y cómo cambian las tablas. Consigue estos objetivos:',
+ objs:[
+  {id:'d3',text:'Consigue que la tabla ARP de <b>PC-D</b> tenga a los otros tres ordenadores.',hint:'Desde PC-D, haz ping a cada uno… o haz que ellos le hagan ping a él.',
+   test:s=>['A','B','C'].every(x=>arpGet(s,'D',ipOf(x))&&arpGet(s,'D',ipOf(x)).st==='ok')},
+  {id:'noarp',text:'Haz un ping que <b>no necesite ninguna petición ARP</b>.',hint:'Repite un ping a un equipo con el que ya hayas hablado.',
+   test:(s,ev)=>ev.some(e=>e.type==='noArp')},
+  {id:'fail',text:'Haz ping a una IP de la red <b>que no tenga ningún equipo</b> y mira la tabla ARP.',hint:'Por ejemplo, <code>ping -c 1 10.0.5.50</code>. Después, <code>arp -n</code>.',
+   test:(s,ev)=>ev.some(e=>e.type==='arpFail')},
+  {id:'gw',text:'Haz ping a una IP <b>de otra red</b> y fíjate en por quién pregunta ARP.',hint:'Por ejemplo, el servidor <code>203.0.113.10</code>.',
+   test:(s,ev)=>ev.some(e=>e.type==='arpReq'&&e.gw)},
+  {id:'flush',text:'Borra la tabla ARP de un ordenador y vuelve a llenarla con un ping.',hint:'<code>sudo ip neigh flush all</code> borra la tabla.',
+   test:(s,ev)=>ev.some((e,i)=>e.type==='flush'&&ev.slice(i+1).some(f=>f.type==='arpReq'&&f.dev===e.dev))},
+ ]},
+];
+
+/* ======================================================================
+   TERMINAL LINUX Y CONSOLAS IOS
+   ====================================================================== */
+function eui64(mac){const b=mac.split(':').map(h=>parseInt(h,16));b[0]^=2;const g=[(b[0]<<8)|b[1],(b[2]<<8)|0xff,(0xfe<<8)|b[3],(b[4]<<8)|b[5]];return 'fe80::'+g.map(x=>x.toString(16)).join(':');}
+function arpGet(s,d,ip){const t=s.tables[d];return t?t.find(r=>r.ip===ip)||null:null;}
+const pcPrompt=d=>`alumno@${NET.dev[d].host}:~$ `;
+function outIpA(d){const I=lanIf(d),[ip,p]=I.ip.split('/'),m=lc(I.mac);return[
+  '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000',
+  '    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00',
+  '    inet 127.0.0.1/8 scope host lo',
+  '       valid_lft forever preferred_lft forever',
+  '    inet6 ::1/128 scope host noprefixroute ',
+  '       valid_lft forever preferred_lft forever',
+  '2: {c:enp0s3}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state {g:UP} group default qlen 1000',
+  `    link/ether {y:${m}} brd ff:ff:ff:ff:ff:ff`,
+  `    inet {m:${ip}/${p}} brd ${bcastOf(ip,+p)} scope global enp0s3`,
+  '       valid_lft forever preferred_lft forever',
+  `    inet6 ${eui64(I.mac)}/64 scope link `,
+  '       valid_lft forever preferred_lft forever'];}
+function outIpLink(d){const m=lc(macOf(d));return[
+  '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000',
+  '    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00',
+  '2: {c:enp0s3}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state {g:UP} mode DEFAULT group default qlen 1000',
+  `    link/ether {y:${m}} brd ff:ff:ff:ff:ff:ff`];}
+function outIfconfig(d){const I=lanIf(d),ip=ipOf(d);return[
+  'enp0s3: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500',
+  `        inet {m:${ip}}  netmask 255.255.255.0  broadcast ${bcastOf(ip,24)}`,
+  `        inet6 ${eui64(I.mac)}  prefixlen 64  scopeid 0x20<link>`,
+  `        ether {y:${lc(I.mac)}}  txqueuelen 1000  (Ethernet)`,
+  '        RX packets 1024  bytes 312840 (312.8 KB)',
+  '        RX errors 0  dropped 0  overruns 0  frame 0',
+  '        TX packets 873  bytes 98411 (98.4 KB)',
+  '        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0',
+  '',
+  'lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536',
+  '        inet 127.0.0.1  netmask 255.0.0.0',
+  '        inet6 ::1  prefixlen 128  scopeid 0x10<host>',
+  '        loop  txqueuelen 1000  (Local Loopback)',
+  '        RX packets 96  bytes 8120 (8.1 KB)',
+  '        RX errors 0  dropped 0  overruns 0  frame 0',
+  '        TX packets 96  bytes 8120 (8.1 KB)',
+  '        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0',''];}
+function outArp(s,d,mode){
+  const rows=s.tables[d]||[],gw=gwOf(d),out=[];
+  if(mode==='a'){rows.forEach(r=>out.push(r.st==='fail'?`? (${r.ip}) at <incomplete> on enp0s3`:`${r.ip===gw?'_gateway':'?'} (${r.ip}) at ${lc(r.mac)} [ether] on enp0s3`));return out;}
+  if(!rows.length)return out;
+  out.push('Address                  HWtype  HWaddress           Flags Mask            Iface');
+  rows.forEach(r=>{const name=(mode==='plain'&&r.ip===gw)?'_gateway':r.ip;
+    out.push(r.st==='fail'?name.padEnd(23)+'  '+''.padEnd(8)+'(incomplete)'.padEnd(20)+''.padEnd(6)+''.padEnd(15)+' enp0s3'
+                          :name.padEnd(23)+'  '+'ether'.padEnd(8)+lc(r.mac).padEnd(20)+'C'.padEnd(6)+''.padEnd(15)+' enp0s3');});
+  return out;
+}
+function outNeigh(s,d){return(s.tables[d]||[]).map(r=>r.st==='fail'?`${r.ip} dev enp0s3 FAILED`:`${r.ip} dev enp0s3 lladdr ${lc(r.mac)} REACHABLE`);}
+function outRoute(d){return[`default via ${gwOf(d)} dev enp0s3 proto static `,`10.0.5.0/24 dev enp0s3 proto kernel scope link src ${ipOf(d)} `];}
+function outRouteN(d,names){return['Kernel IP routing table','Destination     Gateway         Genmask         Flags Metric Ref    Use Iface',
+  (names?'default':'0.0.0.0').padEnd(16)+(names?'_gateway':gwOf(d)).padEnd(16)+'0.0.0.0'.padEnd(16)+'UG    0      0        0 enp0s3',
+  '10.0.5.0'.padEnd(16)+(names?'0.0.0.0':'0.0.0.0').padEnd(16)+'255.255.255.0'.padEnd(16)+'U     0      0        0 enp0s3'];}
+
+/* Analiza una orden de Linux. Devuelve {kind, state, out(s), apply(s,ev)} */
+const KNOWN=new Set(['ipa','iplink','arp','neigh','route','ping','hostI','hostname']);
+function parsePC(d,raw){
+  const t=raw.trim().split(/\s+/).filter(Boolean);
+  if(!t.length)return{kind:'empty',out:()=>[]};
+  let sudo=false;if(t[0]==='sudo'){sudo=true;t.shift();if(!t.length)return{kind:'other',out:()=>['usage: sudo -h | -K | -k | -V']};}
+  const c=t[0],a=t.slice(1);
+  const nf=()=>({kind:'unknown',out:()=>[sudo?`sudo: ${c}: command not found`:`${c}: command not found`]});
+  const pre=(x,full,min)=>x&&x.length>=(min||1)&&full.startsWith(x);
+  if(c==='ip'){
+    const o=a[0];
+    if(!o)return{kind:'other',out:()=>['Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }','where  OBJECT := { address | link | neighbor | route | ... }']};
+    if(pre(o,'address')){const dv=a.filter(x=>!['show','list','dev'].includes(x)).slice(1);
+      if(dv.length&&dv[0]!=='enp0s3'&&dv[0]!=='lo')return{kind:'other',out:()=>[`Device "${dv[0]}" does not exist.`]};
+      return{kind:'ipa',out:()=>{const L=outIpA(d);return dv[0]==='enp0s3'?L.slice(6):dv[0]==='lo'?L.slice(0,6):L;}};}
+    if(pre(o,'link'))return{kind:'iplink',out:()=>outIpLink(d)};
+    if(pre(o,'neighbour')||pre(o,'neighbor')){
+      const sub=a[1];
+      if(sub==='flush'){
+        if(!sudo)return{kind:'flush',state:true,out:()=>['Failed to send flush request: Operation not permitted']};
+        return{kind:'flush',state:true,out:()=>[],apply:(s,ev)=>{s.tables[d]=[];ev&&ev.push({type:'flush',dev:d});}};}
+      if(!sub||['show','list','ls'].includes(sub))return{kind:'arp',out:s=>outNeigh(s,d)};
+      return{kind:'other',out:()=>[`Command "${sub}" is unknown, try "ip neigh help".`]};}
+    if(pre(o,'route'))return{kind:'route',out:()=>outRoute(d)};
+    return{kind:'other',out:()=>[`Object "${o}" is unknown, try "ip help".`]};
+  }
+  if(c==='ifconfig')return{kind:'ipa',out:()=>outIfconfig(d)};
+  if(c==='arp'){
+    const f=a.join(' ');
+    if(a[0]==='-d'){const ip=a[1];
+      if(!sudo)return{kind:'arpd',state:true,out:()=>['SIOCDARP(dontpub): Operation not permitted']};
+      return{kind:'arpd',state:true,out:s=>arpGet(s,d,ip)?[]:[`No ARP entry for ${ip||''}`],apply:(s,ev)=>{if(arpGet(s,d,ip)){s.tables[d]=s.tables[d].filter(r=>r.ip!==ip);ev&&ev.push({type:'flush',dev:d});}}};}
+    if(!f||f==='-e')return{kind:'arp',out:s=>outArp(s,d,'plain')};
+    if(f==='-n'||f==='-en'||f==='-ne')return{kind:'arp',out:s=>outArp(s,d,'n')};
+    if(f==='-a')return{kind:'arp',out:s=>outArp(s,d,'a')};
+    if(f==='-an'||f==='-na'||f==='-a -n'||f==='-n -a')return{kind:'arp',out:s=>outArp(s,d,'a').map(l=>l.replace(/^_gateway /,'? '))};
+    return{kind:'other',out:()=>['Usage:','  arp [-vn]  [<HW>] [-i <if>] [-a] [<hostname>]             <-Display ARP cache',`arp: invalid option -- '${(a[0]||'').replace(/^-+/,'').charAt(0)}'`]};
+  }
+  if(c==='route'){if(a[0]==='-n')return{kind:'route',out:()=>outRouteN(d,false)};if(!a.length)return{kind:'route',out:()=>outRouteN(d,true)};return nf();}
+  if(c==='ping'){
+    let count=null,ip=null,bad=null;
+    for(let i=0;i<a.length;i++){const x=a[i];
+      if(x==='-c'){count=Number(a[++i]);if(!Number.isInteger(count)||count<1)bad=`ping: invalid argument: '${a[i]||''}'`;}
+      else if(/^-c\d+$/.test(x))count=Number(x.slice(2));
+      else if(x.startsWith('-'))bad=`ping: invalid option -- '${x.replace(/^-+/,'').charAt(0)}'`;
+      else ip=x;}
+    if(bad)return{kind:'pingbad',out:()=>[bad]};
+    if(!ip)return{kind:'pingbad',out:()=>['ping: usage error: Destination address required']};
+    const m=ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if(!m||m.slice(1).some(x=>+x>255))return{kind:'pingbad',name:ip,out:()=>[`ping: ${ip}: Temporary failure in name resolution`]};
+    const nip=m.slice(1).map(Number).join('.');
+    return{kind:'ping',state:true,ip:nip,count:count===null?null:Math.min(count,10),out:()=>[`PING ${nip} (${nip}) 56(84) bytes of data.`]};
+  }
+  if(c==='hostname'){if(a[0]==='-I')return{kind:'hostI',out:()=>[ipOf(d)+' ']};return{kind:'hostname',out:()=>[NET.dev[d].host]};}
+  if(c==='clear')return{kind:'clear',out:()=>[]};
+  if(c==='exit')return{kind:'exit',out:()=>[]};
+  if(c==='whoami')return{kind:'other',out:()=>[sudo?'root':'alumno']};
+  if(c==='pwd')return{kind:'other',out:()=>['/home/alumno']};
+  if(c==='ls')return{kind:'other',out:()=>['Descargas  Documentos  Escritorio  Imágenes  Música  Plantillas  Público  Vídeos']};
+  if(c==='echo')return{kind:'other',out:()=>[a.join(' ')]};
+  if(c==='help')return{kind:'other',out:()=>['{k:# En este simulador puedes usar: ip a, ip link, ip route, ip neigh, arp -n,}','{k:# arp -a, ping -c 1 IP, hostname -I, sudo ip neigh flush all, sudo arp -d IP, clear}']};
+  return nf();
+}
+/* Consolas Cisco IOS (switch y router) */
+const IOS=[
+  {t:['show','arp'],k:'sharp',dev:'R1'},{t:['show','ip','interface','brief'],k:'shint',dev:'R1'},{t:['show','ip','route'],k:'shroute',dev:'R1'},
+  {t:['show','mac','address-table'],k:'shmac',dev:'SW1'},{t:['show','mac-address-table'],k:'shmac',dev:'SW1'},
+  {t:['enable'],k:'en'},{t:['disable'],k:'dis'},{t:['exit'],k:'exit'},{t:['clear','screen'],k:'clear'},
+];
+function iosPrompt(s,d){return d+(s.priv&&s.priv[d]?'#':'>');}
+function parseIOS(d,raw){
+  const t=raw.trim().split(/\s+/).filter(Boolean).map(x=>x.toLowerCase());
+  if(!t.length)return{kind:'empty',out:()=>[]};
+  const cands=IOS.filter(c=>(!c.dev||c.dev===d)&&c.t.length===t.length&&t.every((x,i)=>c.t[i].startsWith(x)));
+  if(cands.length){const k=cands[0].k;
+    if(k==='en')return{kind:'ios',out:()=>[],apply:s=>{s.priv=s.priv||{};s.priv[d]=true;}};
+    if(k==='dis')return{kind:'ios',out:()=>[],apply:s=>{if(s.priv)s.priv[d]=false;}};
+    if(k==='exit')return{kind:'exit',out:()=>[]};
+    if(k==='clear')return{kind:'clear',out:()=>[]};
+    return{kind:'ios',out:s=>iosOut(s,d,k)};}
+  if(IOS.some(c=>(!c.dev||c.dev===d)&&c.t.length>t.length&&t.every((x,i)=>c.t[i].startsWith(x))))return{kind:'ios',out:()=>['% Incomplete command.','']};
+  let pos=0,col=0;const words=raw.trim().split(/\s+/);
+  for(let i=0;i<words.length;i++){const ok=IOS.some(c=>(!c.dev||c.dev===d)&&c.t[i]&&c.t[i].startsWith(words[i].toLowerCase())&&t.slice(0,i).every((x,j)=>c.t[j].startsWith(x)));if(!ok){pos=col;break;}col+=words[i].length+1;pos=col;}
+  return{kind:'ios',caret:pos,out:s=>[' '.repeat(iosPrompt(s,d).length+pos)+'^','% Invalid input detected at \'^\' marker.','']};
+}
+function iosOut(s,d,k){
+  if(k==='shmac'){const rows=(s.swmac||[]).slice().sort((a,b)=>a.port.localeCompare(b.port,undefined,{numeric:true}));
+    return['          Mac Address Table','-------------------------------------------','','Vlan    Mac Address       Type        Ports','----    -----------       --------    -----',
+      ...rows.map(r=>`   1    ${cisco(r.mac)}    DYNAMIC     ${r.port}`),`Total Mac Addresses for this criterion: ${rows.length}`];}
+  if(k==='sharp'){const R=NET.dev.R1,L=[{ip:'10.0.5.1',age:'-',mac:R.ifs['G0/0'].mac,i:'GigabitEthernet0/0'},{ip:'198.51.100.2',age:'-',mac:R.ifs['G0/1'].mac,i:'GigabitEthernet0/1'},{ip:NET.isp.ip,age:'12',mac:NET.isp.mac,i:'GigabitEthernet0/1'}];
+    (s.tables.R1||[]).forEach(r=>{if(r.st!=='fail')L.push({ip:r.ip,age:'0',mac:r.mac,i:'GigabitEthernet0/0'});});
+    L.sort((a,b)=>ip2n(a.ip)-ip2n(b.ip));
+    return['Protocol  Address          Age (min)  Hardware Addr   Type   Interface',...L.map(r=>'Internet  '+r.ip.padEnd(17)+r.age.padStart(9)+'  '+cisco(r.mac).padEnd(16)+'ARPA   '+r.i)];}
+  if(k==='shint')return['Interface              IP-Address      OK? Method Status                Protocol','GigabitEthernet0/0     10.0.5.1        YES manual up                    up      ','GigabitEthernet0/1     198.51.100.2    YES manual up                    up      '];
+  if(k==='shroute')return['Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP','       D - EIGRP, O - OSPF, * - candidate default','','Gateway of last resort is 198.51.100.1 to network 0.0.0.0','',
+    'S*    0.0.0.0/0 [1/0] via 198.51.100.1','      10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks','C        10.0.5.0/24 is directly connected, GigabitEthernet0/0','L        10.0.5.1/32 is directly connected, GigabitEthernet0/0',
+    '      198.51.100.0/24 is variably subnetted, 2 subnets, 2 masks','C        198.51.100.0/30 is directly connected, GigabitEthernet0/1','L        198.51.100.2/32 is directly connected, GigabitEthernet0/1'];
+  return[];
+}
+const isPC=d=>NET.dev[d]&&NET.dev[d].type==='pc';
+const parseCmd=(d,raw)=>isPC(d)?parsePC(d,raw):parseIOS(d,raw);
+/* Escribe una orden y su salida en el terminal de la escena */
+function appendCmd(s,d,raw,o={}){
+  const c=parseCmd(d,raw);s.term[d]=s.term[d]||[];
+  if(c.kind==='clear'){s.term[d]=[];return c;}
+  const prompt=isPC(d)?pcPrompt(d):iosPrompt(s,d);
+  s.term[d].push({p:prompt,pc:isPC(d),c:raw});
+  if(c.kind==='ping'&&!o.pingHeader)return c;
+  const out=c.out(s);
+  if(c.apply)c.apply(s,o.ev);
+  out.forEach(l=>s.term[d].push({o:l}));
+  if(s.term[d].length>400)s.term[d]=s.term[d].slice(-400);
+  return c;
+}
+
+/* ======================================================================
+   MOTOR DE ESCENA: acciones de los pasos (sección 7.4)
+   ====================================================================== */
+const $=s=>document.querySelector(s);
+let SPEED=1;
+const GAP=()=>Math.round(600*SPEED),MOVE=()=>Math.round(850*SPEED);
+function initTables(){const t={};PCS.forEach(d=>t[d]=[]);t.R1=[];return t;}
+function blankScene(){return{frames:[],tables:initTables(),swmac:[],ports:{},badges:{},status:[],fresh:{},moves:{},term:{},priv:{},fid:0,pn:0,animEnd:0};}
+function sceneFromInit(B){const s=blankScene();const I=B&&B.init?clone(B.init):{};
+  if(I.tables)Object.keys(I.tables).forEach(d=>s.tables[d]=I.tables[d].map(r=>Object.assign({st:'ok'},r)));
+  if(I.swmac)s.swmac=I.swmac;return s;}
+const frameOf=(s,id)=>s.frames.find(f=>f.id===id);
+const pduOf=f=>typeof f.pdu==='string'?PDUS[f.pdu]:f.pdu;
+const fx=(s,k,t)=>{s.fresh[k]=t;};
+
+/* Geometría de enlaces y puntos de reposo de las tramas */
+function nicPt(d){const D=NET.dev[d];const[x,y]=D.at;
+  if(D.type==='pc')return x<450?[x+34,y]:[x-34,y];
+  if(D.type==='router')return[x,y+28];
+  if(D.type==='cloud')return[x,y+30];return D.at;}
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+function restPt(d){const D=NET.dev[d];
+  if(D.type==='pc')return lerp(nicPt(d),NET.dev.SW1.ports[swPortTo(d)],.3).map(Math.round);
+  if(D.type==='router')return[450,243];
+  if(D.type==='cloud')return[450,104];
+  return D.at;}
+function hopPts(a,b){
+  if(b==='SW1')return[restPt(a),NET.dev.SW1.ports[swPortTo(a)],restPt('SW1')];
+  if(a==='SW1')return[restPt('SW1'),NET.dev.SW1.ports[swPortTo(b)],restPt(b)];
+  if((a==='R1'&&b==='WAN')||(a==='WAN'&&b==='R1'))return[restPt(a),NET.dev.R1.at,restPt(b)];
+  return[restPt(a),restPt(b)];}
+function swLearn(s,mac,port){s.swmac=s.swmac.filter(r=>r.mac!==mac);s.swmac.push({mac,port});}
+
+const ACT={
+  show(s,v,t){s.frames=s.frames.filter(f=>f.id!==v.id);s.frames.push({id:v.id,pdu:v.pdu,at:v.at,mark:null,pulse:true});fx(s,'fr:'+v.id,t);return 400;},
+  remove(s,v){s.frames=s.frames.filter(f=>!v.includes(f.id));},
+  clearFrames(s){s.frames=[];s.badges={};},
+  move(s,v,t){let longest=0;
+    v.forEach(m=>{const f=frameOf(s,m.id);if(!f)return;
+      const path=m.path||[f.at,m.to];let pts=[];
+      for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],h=hopPts(a,b);pts=pts.concat(i?h.slice(1):h);
+        const P=pduOf(f);
+        if(b==='SW1'){const p=swPortTo(a);s.ports['SW1.'+p]='in';swLearn(s,P.l2.src,p);f.inPort=p;}
+        if(a==='SW1'){s.ports['SW1.'+swPortTo(b)]='out';}}
+      f.at=path[path.length-1];f.mark=null;f.pulse=false;
+      const d=MOVE()*(path.length-1);s.moves[m.id]={pts,t,d};longest=Math.max(longest,d);});
+    return longest;},
+  flood(s,v,t){const f=frameOf(s,v.id);if(!f)return 0;const inP=f.inPort;
+    Object.keys(NET.dev.SW1.ports).forEach(p=>{if(p===inP)return;const nb=swNeighbor(p);const id=v.id+'_'+nb;
+      s.frames.push({id,pdu:f.pdu,at:'SW1',mark:null});s.ports['SW1.'+p]='out';
+      s.moves[id]={pts:hopPts('SW1',nb),t,d:MOVE()};frameOf(s,id).at=nb;});
+    s.frames=s.frames.filter(x=>x.id!==v.id);
+    s.status.push({dev:'SW1',k:'warn',t:`Difusión: inunda por todo menos ${inP}`});fx(s,'st:SW1',t);
+    return MOVE();},
+  forward(s,v,t){const f=frameOf(s,v.id);if(!f)return 0;const P=pduOf(f);const e=s.swmac.find(r=>r.mac===P.l2.dst);
+    if(!e||P.l2.dst===BCAST)return ACT.flood(s,v,t);
+    if(e.port===f.inPort){s.frames=s.frames.filter(x=>x.id!==v.id);s.status.push({dev:'SW1',k:'warn',t:'Filtra: el destino está en el mismo puerto'});fx(s,'st:SW1',t);return 0;}
+    const nb=swNeighbor(e.port);s.ports['SW1.'+e.port]='out';s.moves[v.id]={pts:hopPts('SW1',nb),t,d:MOVE()};f.at=nb;f.pulse=false;
+    if(!s.status.some(x=>x.dev==='SW1')){s.status.push({dev:'SW1',k:'ok',t:`Reenvía solo por ${e.port}`});fx(s,'st:SW1',t);}
+    return MOVE();},
+  accept(s,v,t){const f=frameOf(s,v.id);if(f){f.mark='ok';f.pulse=false;}s.badges[v.dev]='ok';fx(s,'bd:'+v.dev,t);
+    if(v.t){s.status=s.status.filter(x=>x.dev!==v.dev);s.status.push({dev:v.dev,k:'ok',t:v.t});fx(s,'st:'+v.dev,t);}return 300;},
+  ignore(s,v,t){const f=frameOf(s,v.id);if(f){f.mark='x';f.pulse=false;}s.badges[v.dev]='x';fx(s,'bd:'+v.dev,t);
+    if(v.t){s.status=s.status.filter(x=>x.dev!==v.dev);s.status.push({dev:v.dev,k:'warn',t:v.t});fx(s,'st:'+v.dev,t);}return 300;},
+  arpAdd(s,v,t){const T=s.tables[v.dev];const i=T.findIndex(r=>r.ip===v.ip);const row={ip:v.ip,mac:v.mac,st:'ok'};if(i>=0)T[i]=row;else T.push(row);fx(s,'arp:'+v.dev,t);return 300;},
+  arpFail(s,v,t){const T=s.tables[v.dev];if(!T.some(r=>r.ip===v.ip))T.push({ip:v.ip,mac:null,st:'fail'});fx(s,'arp:'+v.dev,t);return 300;},
+  status(s,v,t){s.status=s.status.filter(x=>x.dev!==v.dev);s.status.push(v);fx(s,'st:'+v.dev,t);return 300;},
+  term(s,v,t,ctx){const q=ctx&&ctx.B?ctx.B.steps[v.from].q:null;const a=ctx&&ctx.st&&ctx.st.ans[v.from];
+    appendCmd(s,v.dev,(a&&a.cmd)||(q&&q.def)||'',{pingHeader:true});s.termNew=v.dev;},
+  termOut(s,v){s.term[v.dev]=s.term[v.dev]||[];v.lines.forEach(l=>s.term[v.dev].push({o:l}));s.termNew=v.dev;},
+};
+const TIMED=new Set(['show','move','flood','forward','accept','ignore','arpAdd','arpFail','status']);
+function applyStep(s,step,ctx){
+  s.fresh={};s.moves={};s.ports={};s.status=[];s.termNew=null;s.frames.forEach(f=>f.pulse=false);
+  let t=0,end=0;
+  for(const a of (step.seq||[])){
+    const k=Object.keys(a).find(x=>x!=='wait');
+    const ret=ACT[k](s,a[k],t,ctx)||0;
+    end=Math.max(end,t+ret);
+    t+=a.wait!=null?a.wait:(TIMED.has(k)?ret+GAP():0);
+  }
+  const fv=Object.values(s.fresh);
+  s.animEnd=Math.max(end,fv.length?Math.max(...fv)+450:0)+350;
+}
+function sceneAt(B,idx,st){
+  const s=sceneFromInit(B);
+  for(let i=0;i<=idx;i++){
+    applyStep(s,B.steps[i],{B,st});
+    (st.x||[]).filter(x=>x.s===i).forEach(x=>appendCmd(s,x.dev,x.cmd));
+  }
+  return s;
+}
+
+/* ======================================================================
+   MOTOR DE RED (bloque libre): genera las fases de una comunicación
+   ====================================================================== */
+function engNewId(w){w.fid=(w.fid||0)+1;return 'f'+w.fid;}
+function engPush(w,P,seq){const ph={seq};P.push(ph);applyStep(w,ph,null);}
+function engDecide(w,P,baseId,isArpReq){
+  const dec=[];
+  w.frames.filter(f=>f.id===baseId||f.id.startsWith(baseId+'_')).forEach(f=>{
+    const r=f.at,Pd=pduOf(f);if(r==='SW1'||r==='WAN')return;
+    const mine=Pd.l2.dst===macOf(r);
+    if(isArpReq){dec.push(Pd.arp.tpa===ipOf(r)?{accept:{id:f.id,dev:r,t:`¡${Pd.arp.tpa} soy yo!`},wait:0}:{ignore:{id:f.id,dev:r,t:r==='R1'?'No es mi IP':'No es mi IP: descarto'},wait:0});}
+    else dec.push(mine?{accept:{id:f.id,dev:r},wait:0}:{ignore:{id:f.id,dev:r,t:'No es mi MAC: ignoro'},wait:0});});
+  if(dec.length)engPush(w,P,dec);
+}
+function engUnicast(w,P,id,from,to){
+  engPush(w,P,[{move:[{id,to:'SW1'}]}]);
+  engPush(w,P,[{forward:{dev:'SW1',id}}]);
+  engDecide(w,P,id,false);
+}
+function engResolve(w,P,ev,dev,ip){
+  ev.push({type:'arpReq',dev,tpa:ip,gw:dev!=='R1'&&ip===gwOf(dev)});
+  const id=engNewId(w);
+  engPush(w,P,[{clearFrames:true},st_(dev,'warn',`No tengo la MAC de ${ip}: pregunto`),{show:{id,pdu:arpReq(dev,ip),at:dev}}]);
+  engPush(w,P,[{move:[{id,to:'SW1'}]}]);
+  engPush(w,P,[{flood:{dev:'SW1',id}}]);
+  engDecide(w,P,id,true);
+  const owner=devByIp(ip);
+  if(!owner||owner===dev){engPush(w,P,[{clearFrames:true},st_(dev,'warn',`Nadie responde por ${ip}`),{arpFail:{dev,ip}}]);ev.push({type:'arpFail',dev,ip});return false;}
+  engPush(w,P,[{arpAdd:{dev:owner,ip:ipOf(dev),mac:macOf(dev)}},st_(owner,'warn',`ARP + ${ipOf(dev)}`)]);
+  const id2=engNewId(w);
+  engPush(w,P,[{clearFrames:true},{show:{id:id2,pdu:arpRep(owner,dev),at:owner}}]);
+  engUnicast(w,P,id2,owner,dev);
+  engPush(w,P,[{arpAdd:{dev,ip,mac:macOf(owner)}},st_(dev,'warn',`ARP + ${ip} → ${macOf(owner)}`)]);
+  return true;
+}
+function engPing(w,src,c){
+  const P=[],ev=[],me=ipOf(src),dst=c.ip,count=c.count||4,plain=c.count==null;
+  w.pn=(w.pn||0)+1;const pn=w.pn;
+  const tm=(k,base)=>(base+((pn*53+k*29)%90)/100).toFixed(base>=10?1:2);
+  const out=lines=>engPush(w,P,[{termOut:{dev:src,lines}}]);
+  if(dst==='255.255.255.255'||dst===bcastOf(me,24)){out(['Do you want to ping broadcast? Then -b. If not, check your local firewall rules']);return{phases:P,ev};}
+  out([`PING ${dst} (${dst}) 56(84) bytes of data.`]);
+  const stats=(rx,err,times)=>{const loss=Math.round(100*(count-rx)/count);const L=[`--- ${dst} ping statistics ---`,`${count} packets transmitted, ${rx} received, ${err?`+${err} errors, `:''}${loss}% packet loss, time ${(count-1)*1002}ms`];
+    if(rx){const n=times.map(Number),mn=Math.min(...n),mx=Math.max(...n),av=n.reduce((a,b)=>a+b,0)/n.length,md=Math.sqrt(n.reduce((a,b)=>a+(b-av)**2,0)/n.length);L.push(`rtt min/avg/max/mdev = ${mn.toFixed(3)}/${av.toFixed(3)}/${mx.toFixed(3)}/${md.toFixed(3)} ms`);}return L;};
+  if(dst===me||dst.split('.')[0]==='127'){ev.push({type:'local',dev:src});const times=[],L=[];
+    for(let i=1;i<=count;i++){const t=(0.03+i*0.007).toFixed(3);times.push(t);L.push(`64 bytes from ${dst}: icmp_seq=${i} ttl=64 time=${t} ms`);}
+    if(plain)L.push('^C');L.push('',...stats(count,0,times));
+    engPush(w,P,[st_(src,'info','Es mi propia IP: no sale a la red'),{termOut:{dev:src,lines:L}}]);return{phases:P,ev};}
+  const same=sameNet(me,dst,24),nh=same?dst:gwOf(src),ttl=same?64:54,base=same?0.9:11;
+  let ok=true;const times=[];
+  const e=arpGet(w,src,nh);
+  if(!same)engPush(w,P,[{clearFrames:true},st_(src,'info',`${dst} es de otra red: uso ${nh}`)]);
+  if(e&&e.st==='ok'){ev.push({type:'noArp',dev:src});engPush(w,P,[{clearFrames:true},st_(src,'ok',`${nh} ya está en mi tabla ARP`)]);}
+  else ok=engResolve(w,P,ev,src,nh);
+  if(ok){
+    const owner=devByIp(nh),id=engNewId(w);
+    engPush(w,P,[{clearFrames:true},{show:{id,pdu:icmp(src,dst,{l2dst:macOf(owner)}),at:src}}]);
+    engUnicast(w,P,id,src,owner);
+    if(!same){
+      const id2=engNewId(w);
+      engPush(w,P,[{remove:[id]},st_('R1','info','Va a otra red: la enruto'),{show:{id:id2,pdu:icmp(src,dst,{l2src:R1G1,l2dst:ISPM,ttl:63}),at:'R1'}}]);
+      engPush(w,P,[{move:[{id:id2,to:'WAN'}]}]);
+      const id3=engNewId(w);
+      engPush(w,P,[{clearFrames:true},{show:{id:id3,pdu:icmp(dst,src,{l2src:ISPM,l2dst:R1G1,ttl:55,reply:true}),at:'WAN'}}]);
+      engPush(w,P,[{move:[{id:id3,to:'R1'}]}]);
+      if(!(arpGet(w,'R1',me)||{}).mac)engResolve(w,P,ev,'R1',me);
+      const id4=engNewId(w);
+      engPush(w,P,[{clearFrames:true},{show:{id:id4,pdu:icmp(dst,src,{l2src:macOf('R1'),l2dst:macOf(src),ttl:54,reply:true}),at:'R1'}}]);
+      engUnicast(w,P,id4,'R1',src);
+    }else{
+      if(!(arpGet(w,owner,me)||{}).mac)engResolve(w,P,ev,owner,me);
+      else engPush(w,P,[st_(owner,'ok',`Ya conozco ${me}: no pregunto`)]);
+      const id5=engNewId(w);
+      engPush(w,P,[{clearFrames:true},{show:{id:id5,pdu:icmp(owner,src,{reply:true}),at:owner}}]);
+      engUnicast(w,P,id5,owner,src);
+    }
+    times.push(tm(1,base));out([`64 bytes from ${dst}: icmp_seq=1 ttl=${ttl} time=${times[0]} ms`]);
+  }else out([`From ${me} icmp_seq=1 Destination Host Unreachable`]);
+  const rest=[];
+  for(let i=2;i<=count;i++){if(ok){const t=tm(i,base);times.push(t);rest.push(`64 bytes from ${dst}: icmp_seq=${i} ttl=${ttl} time=${t} ms`);}else rest.push(`From ${me} icmp_seq=${i} Destination Host Unreachable`);}
+  if(plain)rest.push('^C');
+  rest.push('',...stats(ok?count:0,ok?0:count,times));
+  out(rest);
+  return{phases:P,ev};
+}
+
+/* ======================================================================
+   DIBUJO DEL ESCENARIO
+   ====================================================================== */
+function pcSVG(d){const D=NET.dev[d],[x,y]=D.at;
+  return `<g class="node" data-node="${d}"><title>${D.name}: haz clic para abrir su pantalla</title>
+    <rect class="mon-r" x="${x-34}" y="${y-28}" width="68" height="46" rx="5"/><rect class="scr" x="${x-29}" y="${y-23}" width="58" height="34" rx="2"/>
+    <text class="prm mono" x="${x-23}" y="${y-1}">&gt;_</text><rect class="stand" x="${x-5}" y="${y+18}" width="10" height="8"/><rect class="stand" x="${x-17}" y="${y+26}" width="34" height="4" rx="2"/>
+    <text class="dname" x="${x}" y="${y+48}">${D.name}</text><text class="dip mono" x="${x}" y="${y+64}">${ipOf(d)}</text></g>`;}
+function routerSVG(){const[x,y]=NET.dev.R1.at;
+  return `<g class="node" data-node="R1"><title>R1: haz clic para abrir su consola</title><circle class="rt" cx="${x}" cy="${y}" r="28"/>
+    <path class="rta" d="M${x} ${y-7}V${y-19}m-5 5l5-5 5 5M${x} ${y+7}V${y+19}m-5-5l5 5 5-5M${x-7} ${y}H${x-19}m5-5l-5 5 5 5M${x+7} ${y}H${x+19}m-5-5l5 5-5 5"/>
+    <text class="lbl" x="${x+38}" y="${y-6}">R1 · Router</text><text class="lbl2 mono" x="${x+38}" y="${y+10}">10.0.5.1</text></g>`;}
+function switchSVG(){const D=NET.dev.SW1,[x,y]=D.at,[w,h]=D.size;
+  return `<g class="node" data-node="SW1"><title>SW1: haz clic para abrir su consola</title><rect class="swb" x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="9"/>
+    <path class="swa" d="M${x-24} ${y+1}h40m-5-4l5 4-5 4M${x+24} ${y+13}h-40m5-4l-5 4 5 4"/>
+    <text class="swl" x="${x}" y="${y+h/2+18}">SW1 · Switch</text></g>`;}
+function cloudSVG(){const[x,y]=NET.dev.WAN.at;
+  return `<g><title>Internet: aquí están los servidores de fuera de la red, como 203.0.113.10</title><path class="cld" d="M${x-48} ${y+22}h96a18 18 0 0 0 2-36a26 26 0 0 0-46-14a22 22 0 0 0-40 6a18 18 0 0 0-12 44z"/><text class="cldt" x="${x}" y="${y+10}">Internet</text></g>`;}
+function pillSVG(x,y,t,cls,anchor,extra){const w=Math.round(t.length*6.6+22);let x0=anchor==='start'?x:x-w/2;x0=Math.max(6,Math.min(894-w,x0));
+  return `<g class="${cls}"${extra||''}><rect x="${x0}" y="${y-12}" width="${w}" height="24" rx="12"/><text x="${x0+w/2}" y="${y}" style="text-anchor:middle">${esc(t)}</text></g>`;}
+function stPos(d){const D=NET.dev[d],[x,y]=D.at;
+  if(D.type==='pc')return[x,y+102,'middle'];if(D.type==='router')return[x+48,y+68,'start'];if(D.type==='switch')return[x,y+72,'middle'];return[x+70,y,'start'];}
+function frameSVG(f,fa){
+  const P=pduOf(f),[x,y]=f.moves?f.moves:restPt(f.at),isArp=!!P.arp;
+  return `<g class="fr${f.mark==='x'?' x':''}" data-fr="${f.id}" transform="translate(${x},${y})"${fa('fr:'+f.id)}><title>${esc(P.label)}: haz clic para abrirla</title>
+    ${f.pulse?'<rect class="ring" x="-46" y="-18" width="92" height="36" rx="9"/>':''}
+    <g class="body"><rect class="bx" x="-40" y="-13" width="80" height="26" rx="5"/><text class="lb" x="-34" y="0">Trama</text>
+    <rect class="ch ${isArp?'arp':'ip'}" x="9" y="-8" width="27" height="16" rx="4"/><text class="ct ${isArp?'arp':'ip'}" x="22.5" y="0">${isArp?'ARP':'IP'}</text></g>
+    ${f.mark?`<g class="mk ${f.mark}"><circle cx="37" cy="-12" r="8"/><text x="37" y="-12">${f.mark==='ok'?'✓':'✗'}</text></g>`:''}</g>`;}
+function renderStage(anim){
+  const s=scene,F=anim?s.fresh:{},o=[];
+  const fa=(k,c)=>(k in F)?` data-fx="${c||'in'}" style="animation-delay:${F[k]}ms"`:'';
+  $('#winTitle').textContent=NET.label;
+  LINKS.forEach(L=>{const a=nicPt(L.a),b=L.b==='SW1'?NET.dev.SW1.ports[L.bi]:nicPt(L.b);o.push(`<line class="lk${L.wan?' wan':''}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`);});
+  o.push(cloudSVG(),switchSVG(),routerSVG());PCS.forEach(d=>o.push(pcSVG(d)));
+  Object.entries(NET.dev.SW1.ports).forEach(([p,[x,y]])=>{const nb=swNeighbor(p);let cls=s.ports['SW1.'+p]||'';
+    if(!cls&&nb&&s.swmac.some(r=>r.port===p))cls='known';
+    o.push(`<g class="pt ${cls}"><rect x="${x-7}" y="${y-7}" width="14" height="14" rx="2"/></g><text class="ptl mono" x="${x}" y="${y<330?y+20:y-12}">${p}</text>`);});
+  const q=curQ();const hd=q&&!blk().free&&(q.type==='cmd')?q.dev:null;
+  if(hd&&!animating){const D=NET.dev[hd],[x,y]=D.at;o.push(D.type==='pc'?`<rect class="hint" x="${x-58}" y="${y-38}" width="116" height="112" rx="14"/>`:`<circle class="hint" cx="${x}" cy="${y}" r="42"/>`);}
+  [...PCS,'R1'].forEach(d=>{const n=(s.tables[d]||[]).length+(d==='R1'?1:0),[x,y]=NET.dev[d].at;const isF=('arp:'+d) in F;
+    const t=`ARP · ${n}`;const pos=d==='R1'?[x+38+31,y+28]:[x,y+80];
+    o.push(`<g class="arpc${isF?' f':''}"${fa('arp:'+d,'pop')}><rect x="${pos[0]-31}" y="${pos[1]-10}" width="62" height="20" rx="10"/><text class="mono" x="${pos[0]}" y="${pos[1]}">${t}</text></g>`);});
+  Object.entries(s.badges).forEach(([d,k])=>{const D=NET.dev[d],[x,y]=D.at;const p=D.type==='pc'?[x,y-46]:[x-72,y];
+    o.push(pillSVG(p[0],p[1],k==='ok'?'✓ Acepta':'✗ Ignora','bdg '+k,'middle',fa('bd:'+d,'pop')));});
+  s.status.forEach(st=>{const[x,y,a]=stPos(st.dev);o.push(pillSVG(x,y,st.t,'st '+st.k,a,fa('st:'+st.dev)));});
+  s.frames.forEach(f=>o.push(frameSVG(f,fa)));
+  const svg=$('#stage');svg.innerHTML=o.join('');
+  if(anim)Object.entries(s.moves).forEach(([id,m])=>{const el=svg.querySelector(`[data-fr="${id}"]`);if(!el||!el.animate)return;
+    const pts=m.pts;let tot=0;const seg=[0];for(let i=1;i<pts.length;i++){tot+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(tot);}
+    const kf=pts.map((p,i)=>({transform:`translate(${p[0]}px,${p[1]}px)`,offset:tot?seg[i]/tot:i/(pts.length-1)}));
+    try{el.animate(kf,{duration:m.d,delay:m.t,fill:'both',easing:'ease-in-out'});}catch(e){}});
+}
+
+/* ======================================================================
+   PANTALLA DEL EQUIPO (terminal / consola)
+   ====================================================================== */
+const ui={dev:null,min:false,hist:{},hi:{},seen:{}};
+function termMarkup(l){return esc(l).replace(/\{([ymcgrk]):([^}]*)\}/g,'<span class="tc-$1">$2</span>');}
+function openWin(d){if(!NET.dev[d]||!(isPC(d)||d==='R1'||d==='SW1'))return;
+  if(ui.dev!==d){$('#tin').value='';}ui.dev=d;ui.min=false;renderWin();
+  if(window.innerWidth>820)setTimeout(()=>$('#tin').focus({preventScroll:true}),30);}
+function closeWin(){ui.dev=null;ui.min=false;renderWin();}
+function minimizeWin(){if(ui.dev){ui.min=true;ui.seen[ui.dev]=(scene.term[ui.dev]||[]).length;renderWin();}}
+function renderWin(){
+  const m=$('#mon'),mm=$('#monmin'),d=ui.dev;
+  if(!d){m.classList.remove('show');mm.classList.remove('show');return;}
+  const pc=isPC(d),L=scene.term[d]||[];
+  if(ui.min){m.classList.remove('show');mm.classList.add('show');mm.textContent=`▸ ${pc?'Terminal':'Consola'} · ${nameOf(d)}`;mm.classList.toggle('new',L.length>(ui.seen[d]||0));return;}
+  mm.classList.remove('show');m.classList.add('show');m.classList.toggle('con',!pc);
+  $('#monHost').textContent=nameOf(d);
+  $('#twinTitle').textContent=pc?`alumno@${NET.dev[d].host}: ~`:`Consola · ${nameOf(d)} (cable de consola)`;
+  $('#tlines').innerHTML=L.map(l=>l.p!=null?`<div class="tline">${l.pc?`<span class="tp-u">${esc(l.p.split(':')[0])}</span>:<span class="tp-d">~</span>$ `:esc(l.p)}${esc(l.c)}</div>`:`<div class="tline">${termMarkup(l.o)}</div>`).join('');
+  const pr=pc?pcPrompt(d):iosPrompt(scene,d);
+  $('#tprompt').innerHTML=pc?`<span class="tp-u">alumno@${NET.dev[d].host}</span>:<span class="tp-d">~</span>$ `:esc(pr);
+  const busy=blk().free&&freeQ;$('#tin').disabled=!!busy;$('#tin').placeholder=busy?'(espera a que termine la comunicación…)':'';
+  const help=pc?['ip a','arp -n','ip neigh','ip route','ping -c 1 ','clear']:d==='R1'?['show arp','show ip interface brief','show ip route']:['show mac address-table'];
+  $('#monHelp').innerHTML=help.map(h=>`<button data-ins="${esc(h)}">${esc(h.trim())}${h.endsWith(' ')?' …':''}</button>`).join('');
+  const tb=$('#tbody');tb.scrollTop=tb.scrollHeight;
+}
+
+/* ======================================================================
+   INSPECTOR DE PDU (sección 5.2)
+   ====================================================================== */
+const LAYERS={l2:{name:'Trama Ethernet',cls:'L2',f:[['dst','MAC destino'],['src','MAC origen'],['type','Tipo']]},
+  arp:{name:'Paquete ARP',cls:'LA',f:[['op','Operación'],['sha','MAC emisor'],['spa','IP emisor'],['tha','MAC destino'],['tpa','IP destino']]},
+  l3:{name:'Paquete IPv4',cls:'L3',f:[['src','IP origen'],['dst','IP destino'],['ttl','TTL'],['proto','Protocolo']]},
+  icmp:{name:'Mensaje ICMP',cls:'LI',f:[['type','Tipo'],['id','Identificador'],['seq','Secuencia']]}};
+function fmtF(l,k,v){if(l==='l2'&&k==='type')return v==='0x0806'?'0x0806 (ARP)':'0x0800 (IPv4)';if(l==='arp'&&k==='op')return v===1?'1 (petición)':'2 (respuesta)';
+  if(l==='l3'&&k==='proto')return '1 (ICMP)';if(l==='icmp'&&k==='type')return v===8?'8 (echo request)':'0 (echo reply)';return String(v);}
+const layersOf=P=>['l2',P.arp?'arp':'l3',...(P.icmp?['icmp']:[])];
+const insp={open:false,id:null,lv:0,all:false};
+function openInsp(id){insp.open=true;insp.id=id;insp.lv=0;insp.all=false;renderInsp();}
+function closeInsp(){insp.open=false;renderInsp();}
+function boxes(P,l){return LAYERS[l].f.map(([k,lab])=>`<div class="fbox ${LAYERS[l].cls}" data-f="${l}.${k}"><small>${lab}</small><b>${esc(fmtF(l,k,P[l][k]))}</b></div>`).join('');}
+function renderInsp(){
+  const ov=$('#ovl'),box=$('#insp');
+  const f=insp.open?frameOf(scene,insp.id):null;
+  if(!f){ov.classList.remove('show');return;}
+  ov.classList.add('show');
+  const P=pduOf(f),Ls=layersOf(P),q=curQ(),sel=!!(q&&q.type==='field'&&!blk().free&&insp.id===q.frame&&!animating);
+  box.classList.toggle('sel',sel);
+  let h=`<div class="ih"><div><b>Inspector · ${esc(P.label)}</b><small>en ${nameOf(f.at)}</small></div><button class="g-x" data-i="close" aria-label="Cerrar">×</button></div>`;
+  if(sel)h+=`<div class="isel"><b>Señala el campo:</b> haz clic en la caja del campo que te pide la guía. Puedes moverte entre las capas.</div>`;
+  h+=`<div class="crumb">${Ls.map((l,i)=>`${i?'›':''}<button class="${LAYERS[l].cls}${!insp.all&&i===insp.lv?' cur':''}" data-i="lv" data-v="${i}">${LAYERS[l].name}</button>`).join(' ')}</div>`;
+  if(insp.all){
+    let inner='';for(let i=Ls.length-1;i>=0;i--){const l=Ls[i];inner=`<div class="nest ${LAYERS[l].cls}"><div class="nt">${LAYERS[l].name}</div><div class="hdr">${boxes(P,l)}</div>${inner}</div>`;}
+    h+=`<div style="padding:8px 16px 4px">${inner}</div>`;
+  }else{
+    const l=Ls[insp.lv],nx=Ls[insp.lv+1];
+    h+=`<div class="lvl"><div class="hdr">${boxes(P,l)}</div>`+
+      (nx?`<div class="cont ${LAYERS[nx].cls}" data-i="lv" data-v="${insp.lv+1}"><b>${LAYERS[nx].name}</b><small>Haz clic para abrir ▸</small></div>`
+         :`<div class="cont none ${LAYERS[l].cls}"><b>Sin más capas</b><small>${l==='arp'?'El paquete ARP no lleva nada más dentro':'Datos del ping'}</small></div>`)+`</div>`;
+    h+=`<div class="brs"><span style="flex:3">${{l2:'Cabecera de la trama',arp:'Campos del paquete ARP',l3:'Cabecera IPv4',icmp:'Campos del mensaje ICMP'}[l]}</span><span style="flex:1.1">${nx?'Contenido (lo que va dentro)':'—'}</span></div>`;
+  }
+  h+=`<div class="inote">${P.arp?'El <b>switch</b> solo lee la trama (capa 2): no sabe qué hay dentro. Los <b>ordenadores</b> ven el Tipo <code>0x0806</code> y pasan el contenido a ARP. Fíjate: la trama tiene su propia MAC de destino y el paquete ARP, otra.':'El <b>switch</b> solo lee la trama. El <b>router</b> lee la trama y el paquete IP para decidir por dónde enviarlo; el <b>destino</b> lee todas las capas.'}</div>`;
+  h+=`<div class="ibar"><button class="btn2" data-i="all">${insp.all?'Ver capa a capa':'Ver todas las capas'}</button></div>`;
+  box.innerHTML=h;
+}
+
+/* ======================================================================
+   VALIDACIÓN (sección 6.3)
+   ====================================================================== */
+const NORM={
+  mac(s){const h=String(s).trim().replace(/[\s:.\-]/g,'');if(!/^[0-9a-fA-F]{12}$/.test(h))return{err:'Eso no es una MAC válida: tiene que tener 12 dígitos hexadecimales (0–9, A–F), por ejemplo <code>00:1B:44:11:3A:B7</code>.'};
+    return{v:h.toUpperCase().match(/../g).join(':')};},
+  ip(s){s=String(s).trim();const m=s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if(!m)return{err:'Eso no es una IP válida: tiene que tener cuatro números del 0 al 255 separados por puntos.'};
+    const o=m.slice(1).map(Number);if(o.some(x=>x>255))return{err:'Eso no es una IP válida: cada número tiene que estar entre 0 y 255.'};return{v:o.join('.')};},
+  int(s){s=String(s).trim();if(!/^\d+$/.test(s))return{err:'Escribe un número entero.'};return{v:String(Number(s))};},
+};
+function wrongMsg(q,v){if(!q.wrong)return null;for(const k of Object.keys(q.wrong)){if(k==='_')continue;const nk=q.type==='value'?(NORM[q.kind](k).v||k):k;if(nk===v)return q.wrong[k];}return null;}
+function check(q,raw){
+  if(q.type==='choice'){
+    if(q.multi){const sel=[].concat(raw||[]);const extra=sel.filter(x=>!q.answer.includes(x)),miss=q.answer.filter(x=>!sel.includes(x));
+      if(!extra.length&&!miss.length)return{ok:true};if(!sel.length)return{fmt:'Marca al menos una opción antes de comprobar.'};
+      return{bad:(extra.length&&q.why&&q.why[extra[0]])||(miss.length&&q.why&&q.why['-'+miss[0]])||'No es la combinación correcta.'};}
+    return raw===q.answer?{ok:true}:{bad:(q.wrong&&(q.wrong[raw]||q.wrong._))||'No es la respuesta correcta.'};}
+  if(q.type==='value'){const N=NORM[q.kind](raw);if(N.err)return{fmt:N.err};
+    if(N.v===NORM[q.kind](q.answer).v)return{ok:true};
+    let m=wrongMsg(q,N.v);if(!m&&q.kind==='mac'){const d=devByMac(N.v);if(d)m=`Esa es la MAC de ${nameOf(d)}.`;}
+    return{bad:m||(q.wrong&&q.wrong._)||'No es correcto.'};}
+  if(q.type==='field')return raw===q.answer?{ok:true}:{bad:(q.wrong&&(q.wrong[raw]||q.wrong._))||'Ese no es el campo.'};
+  if(q.type==='table'){
+    const rows=[];const fmts=[];
+    for(let r=0;r<q.rows;r++){const a=(qs.cells[r+',0']||'').trim(),b=(qs.cells[r+',1']||'').trim();if(!a&&!b)continue;
+      const I=NORM.ip(a),M=NORM.mac(b);if(I.err){fmts.push(`Fila ${r+1}: la IP <code>${esc(a)||'(vacía)'}</code> no es válida.`);continue;}if(M.err){fmts.push(`Fila ${r+1}: la MAC <code>${esc(b)||'(vacía)'}</code> no es válida (12 dígitos hexadecimales).`);continue;}
+      rows.push({r,ip:I.v,mac:M.v});}
+    if(fmts.length)return{fmt:fmts.slice(0,3).join('<br>')};
+    const exp=q.answer.map(([ip,mac])=>({ip,mac}));const msgs=[];qs.bad={};
+    rows.forEach(x=>{const e=exp.find(y=>y.ip===x.ip);const d=devByIp(x.ip);
+      if(!e){qs.bad[x.r]=1;msgs.push(d?`${nameOf(d)} (${x.ip}) no está en la tabla de PC-A: PC-A no ha hablado con ese equipo.`:`<code>${x.ip}</code> no corresponde a ningún equipo con el que haya hablado PC-A.`);}
+      else if(e.mac!==x.mac){qs.bad[x.r]=1;const o=devByMac(x.mac);msgs.push(`La MAC de ${x.ip} no es esa${o?`: <code>${x.mac}</code> es la de ${nameOf(o)}`:''}.`);}});
+    exp.forEach(e=>{if(!rows.some(x=>x.ip===e.ip))msgs.push(e.ip==='10.0.5.11'?'Falta una fila: PC-A no ha olvidado lo que ya sabía de PC-B.':`Falta la fila de ${nameOf(devByIp(e.ip))} (${e.ip}).`);});
+    if(rows.length>q.rows)msgs.push('Sobran filas.');
+    if(!msgs.length&&rows.length===exp.length)return{ok:true};
+    return{bad:msgs.slice(0,3).join('<br>')};}
+  return{bad:'Tipo de pregunta desconocido.'};
+}
+const WANT={ipa:'Para ver la IP y la MAC escribe <code>ip a</code>.',arp:'Para ver la tabla ARP escribe <code>arp -n</code> (o <code>ip neigh</code>).',route:'Para ver la puerta de enlace escribe <code>ip route</code>.',ping:'La guía pide un ping.'};
+function pingErr(c,q){
+  if(c.ip!==q.ip){const d=devByIp(c.ip);const dest=devByIp(q.ip);const nm=dest?`${nameOf(dest)} (${q.ip})`:q.ip;
+    return d?`${c.ip} es la IP de ${nameOf(d)}. El ping tiene que ir a ${nm}.`:`Esa IP no es la del destino: el ping tiene que ir a ${nm}.`;}
+  if(c.count==null)return `Sin <code>-c</code>, ping no se detiene nunca. Añade <code>-c 1</code> para enviar un solo paquete: <code>ping -c 1 ${q.ip}</code>.`;
+  if(c.count!==1)return 'Para verlo paso a paso, envía un solo paquete: <code>-c 1</code>.';
+  return null;
+}
+
+/* ======================================================================
+   ESTADO, PERSISTENCIA Y NAVEGACIÓN
+   ====================================================================== */
+function blankState(){const b={};BLOCKS.forEach(B=>{b[B.id]=B.free?{log:[],done:[]}:{step:0,max:0,ans:{},x:[]};});return{cur:1,b};}
+const FREE=BLOCKS.find(B=>B.free);
+function loadState(){
+  let raw=null;
+  try{if(SIMHOST){raw=typeof SIMHOST.state==='function'?SIMHOST.state():SIMHOST.state;}else raw=localStorage.getItem(STORE);}catch(e){}
+  let o=null;try{o=typeof raw==='string'?JSON.parse(raw):raw;}catch(e){o=null;}
+  const s=blankState();
+  if(!o||typeof o!=='object'||!o.b||typeof o.b!=='object')return s;
+  if(BLOCKS.some(B=>B.id===o.cur))s.cur=o.cur;
+  BLOCKS.forEach(B=>{const v=o.b[B.id];if(!v||typeof v!=='object')return;
+    if(B.free){const ids=B.objs.map(x=>x.id);
+      s.b[B.id]={log:(Array.isArray(v.log)?v.log:[]).filter(e=>e&&NET.dev[e.dev]&&typeof e.cmd==='string').slice(-300).map(e=>({dev:e.dev,cmd:e.cmd.slice(0,200)})),
+                 done:(Array.isArray(v.done)?v.done:[]).filter(d=>ids.includes(d))};}
+    else{const L=B.steps.length-1,cl=x=>Math.max(0,Math.min(L,Number.isInteger(x)?x:0));
+      const max=cl(v.max),step=Math.min(cl(v.step),max);
+      s.b[B.id]={step,max,ans:(v.ans&&typeof v.ans==='object'&&!Array.isArray(v.ans))?v.ans:{},
+                 x:(Array.isArray(v.x)?v.x:[]).filter(e=>e&&Number.isInteger(e.s)&&NET.dev[e.dev]&&typeof e.cmd==='string').slice(-150)};}});
+  return s;
+}
+let state=blankState();
+function save(){const j=JSON.stringify(state);
+  if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}
+  else{try{localStorage.setItem(STORE,j);}catch(e){}}
+  reportProgress();}
+
+let scene=blankScene(),animating=false,animT=null,gmin=false,qs={sel:[],cells:{},bad:{}},freeQ=null,FREEEV=[];
+const blk=()=>BLOCKS.find(B=>B.id===state.cur);
+const bst=()=>state.b[state.cur];
+function curQ(){const B=blk();if(!B||B.free)return null;const S=B.steps[bst().step];return S&&S.q||null;}
+function draw(anim){
+  clearTimeout(animT);animating=!!anim;renderStage(anim);renderWin();renderInsp();renderGuide();
+  if(anim)animT=setTimeout(()=>{animating=false;renderStage(false);renderGuide();renderInsp();},scene.animEnd);
+  renderTabs();
+}
+function go(idx,anim){const B=blk(),st=bst();st.step=idx;st.max=Math.max(st.max,idx);
+  const a=st.ans[idx]||{};qs={sel:[],cells:Object.assign({},a.cells||{}),bad:{}};
+  scene=sceneAt(B,idx,st);hideErr();
+  if(insp.open&&!frameOf(scene,insp.id))insp.open=false;
+  if(scene.termNew&&ui.dev===scene.termNew&&ui.min){/* avisa en la pastilla */}
+  draw(anim);save();}
+function stopFree(){if(freeQ){clearTimeout(freeQ.timer);freeQ=null;SPEED=1;}}
+function enterBlock(n){stopFree();state.cur=n;hideErr();insp.open=false;const B=blk();
+  if(ui.dev&&!B.free&&!(isPC(ui.dev)||ui.dev==='R1'||ui.dev==='SW1'))ui.dev=null;
+  if(B.free){freeReplay();draw(false);save();}else go(bst().step,false);}
+function next(){if(animating)return;const B=blk();if(B.free)return;const st=bst(),S=B.steps[st.step];if(S.q||st.step>=B.steps.length-1)return;go(st.step+1,true);}
+function prev(){if(animating)return;const B=blk();if(B.free)return;const st=bst();if(st.step<=0)return;go(st.step-1,false);}
+function submit(raw){
+  if(animating)return{busy:true};
+  const st=bst(),q=curQ();if(!q)return{noq:true};
+  const r=check(q,raw);
+  if(r.ok){hideErr();if(q.type==='field')insp.open=false;if(q.type==='table')st.ans[st.step]={cells:qs.cells};go(st.step+1,true);return r;}
+  if(q.type==='table'){st.ans[st.step]={cells:qs.cells};save();renderGuide();}
+  showErr(r.fmt||r.bad,!!r.fmt);
+  const i=$('#qin');if(i){i.focus();i.select();}
+  return r;
+}
+/* Órdenes escritas en los terminales */
+function runExtra(d,raw){const st=bst();st.x.push({s:st.step,dev:d,cmd:raw});if(st.x.length>150)st.x=st.x.slice(-150);appendCmd(scene,d,raw);renderWin();save();}
+const NO_STATE='En los bloques guiados, el ping y el borrado de la tabla ARP se hacen solo cuando la guía lo pide. Pruébalos libremente en el bloque «Exploración libre».';
+function termSubmit(d,raw){
+  raw=String(raw);const B=blk();
+  if(B.free)return freeExec(d,raw);
+  if(animating)return{busy:true};
+  const st=bst(),q=curQ(),c=parseCmd(d,raw);
+  if(c.kind==='exit'){closeWin();return{exit:true};}
+  if(c.kind==='empty'){runExtra(d,'');return{ran:true};}
+  if(q&&q.type==='cmd'){
+    if(c.kind==='ping'||c.kind==='pingbad'){
+      if(q.want!=='ping'){const m=WANT[q.want];showErr(m);return{bad:m};}
+      if(d!==q.dev){const m=`Estás en el terminal de ${nameOf(d)}. La guía pide lanzar el ping desde ${nameOf(q.dev)}.`;showErr(m);return{bad:m};}
+      if(c.kind==='pingbad'){const m=c.name?'Escribe la IP del destino, no su nombre: en esta red no hay servidor DNS.':`Escribe la orden completa: <code>${q.def}</code> tiene la forma ping -c 1 seguido de la IP.`;showErr(m,true);return{fmt:m};}
+      const e=pingErr(c,q);if(e){showErr(e);return{bad:e};}
+      st.ans[st.step]={cmd:raw.trim()};$('#tin').value='';minimizeWin();go(st.step+1,true);return{ok:true};}
+    if(c.state){showErr(NO_STATE);return{bad:NO_STATE};}
+    if(c.kind===q.want&&d===q.dev){st.ans[st.step]={cmd:raw.trim()};$('#tin').value='';go(st.step+1,true);return{ok:true};}
+    runExtra(d,raw);
+    if(c.kind===q.want){const m=`Ese es el comando, pero estás en ${nameOf(d)}. La guía pide hacerlo en <b>${nameOf(q.dev)}</b>.`;showErr(m);return{bad:m,ran:true};}
+    if(KNOWN.has(c.kind)||c.kind==='ios'){const m=(q.wrong&&q.wrong[c.kind])||WANT[q.want];showErr(m);return{bad:m,ran:true};}
+    return{bad:'unknown',ran:true};
+  }
+  if(c.state||c.kind==='ping'){showErr(NO_STATE);return{bad:NO_STATE};}
+  runExtra(d,raw);return{ran:true};
+}
+
+/* ---------- Bloque libre ---------- */
+function freeReplay(){
+  const st=bst();scene=blankScene();FREEEV=[];
+  st.log.forEach(e=>{const c=parseCmd(e.dev,e.cmd);
+    if(c.kind==='clear'){scene.term[e.dev]=[];return;}
+    appendCmd(scene,e.dev,e.cmd,{ev:FREEEV});
+    if(c.kind==='ping'){const r=engPing(scene,e.dev,c);FREEEV.push(...r.ev);}});
+  scene.fresh={};scene.moves={};
+  freeCheck(false);
+}
+function freeCheck(doSave){const st=bst(),B=blk();const nd=B.objs.filter(o=>st.done.includes(o.id)||o.test(scene,FREEEV)).map(o=>o.id);
+  const changed=nd.length!==st.done.length;st.done=nd;if(changed&&doSave){save();renderTabs();}return changed;}
+function freeExec(d,raw){
+  if(freeQ)return{busy:true};
+  const st=bst(),c=parseCmd(d,raw);
+  if(c.kind==='exit'){closeWin();return{exit:true};}
+  st.log.push({dev:d,cmd:raw});if(st.log.length>300)st.log=st.log.slice(-300);
+  appendCmd(scene,d,raw,{ev:FREEEV});
+  if(c.kind==='ping'){
+    const w=clone(scene);const r=engPing(w,d,c);
+    save();$('#tin').value='';minimizeWin();
+    freeQ={phases:r.phases,i:0,ev:r.ev,timer:null};SPEED=.62;animating=true;renderGuide();playNext();
+    return{ok:true,playing:true};}
+  scene.fresh={};renderWin();freeCheck(true);renderGuide();save();
+  return{ok:true};
+}
+function playNext(){
+  const Q=freeQ;if(!Q)return;
+  if(Q.i>=Q.phases.length){FREEEV.push(...Q.ev);freeQ=null;SPEED=1;animating=false;freeCheck(true);renderStage(false);renderWin();renderGuide();renderInsp();return;}
+  applyStep(scene,Q.phases[Q.i],null);Q.i++;
+  renderStage(true);renderWin();renderInsp();
+  Q.timer=setTimeout(playNext,Math.max(250,scene.animEnd));
+}
+
+/* ======================================================================
+   GUÍA
+   ====================================================================== */
+function renderGuide(){
+  const g=$('#guide'),B=blk(),st=bst();
+  $('#stagewrap').classList.toggle('gmin',gmin);
+  if(B.free)return renderFreeGuide(g,B,st);
+  const i=st.step,N=B.steps.length,S=B.steps[i],q=S.q,last=i===N-1;
+  g.className='guide'+(q&&S.ph===PR?' q':'')+(last?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · ${last?'¡Completado!':`Paso ${i+1} de ${N}`} ▸</button>`;return;}
+  const dis=animating?' disabled':'';
+  let h=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip ${S.ph===PR?'pr':'p1'}">${S.ph}</span><span>Paso ${i+1} de ${N}</span></div>
+  <div class="g-bar"><i style="width:${(i/(N-1)*100).toFixed(1)}%"></i></div>
+  <div class="g-t">${S.text}</div>`;
+  if(q){
+    const doIt=q.type==='cmd'&&S.ph===P1;
+    h+=`<div class="g-q${doIt?' do':''}"><div class="g-r">${doIt?'HAZLO':'RESPONDE'}</div>`;
+    if(q.type==='cmd'){
+      h+=`<p class="g-i">Escribe el comando en el terminal de <b>${nameOf(q.dev)}</b> y pulsa Enter. Para abrirlo, haz clic en el equipo o aquí:</p>
+      <div class="vrow"><button class="btn2" data-a="open" data-v="${q.dev}"${dis}>Abrir ${nameOf(q.dev)} ▸</button></div>`;
+    }else if(q.type==='choice'){
+      h+=`<div class="opts${q.col?' col':''}">${q.options.map(o=>`<button class="opt${qs.sel.includes(o.id)?' sel':''}" data-a="opt" data-v="${esc(o.id)}"${dis}>${esc(o.label)}</button>`).join('')}</div>`;
+      if(q.multi)h+=`<div class="vrow" style="margin-top:10px"><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }else if(q.type==='value'){
+      const ph={ip:'p. ej. 10.0.5.20',mac:'p. ej. 00:1B:44:11:3A:B7',int:'un número'}[q.kind]||'';
+      h+=`<div class="vrow"><input id="qin" class="mono" placeholder="${ph}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tu respuesta"${dis}><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }else if(q.type==='field'){
+      h+=`<p class="g-i">Abre la trama y haz clic en la caja del campo. Los campos se pueden señalar cuando el borde es azul.</p><div class="vrow"><button class="btn" data-a="insp"${dis}>Abrir la trama ▸</button></div>`;
+    }else if(q.type==='table'){
+      h+=`<table class="qt"><thead><tr><th>Dirección IP</th><th>Dirección MAC</th></tr></thead><tbody>${Array.from({length:q.rows},(_,r)=>`<tr>${[0,1].map(c=>`<td><input class="mono${qs.bad[r]?' bad':''}" data-cell="${r},${c}" value="${esc(qs.cells[r+','+c]||'')}" placeholder="${c?'MAC':'IP'}" autocomplete="off" spellcheck="false" aria-label="Fila ${r+1}, ${c?'MAC':'IP'}"${dis}></td>`).join('')}</tr>`).join('')}</tbody></table>
+      <div class="vrow"><button class="btn" data-a="check"${dis}>Comprobar</button></div>`;
+    }
+    h+=`</div>`;
+    if(q.hint)h+=`<div class="g-hint"><b>Pista:</b> ${q.hint}</div>`;
+  }
+  if(last){const nb=BLOCKS.find(x=>x.id===B.id+1);
+    h+=`<div class="g-done"><b>¡Bloque completado!</b><p>${B.doneMsg}</p>${B.ex?`<p>Ahora resuelve el ejercicio <b>${esc(B.ex)}</b> del enunciado.</p>`:''}${nb?`<button class="btn" data-a="nextblk">Ir al bloque siguiente ▸</button>`:''}</div>`;}
+  h+=`<div class="g-n">${i>0?`<button class="btn2" data-a="prev"${dis}>◀ Anterior</button>`:'<span></span>'}${(!q&&!last)?`<button class="btn" data-a="next"${dis}>${S.start?'Iniciar ▶':'Siguiente ▶'}</button>`:''}</div>`;
+  g.innerHTML=h;
+  if(!animating&&q&&q.type==='value'&&window.innerWidth>820&&!ui.dev){const inp=$('#qin');if(inp)setTimeout(()=>inp.focus({preventScroll:true}),30);}
+}
+function renderFreeGuide(g,B,st){
+  const p=progress(B),all=p.n>=p.total;
+  g.className='guide'+(all?' done':'')+(gmin?' min':'');
+  if(gmin){g.innerHTML=`<button class="gpill" data-a="max">Guía · Objetivos ${p.n} de ${p.total} ▸</button>`;return;}
+  g.innerHTML=`<div class="g-h"><span>${B.id} - ${esc(B.name)}</span><button class="g-x" data-a="min" title="Minimizar la guía" aria-label="Minimizar la guía">–</button></div>
+  <div class="g-m"><span class="chip p1">Exploración libre</span><span>Objetivos ${p.n} de ${p.total}</span></div>
+  <div class="g-bar"><i style="width:${(p.n/p.total*100).toFixed(1)}%"></i></div>
+  <div class="g-t">${B.intro}</div>
+  <ul class="objs">${B.objs.map(o=>{const ok=st.done.includes(o.id);return `<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i><span><span class="ot">${o.text}</span>${ok?'':`<small>Pista: ${o.hint}</small>`}</span></li>`;}).join('')}</ul>
+  <div class="cmdl"><b style="color:#cfcfd6">Comandos:</b> <code>ip a</code> <code>arp -n</code> <code>ip neigh</code> <code>ip route</code> <code>ping -c 1 IP</code> <code>sudo ip neigh flush all</code>. En R1: <code>show arp</code>. En SW1: <code>show mac address-table</code>.</div>
+  ${freeQ?'<div class="g-hint">Comunicación en curso… cuando termine podrás escribir otra orden.</div>':''}
+  ${all?`<div class="g-done"><b>¡Bloque completado!</b><p>Has conseguido todos los objetivos. Puedes seguir probando todo lo que quieras.</p></div>`:''}`;
+}
+function renderTabs(){
+  $('#tabs').innerHTML=BLOCKS.map(B=>{const p=progress(B),on=B.id===state.cur,dn=p.n>=p.total;
+    return `<button class="tab${on?' on':''}${dn?' done':''}" data-b="${B.id}" title="${B.id} - ${esc(B.name)}"><span class="n">${dn?'✓':B.id}</span><span class="nm">${B.id} - ${esc(B.name)}</span><span class="pg">${p.n}/${p.total}</span></button>`;}).join('');
+}
+
+/* ---------- Error ---------- */
+let errT=null;
+function showErr(msg,fmt){const e=$('#err');clearTimeout(errT);
+  e.innerHTML=`<button class="ex" data-a="xerr" aria-label="Cerrar">×</button><b>✗ ${fmt?'Formato no válido':'Respuesta incorrecta'}</b><div>${msg}</div>`;
+  e.classList.remove('show');void e.offsetWidth;e.classList.add('show');errT=setTimeout(hideErr,7000);}
+function hideErr(){clearTimeout(errT);const e=$('#err');if(e)e.classList.remove('show');}
+
+/* ======================================================================
+   EVENTOS
+   ====================================================================== */
+$('#hTitle').textContent=TITLE;$('#hSub').textContent=SUBTITLE;
+$('#err').addEventListener('click',e=>{if(e.target.closest('[data-a="xerr"]'))hideErr();});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b)enterBlock(+b.dataset.b);});
+$('#guide').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,q=curQ();
+  if(a==='next')next();else if(a==='prev')prev();
+  else if(a==='min'){gmin=true;renderGuide();}else if(a==='max'){gmin=false;renderGuide();}
+  else if(a==='nextblk')enterBlock(blk().id+1);
+  else if(a==='open')openWin(b.dataset.v);
+  else if(a==='insp'&&q)openInsp(q.frame);
+  else if(a==='opt'&&q){const v=b.dataset.v;if(q.multi){qs.sel=qs.sel.includes(v)?qs.sel.filter(x=>x!==v):qs.sel.concat(v);renderGuide();}else submit(v);}
+  else if(a==='check'&&q){if(q.type==='value')submit($('#qin').value);else if(q.type==='choice')submit(qs.sel);else submit();}
+});
+$('#guide').addEventListener('input',e=>{const c=e.target.closest('[data-cell]');if(c){qs.cells[c.dataset.cell]=c.value;c.classList.remove('bad');}});
+$('#stage').addEventListener('click',e=>{
+  const fr=e.target.closest('[data-fr]');if(fr){openInsp(fr.dataset.fr);return;}
+  const n=e.target.closest('[data-node]');if(n)openWin(n.dataset.node);
+});
+$('#insp').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');
+  if(b){const a=b.dataset.i;if(a==='close')closeInsp();else if(a==='lv'){insp.lv=+b.dataset.v;insp.all=false;renderInsp();}else if(a==='all'){insp.all=!insp.all;renderInsp();}return;}
+  const f=e.target.closest('[data-f]');const q=curQ();
+  if(f&&q&&q.type==='field'&&insp.id===q.frame&&!animating)submit(f.dataset.f);
+});
+$('#ovl').addEventListener('click',e=>{if(e.target.id==='ovl')closeInsp();});
+$('#mon').addEventListener('click',e=>{
+  const w=e.target.closest('[data-w]');if(w){if(w.dataset.w==='close')closeWin();else minimizeWin();return;}
+  const ins=e.target.closest('[data-ins]');if(ins){const t=$('#tin');t.value=ins.dataset.ins;t.focus();return;}
+  if(e.target.closest('#tbody')&&!window.getSelection().toString())$('#tin').focus({preventScroll:true});
+});
+$('#monmin').addEventListener('click',()=>{ui.min=false;renderWin();if(window.innerWidth>820)$('#tin').focus({preventScroll:true});});
+$('#tin').addEventListener('keydown',e=>{
+  const d=ui.dev;if(!d)return;const H=ui.hist[d]=ui.hist[d]||[];
+  if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const v=e.target.value;
+    if(v.trim())H.push(v);ui.hi[d]=H.length;
+    const r=termSubmit(d,v);if(r&&(r.ok||r.ran||r.exit))e.target.value='';
+    else if(r&&(r.bad||r.fmt))e.target.select();
+    return;}
+  if(e.key==='ArrowUp'){e.preventDefault();ui.hi[d]=Math.max(0,(ui.hi[d]==null?H.length:ui.hi[d])-1);if(H[ui.hi[d]]!=null)e.target.value=H[ui.hi[d]];return;}
+  if(e.key==='ArrowDown'){e.preventDefault();ui.hi[d]=Math.min(H.length,(ui.hi[d]==null?H.length:ui.hi[d])+1);e.target.value=H[ui.hi[d]]||'';return;}
+  if(e.key==='l'&&e.ctrlKey){e.preventDefault();termSubmit(d,'clear');return;}
+  if(e.key==='Escape'){e.preventDefault();minimizeWin();}
+});
+/* Arrastrar la pantalla del equipo */
+(function(){let drag=null;
+  $('#mon').addEventListener('pointerdown',e=>{if(!e.target.closest('[data-drag]')||e.target.closest('button')||window.innerWidth<=820)return;
+    const m=$('#mon'),r=m.getBoundingClientRect(),p=$('#stagewrap').getBoundingClientRect();
+    drag={dx:e.clientX-r.left,dy:e.clientY-r.top,p};m.setPointerCapture(e.pointerId);e.preventDefault();});
+  $('#mon').addEventListener('pointermove',e=>{if(!drag)return;const m=$('#mon'),p=drag.p;
+    const x=Math.max(0,Math.min(p.width-m.offsetWidth,e.clientX-p.left-drag.dx)),y=Math.max(0,Math.min(p.height-60,e.clientY-p.top-drag.dy));
+    m.style.left=x+'px';m.style.top=y+'px';m.style.bottom='auto';});
+  $('#mon').addEventListener('pointerup',()=>{drag=null;});
+})();
+document.addEventListener('keydown',e=>{
+  const tg=e.target.tagName;
+  if(e.key==='Escape'){if($('#err').classList.contains('show')){hideErr();return;}if(insp.open){closeInsp();return;}if(ui.dev&&!ui.min){minimizeWin();return;}return;}
+  if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA'){
+    if(e.key==='Enter'){if(e.target.id==='qin'){e.preventDefault();submit(e.target.value);}else if(e.target.dataset.cell!=null){e.preventDefault();submit();}}
+    return;}
+  if(tg==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  if(insp.open)return;
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();next();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();prev();}
+});
+let resetArm=null;
+$('#reset').addEventListener('click',()=>{
+  const btn=$('#reset');
+  if(!resetArm){btn.textContent='¿Seguro? Pulsa otra vez';btn.classList.add('arm');
+    resetArm=setTimeout(()=>{resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');},3000);return;}
+  clearTimeout(resetArm);resetArm=null;btn.textContent='Reiniciar bloque';btn.classList.remove('arm');
+  const B=blk();stopFree();state.b[B.id]=B.free?{log:[],done:[]}:{step:0,max:0,ans:{},x:[]};ui.dev=null;enterBlock(B.id);
+});
+(function clock(){const d=new Date(),D=['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()];$('#monClock').textContent=`${D} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;setTimeout(clock,30000);})();
+
+/* ---------- API de pruebas ---------- */
+window.__SIM={
+  state(){const B=blk(),st=bst();
+    if(B.free)return{block:B.id,free:true,step:st.done.length,max:st.done.length,total:B.objs.length,animating:!!freeQ||animating,question:false,objs:B.objs.map(o=>o.id),done:st.done.slice()};
+    const S=B.steps[st.step],q=S.q;
+    return{block:B.id,step:st.step,max:st.max,total:B.steps.length-1,animating,question:!!q,qtype:q?q.type:null,kind:q&&q.kind||null,multi:!!(q&&q.multi),
+      options:q&&q.options?q.options.map(o=>o.id):null,
+      answer:q?(q.type==='cmd'?{dev:q.dev,cmd:q.def}:q.answer):null,text:S.text};},
+  enter(n){enterBlock(n);},
+  next(){next();},
+  prev(){prev();},
+  answer(v){const B=blk();if(B.free)return termSubmit(v.dev,v.cmd);
+    const q=curQ();if(!q)return{noq:true};if(animating)return{busy:true};
+    if(q.type==='cmd'){const o=typeof v==='string'?{dev:q.dev,cmd:v}:v;return termSubmit(o.dev,o.cmd);}
+    if(q.type==='table'){qs.cells={};v.forEach((row,r)=>{qs.cells[r+',0']=row[0];qs.cells[r+',1']=row[1];});}
+    if(q.type==='value'){const i=$('#qin');if(i)i.value=v;}
+    if(q.type==='choice'&&q.multi)qs.sel=[].concat(v);
+    return submit(v);},
+  term(dev,cmd){return termSubmit(dev,cmd);},
+  scene(){return scene;},
+  progress(){return reportProgress();},
+};
+
+/* ---------- Arranque (contrato SIM v1) ---------- */
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  state=loadState();reportProgress();enterBlock(state.cur||1);
+})();
+}
+</script>
+</body>
+</html>

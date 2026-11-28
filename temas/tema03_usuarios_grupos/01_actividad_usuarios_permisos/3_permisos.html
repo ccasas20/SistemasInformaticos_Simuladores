@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="sim-contract" content="1">
+<!-- SIM:CONTRACT v1 -->
+<!-- SIM:HOST_SLOT -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Actividad: Permisos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#16161a;--panel:#1f1f24;--line:#2e2e35;--txt:#e8e8ea;--muted:#9a9aa3;
+  --orange:#E95420;--orange2:#ff7a45;
+  --term-bg:#0c0c0c;--term-fg:#d3d7cf;--green:#4ec931;--blue:#4a90f0;--red:#ef4444;
+  --ok:#2ea043;--err:#c62828;
+  --ui:'Ubuntu',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Ubuntu Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--txt);font-family:var(--ui);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.logo{width:36px;height:36px;border-radius:8px;background:var(--orange);color:#fff;font:700 16px var(--mono);display:grid;place-items:center;flex:none}
+.ttl{min-width:0}
+.ttl b{display:block;font-size:15px;font-weight:500}
+.ttl span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;justify-content:center}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--txt);font:inherit;font-size:13px;cursor:pointer}
+.tab.active{border-color:var(--orange);background:rgba(233,84,32,.12)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#fff;font-size:12px;font-weight:700}
+.tab.done .n{background:var(--ok)}
+.tab .p{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px}
+.btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#26262c;color:var(--txt);cursor:pointer}
+.btn:hover{border-color:var(--orange)}
+.btn.warn{background:var(--err);border-color:#ff8a80}
+button:focus-visible{outline:2px solid var(--orange2);outline-offset:2px}
+main{flex:1;min-height:0;padding:16px;display:flex}
+.win{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);position:relative;background:var(--term-bg)}
+.bar{height:36px;background:#2b2b2b;color:#ddd;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.dots{position:absolute;right:12px;top:11px;display:flex;gap:8px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#4a4a4a}
+.dots i:last-child{background:var(--orange)}
+.term{flex:1;min-height:0;overflow:auto;padding:12px 14px 140px;font:16px/1.28 var(--mono);color:var(--term-fg);cursor:text}
+#log div{white-space:pre-wrap;word-break:break-all;min-height:1.28em}
+.pu{color:var(--green);font-weight:700}.pp{color:var(--blue);font-weight:700}
+#inline{display:flex;white-space:pre}
+#cmd{flex:1;min-width:20px;background:transparent;border:0;outline:0;color:var(--term-fg);font:inherit;padding:0;margin:0;caret-color:var(--term-fg)}
+#cmd.secret{color:transparent}
+#cmd::selection{background:#e95420aa}
+/* campos clicables de /etc/passwd */
+.cf .f{border-radius:3px}
+.cf.clickable .f{cursor:pointer;box-shadow:inset 0 -1px 0 rgba(233,84,32,.35)}
+.cf.clickable .f:hover{background:rgba(233,84,32,.35);box-shadow:0 0 0 1px var(--orange)}
+.cf .f.right{background:var(--ok);color:#fff;box-shadow:0 0 0 1px #6be27c}
+.cf .f.wrong{background:var(--err);color:#fff}
+/* guía */
+.guide{position:absolute;top:50px;right:16px;width:400px;max-width:calc(100% - 32px);background:rgba(26,26,31,.96);border:1px solid rgba(233,84,32,.75);border-radius:12px;padding:14px 16px 16px;font-size:14px;line-height:1.45;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.guide.done{border-color:var(--ok)}
+.ghead{display:flex;align-items:center;gap:8px}
+.gblock{font-weight:500;flex:1;min-width:0}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#33231c;color:#ffb48f;border:1px solid #5a2f1d;white-space:nowrap}
+.chip.pr{background:#1d2a3a;color:#9cc7ff;border-color:#2c4a6e}
+.chip.ok{background:#16301d;color:#8fe3a0;border-color:#24502f}
+.gmin{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.gmin:hover{color:var(--txt)}
+.gstep{margin-top:10px;font-size:12.5px;color:var(--muted)}
+.prog{height:4px;background:#333;border-radius:4px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.guide.done .prog i{background:var(--ok)}
+.gtext{margin-top:10px}
+.gtext code,.errc code{font-family:var(--mono);font-size:14.5px;background:#2a2a30;padding:0 4px;border-radius:4px}
+.glabel{margin-top:12px;font-size:11.5px;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.gcmd{margin-top:6px;background:#000;border-left:3px solid var(--orange);border-radius:6px;padding:9px 12px;font:17px var(--mono);color:#eee;word-break:break-word}
+.gcmd::before{content:'$ ';color:#777}
+.gcmd.noprefix::before{content:''}
+.guide.min .gbody{display:none}
+.ph{color:#ffb86b;font-style:italic;text-decoration:underline dashed;text-underline-offset:3px}
+.kn{color:#8fd3ff}
+.gdone{margin-top:10px}
+.gdone h3{margin:0 0 6px;font-size:16px;color:#8fe3a0;font-weight:500}
+/* error */
+.errc{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(600px,calc(100% - 32px));background:var(--err);border:1px solid #ff8a80;color:#fff;border-radius:10px;padding:12px 40px 12px 16px;font-size:14px;line-height:1.45;z-index:6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.errc.show{display:block;animation:shake .4s}
+.errc.info{background:#25476e;border-color:#6ea8ef}
+.errc b.t{display:block;font-size:15px;margin-bottom:4px}
+.errc .gcmd{border-left-color:#fff;margin-top:8px}
+.errc .kn{color:#fff;font-weight:700}
+.errc .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1;padding:4px}
+
+.dir{color:var(--blue);font-weight:700}.exe{color:var(--green);font-weight:700}
+.oct{border-collapse:collapse;margin:8px 0;font-family:var(--mono);font-size:15px;width:100%;text-align:center}
+.oct td,.oct th{border:1px solid #3a3a42;padding:3px 6px}
+.oct th{font-family:var(--ui);font-size:12px;font-weight:500;color:var(--muted)}
+.oct .big{font-size:18px;color:#ffb48f;font-weight:700}
+.tbody{flex:1;min-height:0;position:relative;display:flex}
+.nano{position:absolute;inset:0;background:var(--term-bg);display:flex;flex-direction:column;font:16px/1.28 var(--mono);color:var(--term-fg);z-index:4}
+.nano[hidden]{display:none}
+.nbar{background:#d3d7cf;color:#000;display:flex;justify-content:space-between;padding:0 8px;white-space:pre;flex:none}
+#nta{flex:1;min-height:0;background:transparent;color:var(--term-fg);border:0;outline:0;resize:none;font:inherit;padding:2px 8px;caret-color:var(--term-fg)}
+.nstat{height:1.28em;text-align:center;white-space:pre;flex:none;padding:0 8px}
+.nstat span{background:#d3d7cf;color:#000}
+.nstat.prompt{text-align:left;background:#d3d7cf;color:#000}
+.nkeys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0 4px 4px;flex:none}
+.nkeys button{background:none;border:0;color:var(--term-fg);font:inherit;text-align:left;padding:0 4px;white-space:nowrap;overflow:hidden;cursor:pointer}
+.nkeys button b{background:#d3d7cf;color:#000;font-weight:400;margin-right:4px}
+.nkeys button.off{cursor:default;opacity:.75}
+.nkeys button:not(.off):hover{text-decoration:underline}
+.gnext{margin-top:12px}
+@media (max-width:820px){.nkeys{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@keyframes shake{0%,100%{transform:translateX(-50%)}20%{transform:translateX(calc(-50% - 8px))}40%{transform:translateX(calc(-50% + 8px))}60%{transform:translateX(calc(-50% - 5px))}80%{transform:translateX(calc(-50% + 5px))}}
+@media (prefers-reduced-motion:reduce){.errc.show{animation:none}.prog i{transition:none}}
+@media (max-width:820px){
+  .tabs{order:3;flex-basis:100%;justify-content:flex-start}
+  .tab .lbl,.tab .p{display:none}
+  main{padding:8px}
+  .guide{position:relative;top:auto;right:auto;width:auto;max-width:none;margin:10px;flex:none}
+  .term{font-size:15px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&gt;_</div>
+  <div class="ttl"><b>Actividad: Permisos</b><span>Simulador de terminal · Ubuntu Server</span></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="actions"><button class="btn" id="reset">Reiniciar bloque</button></div>
+</header>
+<main>
+  <section class="win" aria-label="Terminal">
+    <div class="bar"><span id="wtitle">alumno@ubuntu-server: ~</span><div class="dots"><i></i><i></i><i></i></div></div>
+    <aside class="guide" id="guide"></aside>
+    <div class="tbody">
+    <div class="term" id="term">
+      <div id="log"></div>
+      <div id="inline"><span id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Línea de comandos"></div>
+    </div>
+    <div class="nano" id="nano" hidden>
+      <div class="nbar"><span>  GNU nano 7.2</span><span id="nfile"></span><span id="nmod">        </span></div>
+      <textarea id="nta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Editor nano"></textarea>
+      <div class="nstat" id="nstat"></div>
+      <div class="nkeys" id="nkeys"></div>
+    </div>
+    </div>
+    <div class="errc" id="err" role="alert"><button class="x" id="errx" aria-label="Cerrar">×</button><div id="errbody"></div></div>
+  </section>
+</main>
+<script>
+(function(){
+'use strict';
+const STORE='simLinux_T4A1_perm_v1';
+const P1='Comandos de clase',PR='Práctica';
+const NANO_HELP='<br><small>Guarda con <b>Ctrl+O</b> y Enter, y sal con <b>Ctrl+X</b>. También puedes pulsar los atajos de la parte de abajo.</small>';
+const SCRIPT='#!/bin/bash\n# Muestra la fecha y la hora actuales\necho "Fecha y hora:"\ndate\n';
+const ECHO_RE=/^echo\s+("[^"]+"|'[^']+')$/;
+
+function S(ph,t,cmd,o){return Object.assign({ph,t,cmd},o||{})}
+const LS=(f)=>({alts:['ls -l']});
+
+const BLOCKS=[
+ {id:1,name:'Modificar permisos',
+  setup(fs){mkfile(fs,'notas.txt','Lista de tareas:\n- Repasar permisos\n- Hacer la actividad\n',0o664);mkfile(fs,'programa.sh','#!/bin/bash\necho "Hola desde programa.sh"\n',0o664)},
+  done:'Ya sabes cambiar permisos con <b>letras</b> (<code>g-w</code>, <code>o-r</code>, <code>ug+x</code>) y con <b>números</b> (<code>755</code>, <code>600</code>).',
+  steps:[
+   S(P1,'<b>ls -l</b> muestra los permisos de cada archivo. En <code>notas.txt</code> verás <code>-rw-rw-r--</code>: el primer carácter es el tipo (<code>-</code> archivo, <code>d</code> directorio) y después van tres grupos de tres letras: <b>dueño</b>, <b>grupo</b> y <b>otros</b>.','ls -l'),
+   S(P1,'<b>chmod</b> con letras se escribe así: <b>a quién</b> (<code>u</code> dueño, <code>g</code> grupo, <code>o</code> otros) + <code>+</code> añadir o <code>-</code> quitar + <b>qué permiso</b> (<code>r</code>, <code>w</code>, <code>x</code>).<br>Quita la escritura al grupo.','chmod g-w notas.txt'),
+   S(P1,'Compruébalo: el grupo ha pasado de <code>rw-</code> a <code>r--</code>.','ls -l notas.txt',LS()),
+   S(P1,'Quita ahora la lectura a <b>otros</b>.','chmod o-r notas.txt'),
+   S(P1,'Compruébalo: <code>-rw-r-----</code>.','ls -l notas.txt',LS()),
+   S(P1,'Puedes juntar varias letras: <code>ug</code> afecta a la vez al dueño y al grupo. Dales permiso de ejecución en <code>programa.sh</code>.','chmod ug+x programa.sh'),
+   S(P1,'Compruébalo: <code>-rwxrwxr--</code>.','ls -l programa.sh',LS()),
+   S(P1,'Con <b>números</b> se fijan los tres grupos de una vez. Cada permiso vale <code>r</code>=4, <code>w</code>=2 y <code>x</code>=1, y se suman dentro de cada grupo:'+
+     '<table class="oct"><tr><th>dueño</th><th>grupo</th><th>otros</th></tr><tr><td>rwx</td><td>r-x</td><td>r-x</td></tr><tr><td>4+2+1</td><td>4+0+1</td><td>4+0+1</td></tr><tr><td class="big">7</td><td class="big">5</td><td class="big">5</td></tr></table>'+
+     'Así, <b>755</b> deja <code>rwxr-xr-x</code>: el dueño puede hacerlo todo y los demás, leer y ejecutar.','chmod 755 programa.sh'),
+   S(P1,'Compruébalo: <code>-rwxr-xr-x</code>.','ls -l programa.sh',LS()),
+   S(P1,'Haz el cálculo al revés. Para que solo el dueño pueda leer y escribir (<code>rw-------</code>): el dueño suma 4+2 = <b>6</b>, y grupo y otros no tienen nada: <b>0</b> y <b>0</b>.','chmod 600 notas.txt'),
+   S(P1,'Compruébalo: <code>-rw-------</code>.','ls -l notas.txt',LS())
+  ]},
+ {id:2,name:'Permisos de un archivo',
+  setup(fs){mkfile(fs,'saludo.sh',SCRIPT,0o000)},
+  done:'Cada permiso de un archivo permite una sola cosa: con <b>r</b> se lee (<code>cat</code>), con <b>w</b> se edita (<code>nano</code>) y con <b>x</b> se ejecuta (<code>./saludo.sh</code>).',
+  steps:[
+   S(PR,'<code>saludo.sh</code> es un pequeño script que muestra la fecha. Mira sus permisos: <code>----------</code>, no tiene ninguno.','ls -l saludo.sh',LS()),
+   S(PR,'Sin <b>r</b> no puedes ver su contenido. Inténtalo con <b>cat</b>: verás un error, es lo esperado.','cat saludo.sh'),
+   S(PR,'Sin <b>r</b>, nano tampoco puede leerlo: se abre vacío y avisa abajo del error. Sal con <b>Ctrl+X</b>.','nano saludo.sh',{nano:'exit'}),
+   S(PR,'Un script se ejecuta escribiendo <code>./</code> delante de su nombre. Sin <b>x</b> no se puede: verás <code>Permission denied</code>.','./saludo.sh'),
+   S(PR,'Dale permiso de <b>lectura</b> al dueño (tú).','chmod u+r saludo.sh'),
+   S(PR,'Compruébalo: <code>-r--------</code>.','ls -l saludo.sh',LS()),
+   S(PR,'Con <b>r</b> ya puedes ver el contenido.','cat saludo.sh'),
+   S(PR,'nano ya muestra el script, pero avisa abajo de que no se puede escribir (<i>unwritable</i>). Si cambias algo e intentas guardar con Ctrl+O, fallará.<br>Sal con <b>Ctrl+X</b> (si has cambiado algo, responde <b>N</b> para no guardar).','nano saludo.sh',{nano:'exit'}),
+   S(PR,'Poder leerlo no basta para ejecutarlo: sigue faltando la <b>x</b>. Verás el error otra vez.','./saludo.sh'),
+   S(PR,'Dale permiso de <b>escritura</b> al dueño.','chmod u+w saludo.sh'),
+   S(PR,'Compruébalo: <code>-rw-------</code>.','ls -l saludo.sh',LS()),
+   S(PR,'Ahora sí puedes editarlo. Añade al final una línea nueva con <b>echo</b> y un texto entre comillas, por ejemplo <code>echo "Lo he editado yo"</code>. No cambies las demás líneas.'+NANO_HELP,'nano saludo.sh',{nano:'edit'}),
+   S(PR,'Comprueba que tu línea se ha guardado.','cat saludo.sh'),
+   S(PR,'Aún no tiene <b>x</b>, así que sigue sin poder ejecutarse. Verás el error.','./saludo.sh'),
+   S(PR,'Dale permiso de <b>ejecución</b> al dueño.','chmod u+x saludo.sh'),
+   S(PR,'Compruébalo: <code>-rwx------</code>. El nombre sale ahora en verde: así marca <code>ls</code> los ejecutables.','ls -l saludo.sh',LS()),
+   S(PR,'¡Ejecútalo! Mostrará la fecha y después tu texto.','./saludo.sh')
+  ]},
+ {id:3,name:'Permisos de un directorio',
+  setup(fs){const d=mkdir(fs,'cajon',0o000);mkfile(d,'a.txt','Archivo A\n',0o664);mkfile(d,'b.txt','Archivo B\n',0o664)},
+  done:'En un directorio, <b>r</b> permite ver qué hay dentro (<code>ls</code>), <b>x</b> permite entrar (<code>cd</code>) y <b>w</b> permite crear y borrar archivos dentro (<code>touch</code>, <code>rm</code>).',
+  steps:[
+   S(PR,'<code>cajon</code> es un directorio (empieza por <code>d</code>) sin ningún permiso: <code>d---------</code>. Dentro hay dos archivos.','ls -l'),
+   S(PR,'Sin <b>r</b> no se puede ver lo que hay dentro. Pruébalo: verás un error, es lo esperado.','ls cajon'),
+   S(PR,'Sin <b>x</b> no se puede entrar en él. Verás otro error.','cd cajon'),
+   S(PR,'Sin <b>w</b> no se pueden crear archivos dentro. Otro error esperado.','touch cajon/nuevo.txt'),
+   S(PR,'Dale permiso de <b>lectura</b> al dueño.','chmod u+r cajon'),
+   S(PR,'Compruébalo: <code>dr--------</code>.','ls -l'),
+   S(PR,'Con <b>r</b> ya ves qué hay dentro.','ls cajon'),
+   S(PR,'Pero todavía no puedes entrar: falta la <b>x</b>. Verás un error.','cd cajon'),
+   S(PR,'Dale permiso de <b>ejecución</b> al dueño. En un directorio, la x significa «poder entrar».','chmod u+x cajon'),
+   S(PR,'Compruébalo: <code>dr-x------</code>.','ls -l'),
+   S(PR,'Con <b>x</b> ya puedes entrar. Fíjate en que el prompt cambia a <code>~/cajon</code>.','cd cajon'),
+   S(PR,'Lista el contenido desde dentro.','ls'),
+   S(PR,'Vuelve a tu carpeta personal.','cd ..',{alts:['cd','cd ~']}),
+   S(PR,'Leer y entrar no basta para crear: falta la <b>w</b>. Verás un error.','touch cajon/nuevo.txt'),
+   S(PR,'Tampoco puedes borrar. Para eliminar un archivo lo que cuenta es la <b>w</b> del <b>directorio</b>, no la del archivo. Otro error.','rm cajon/a.txt'),
+   S(PR,'Dale permiso de <b>escritura</b> al dueño.','chmod u+w cajon'),
+   S(PR,'Compruébalo: <code>drwx------</code>.','ls -l'),
+   S(PR,'Ahora sí puedes crear archivos dentro.','touch cajon/nuevo.txt'),
+   S(PR,'Y también borrarlos.','rm cajon/a.txt'),
+   S(PR,'Comprueba que ya no está <code>a.txt</code> y que ha aparecido <code>nuevo.txt</code>.','ls cajon')
+  ]}
+];
+BLOCKS.forEach(b=>b.steps.forEach(s=>{if(s.alts&&s.cmd==='ls -l')delete s.alts}));
+
+/* ---------- Sistema de archivos ---------- */
+const NOW=new Date(),YEST=new Date(NOW.getTime()-86400000*1.3);
+function mkfile(dir,name,content,mode){const n={type:'f',mode,content,mtime:YEST};(dir.children||dir)[name]=n;return n}
+function mkdir(dir,name,mode){const n={type:'d',mode,children:{},mtime:YEST};(dir.children||dir)[name]=n;return n}
+let fs,cwd;
+function freshFS(B){
+  const home={type:'d',mode:0o750,children:{},mtime:YEST};
+  mkfile(home,'.bashrc','# ~/.bashrc\n',0o644);mkfile(home,'.profile','# ~/.profile\n',0o644);mkfile(home,'.bash_logout','',0o644);
+  B.setup(home);return home;
+}
+const can=(n,bit)=>(n.mode>>6&bit)!==0; // alumno es el dueño de todo
+const R=4,W=2,X=1;
+function norm(p){return p.replace(/\/+$/,'')||p}
+function walk(path){ // devuelve {node,parent,name,err}
+  path=norm(path);
+  let parts=path==='~'?[]:path.startsWith('~/')?path.slice(2).split('/'):[...cwd,...path.split('/')];
+  const st=[];let node=fs,parent=null,name='';
+  const stack=[];
+  for(const p of parts){if(p===''||p==='.')continue;if(p==='..'){stack.pop();continue}stack.push(p)}
+  for(let i=0;i<stack.length;i++){
+    const p=stack[i];
+    if(node.type!=='d')return {err:'ENOTDIR'};
+    if(!can(node,X))return {err:'EACCES'};
+    parent=node;name=p;node=node.children[p];
+    if(!node){return i===stack.length-1?{node:null,parent,name,abs:stack}:{err:'ENOENT'}}
+  }
+  return {node,parent,name,abs:stack};
+}
+function mstr(n){let s=n.type==='d'?'d':'-';for(let k=6;k>=0;k-=3){const b=n.mode>>k&7;s+=(b&4?'r':'-')+(b&2?'w':'-')+(b&1?'x':'-')}return s}
+function size(n){return n.type==='d'?4096:new TextEncoder().encode(n.content).length}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=x=>String(x).padStart(2,'0');
+function lsdate(d){return MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2,' ')+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())}
+function datestr(d){return DAY[d.getUTCDay()]+' '+MON[d.getUTCMonth()]+' '+String(d.getUTCDate()).padStart(2,' ')+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+':'+p2(d.getUTCSeconds())+' UTC '+d.getUTCFullYear()}
+function cname(name,n){const c=n.type==='d'?'dir':(n.mode&0o111?'exe':'');return c?'<span class="'+c+'">'+h(name)+'</span>':h(name)}
+function links(n){return n.type==='d'?2+Object.values(n.children).filter(c=>c.type==='d').length:1}
+
+/* ---------- Utilidades ---------- */
+function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const $=id=>document.getElementById(id);
+const term=$('term'),logEl=$('log'),inp=$('cmd'),guide=$('guide'),errEl=$('err');
+function cwdStr(){return cwd.length?'~/'+cwd.join('/'):'~'}
+function ps1(){return '<span class="pu">alumno@ubuntu-server</span>:<span class="pp">'+h(cwdStr())+'</span>$ '}
+function setPrompt(){$('prompt').innerHTML=ps1();$('wtitle').textContent='alumno@ubuntu-server: '+cwdStr()}
+
+/* ---------- Forma canónica ---------- */
+function tokenize(s){
+  s=s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const out=[];let cur='',q=null,has=false;
+  for(const ch of s){
+    if(q){if(ch===q)q=null;else cur+=ch;continue}
+    if(ch==='"'||ch==="'"){q=ch;has=true;continue}
+    if(/\s/.test(ch)){if(cur||has){out.push(cur);cur='';has=false}continue}
+    cur+=ch;
+  }
+  if(cur||has)out.push(cur);return out;
+}
+function normMode(m){
+  if(/^0?[0-7]{3}$/.test(m))return m.slice(-3);
+  return m.split(',').map(part=>{
+    const r=/^([ugoa]*)([+\-=])([rwx]*)$/.exec(part);if(!r)return part;
+    let who=r[1].replace(/a/g,'ugo');who=[...new Set(who)].sort((a,b)=>'ugo'.indexOf(a)-'ugo'.indexOf(b)).join('');
+    const what=[...new Set(r[3])].sort((a,b)=>'rwx'.indexOf(a)-'rwx'.indexOf(b)).join('');
+    return who+r[2]+what;}).join(',');
+}
+function canon(str){
+  const t=tokenize(str),r={cmd:t[0]||'',opts:[],pos:[]};
+  for(let i=1;i<t.length;i++){
+    const a=t[i];
+    if(r.cmd==='chmod'&&r.pos.length===0&&/^[ugoa]*[+\-=]/.test(a)){r.pos.push(normMode(a));continue}
+    if(a.startsWith('--')&&a.length>2)r.opts.push(a);
+    else if(a.length>1&&a[0]==='-')for(const c of a.slice(1))r.opts.push('-'+c);
+    else r.pos.push(r.cmd==='chmod'&&r.pos.length===0?normMode(a):(a.length>1?a.replace(/^\.\/(?=.)/,'').replace(/\/+$/,''):a));
+  }
+  if(r.cmd.startsWith('./'))r.cmd='./'+r.cmd.slice(2).replace(/^\.\//,'');
+  r.opts=[...new Set(r.opts)].sort();return r;
+}
+const key=c=>c.cmd+'|'+c.opts.join(' ')+'|'+c.pos.join('\u0001');
+function matches(S,raw){const k=key(canon(raw));return [S.cmd,...(S.alts||[])].some(p=>key(canon(p))===k)}
+
+/* ---------- Estado ---------- */
+let st;
+function blank(){const b={};BLOCKS.forEach(B=>b[B.id]={log:[],vars:{}});return {cur:1,b}}
+/* =====================================================================
+   CONTRATO SIM v1 (integración con SCORM u otros entornos)
+   - Si el entorno define window.SIM_HOST, el estado se carga/guarda allí
+     y se le avisa del progreso y de la finalización.
+   - Sin SIM_HOST, el simulador funciona solo, con localStorage.
+   - Señales: evento 'sim:progress' / 'sim:complete' en window y
+     atributo <html data-sim-done="1"> al terminar todos los bloques.
+   ===================================================================== */
+const SIMHOST=window.SIM_HOST||null;
+function simStore(j){if(SIMHOST){try{SIMHOST.save(j);}catch(e){console.error(e);}}else{try{localStorage.setItem(STORE,j);}catch(e){}}}
+function simBlocks(){return BLOCKS.map(B=>{const n=Math.min(((st.b[B.id]||{}).log||[]).length,B.steps.length);return{id:B.id,name:B.name,step:n,total:B.steps.length,done:n>=B.steps.length};});}
+function reportProgress(){
+  const blocks=simBlocks();
+  const nb=blocks.filter(b=>b.done).length;
+  const d={done:nb===blocks.length,blocksDone:nb,blocksTotal:blocks.length,percent:Math.round(100*blocks.reduce((s,b)=>s+(b.total?Math.min(1,b.step/b.total):1),0)/blocks.length),blocks};
+  document.documentElement.dataset.simDone=d.done?'1':'0';
+  try{SIMHOST&&SIMHOST.progress&&SIMHOST.progress(d);}catch(e){console.error(e);}
+  window.dispatchEvent(new CustomEvent('sim:progress',{detail:d}));
+  if(d.done&&!reportProgress.sent){reportProgress.sent=true;
+    try{SIMHOST&&SIMHOST.complete&&SIMHOST.complete(d);}catch(e){console.error(e);}
+    window.dispatchEvent(new CustomEvent('sim:complete',{detail:d}));}
+  return d;
+}
+function simReport(){reportProgress();setTimeout(reportProgress,0);}
+function load(){try{const s=JSON.parse((SIMHOST?SIMHOST.state:localStorage.getItem(STORE)));if(s&&s.b&&BLOCKS.every(B=>s.b[B.id]&&Array.isArray(s.b[B.id].log)))return s}catch(e){}return blank()}
+function save(){simStore(JSON.stringify(st));simReport()}
+const BB=()=>BLOCKS.find(B=>B.id===st.cur),BS=()=>st.b[st.cur],stepIdx=()=>BS().log.length;
+
+/* ---------- Salida ---------- */
+function line(text){const d=document.createElement('div');d.textContent=text;logEl.appendChild(d);return d}
+function lineHTML(html){const d=document.createElement('div');d.innerHTML=html;logEl.appendChild(d);return d}
+function echo(cmd){lineHTML(ps1()+h(cmd))}
+function scroll(){term.scrollTop=term.scrollHeight}
+function banner(){
+  line(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of ${datestr(NOW)}
+
+  System load:  0.08               Processes:               112
+  Usage of /:   23.4% of 18.53GB   Users logged in:         1
+  Memory usage: 12%                IPv4 address for enp0s3: 10.0.2.15
+  Swap usage:   0%
+
+Last login: ${datestr(YEST).replace(' UTC','')} from 10.0.2.2`);
+}
+
+/* ---------- Comandos ---------- */
+const deny=w=>w.err==='EACCES';
+function lsLong(entries){
+  const rows=entries.map(([nm,n])=>[mstr(n),String(links(n)),'alumno','alumno',String(size(n)),lsdate(n.mtime),cname(nm,n)]);
+  const w=[1,4].map(k=>Math.max(0,...rows.map(r=>r[k].length)));
+  return rows.map(r=>r[0]+' '+r[1].padStart(w[0])+' '+r[2]+' '+r[3]+' '+r[4].padStart(w[1])+' '+r[5]+' '+r[6]).join('\n');
+}
+const C={
+  ls(c){
+    const L=c.opts.includes('-l'),A=c.opts.includes('-a');
+    const target=c.pos[0]||'.';const w=walk(target);
+    if(w.err||!w.node){line("ls: cannot access '"+target+"': "+(deny(w)?'Permission denied':'No such file or directory'));return}
+    const n=w.node;
+    if(n.type==='f'){lineHTML(L?lsLong([[target,n]]):cname(target,n));return}
+    if(!can(n,R)){line("ls: cannot open directory '"+target+"': Permission denied");return}
+    let ents=Object.entries(n.children).filter(([k])=>A||!k.startsWith('.')).sort((a,b)=>a[0].replace(/^\./,'').localeCompare(b[0].replace(/^\./,'')));
+    if(!L){if(ents.length)lineHTML(ents.map(([k,v])=>cname(k,v)).join('  '));return}
+    const tot=ents.reduce((s,[,v])=>s+(v.type==='d'||size(v)>0?4:0),0);
+    line('total '+tot);if(ents.length)lineHTML(lsLong(ents));
+  },
+  cat(c){
+    for(const p of c.pos){const w=walk(p);
+      if(w.err||!w.node){line('cat: '+p+': '+(deny(w)?'Permission denied':'No such file or directory'));continue}
+      if(w.node.type==='d'){line('cat: '+p+': Is a directory');continue}
+      if(!can(w.node,R)){line('cat: '+p+': Permission denied');continue}
+      line(w.node.content.replace(/\n$/,''));}
+  },
+  chmod(c){
+    const [m,p]=c.pos;const w=walk(p);
+    if(w.err||!w.node){line("chmod: cannot access '"+p+"': "+(deny(w)?'Permission denied':'No such file or directory'));return}
+    const n=w.node;
+    if(/^[0-7]{3}$/.test(m)){n.mode=parseInt(m,8);return}
+    for(const part of m.split(',')){
+      const r=/^([ugo]*)([+\-=])([rwx]*)$/.exec(part);if(!r)continue;
+      const bits=(r[3].includes('r')?4:0)|(r[3].includes('w')?2:0)|(r[3].includes('x')?1:0);
+      for(const who of (r[1]||'ugo')){const sh=who==='u'?6:who==='g'?3:0;
+        if(r[2]==='+')n.mode|=bits<<sh;else if(r[2]==='-')n.mode&=~(bits<<sh);else n.mode=(n.mode&~(7<<sh))|(bits<<sh);}
+    }
+  },
+  cd(c){
+    const p=c.pos[0]||'~';const w=walk(p);
+    if(w.err||!w.node){line('-bash: cd: '+p+': '+(deny(w)?'Permission denied':'No such file or directory'));return}
+    if(w.node.type!=='d'){line('-bash: cd: '+p+': Not a directory');return}
+    if(!can(w.node,X)){line('-bash: cd: '+p+': Permission denied');return}
+    cwd=w.abs;setPrompt();
+  },
+  touch(c){
+    for(const p of c.pos){const w=walk(p);
+      if(w.err){line("touch: cannot touch '"+p+"': "+(deny(w)?'Permission denied':'No such file or directory'));continue}
+      if(w.node){w.node.mtime=new Date();continue}
+      if(!can(w.parent,W)||!can(w.parent,X)){line("touch: cannot touch '"+p+"': Permission denied");continue}
+      mkfile(w.parent,w.name,'',0o664).mtime=new Date();w.parent.mtime=new Date();}
+  },
+  rm(c){
+    for(const p of c.pos){const w=walk(p);
+      if(w.err||!w.node){line("rm: cannot remove '"+p+"': "+(deny(w)?'Permission denied':'No such file or directory'));continue}
+      if(w.node.type==='d'){line("rm: cannot remove '"+p+"': Is a directory");continue}
+      if(!can(w.parent,W)){line("rm: cannot remove '"+p+"': Permission denied");continue}
+      delete w.parent.children[w.name];w.parent.mtime=new Date();}
+  },
+  run(c,raw){
+    const p=c.cmd;const w=walk(p);
+    if(w.err||!w.node){line('-bash: '+p+': '+(deny(w)?'Permission denied':'No such file or directory'));return}
+    const n=w.node;
+    if(n.type==='d'){line('-bash: '+p+': Is a directory');return}
+    if(!can(n,X)){line('-bash: '+p+': Permission denied');return}
+    if(!can(n,R)){line('/bin/bash: '+p+': Permission denied');return}
+    n.content.split('\n').forEach((l,i)=>{
+      const s=l.trim();if(!s||s.startsWith('#'))return;
+      const t=tokenize(s);
+      if(t[0]==='echo')line(t.slice(1).join(' ').replace(/\$USER\b|\$\{USER\}/g,'alumno'));
+      else if(t[0]==='date')line(datestr(new Date()));
+      else line(p+': line '+(i+1)+': '+t[0]+': command not found');
+    });
+  }
+};
+
+/* ---------- nano ---------- */
+const nanoEl=$('nano'),nta=$('nta'),nstat=$('nstat'),nkeys=$('nkeys');
+let N=null;
+const KEYS_EDIT=[['^G','Help'],['^O','Write Out','w'],['^W','Where Is'],['^K','Cut'],['^T','Execute'],['^C','Location'],['^X','Exit','x'],['^R','Read File'],['^\\','Replace'],['^U','Paste'],['^J','Justify'],['^/','Go To Line']];
+const KEYS_ASK=[[' Y','Yes','y'],[' N','No','n'],['^C','Cancel','c']];
+const KEYS_WRITE=[['↵','Confirmar','enter'],['^C','Cancel','c']];
+function nkeysRender(set){
+  nkeys.innerHTML=set.map(([k,l,a])=>'<button type="button" class="'+(a?'':'off')+'" '+(a?'data-a="'+a+'"':'tabindex="-1"')+'><b>'+h(k)+'</b>'+h(l)+'</button>').join('');
+}
+nkeys.addEventListener('mousedown',e=>e.preventDefault());
+nkeys.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nanoAct(b.dataset.a)});
+function nmsg(t){nstat.className='nstat';nstat.innerHTML=t?'<span>[ '+h(t)+' ]</span>':''}
+function nanoOpen(path,onExit){
+  const w=walk(path);const n=w.node;
+  N={path,node:n,parent:w.parent,name:w.name,mode:'edit',modified:false,onExit,after:false};
+  let msg='';
+  if(n&&!can(n,R)){nta.value='';msg='Error reading '+path+': Permission denied'}
+  else if(n){nta.value=n.content.replace(/\n$/,'');if(!can(n,W))msg="File '"+path+"' is unwritable"}
+  else{nta.value='';msg='New File'}
+  $('nfile').textContent=path;$('nmod').textContent='        ';
+  nanoEl.hidden=false;nta.readOnly=false;nmsg(msg);nkeysRender(KEYS_EDIT);
+  nta.focus();nta.setSelectionRange(0,0);nta.scrollTop=0;renderGuide();
+}
+function nanoWrite(){
+  const n=N.node;
+  if(n&&!can(n,W)){N.mode='edit';nta.readOnly=false;nmsg('Error writing '+N.path+': Permission denied');nkeysRender(KEYS_EDIT);return false}
+  const txt=nta.value.endsWith('\n')||nta.value===''?nta.value:nta.value+'\n';
+  if(n){n.content=txt;n.mtime=new Date()}else{N.node=mkfile(N.parent,N.name,txt,0o664);N.node.mtime=new Date()}
+  N.modified=false;$('nmod').textContent='        ';
+  const lines=txt===''?0:txt.split('\n').length-1;
+  N.mode='edit';nta.readOnly=false;nmsg('Wrote '+lines+' line'+(lines===1?'':'s'));nkeysRender(KEYS_EDIT);return true;
+}
+function nanoClose(){const cb=N.onExit;N=null;nanoEl.hidden=true;inp.focus({preventScroll:true});cb()}
+function nanoAct(a){
+  if(!N)return;
+  if(N.mode==='edit'){
+    if(a==='w'){N.mode='write';N.after=false;nta.readOnly=true;nstat.className='nstat prompt';nstat.textContent='File Name to Write: '+N.path;nkeysRender(KEYS_WRITE)}
+    else if(a==='x'){
+      if(N.modified){N.mode='ask';nta.readOnly=true;nstat.className='nstat prompt';nstat.textContent='Save modified buffer? ';nkeysRender(KEYS_ASK)}
+      else nanoClose();
+    }
+  }else if(N.mode==='ask'){
+    if(a==='y'){N.mode='write';N.after=true;nstat.className='nstat prompt';nstat.textContent='File Name to Write: '+N.path;nkeysRender(KEYS_WRITE)}
+    else if(a==='n')nanoClose();
+    else if(a==='c'){N.mode='edit';nta.readOnly=false;nmsg('Cancelled');nkeysRender(KEYS_EDIT)}
+  }else if(N.mode==='write'){
+    if(a==='enter'){const ok=nanoWrite();if(ok&&N.after)nanoClose()}
+    else if(a==='c'){N.mode='edit';nta.readOnly=false;nmsg('Cancelled');nkeysRender(KEYS_EDIT)}
+  }
+  if(N)nta.focus();
+}
+nta.addEventListener('input',()=>{if(N&&N.mode==='edit'&&!N.modified){N.modified=true;$('nmod').textContent='Modified'}});
+nta.addEventListener('keydown',e=>{
+  if(!N)return;const k=e.key.toLowerCase();
+  if(e.ctrlKey&&(k==='o'||k==='x'||k==='c'||k==='s')){e.preventDefault();nanoAct(k==='o'||k==='s'?'w':k);return}
+  if(N.mode==='ask'){e.preventDefault();if(k==='y'||k==='s')nanoAct('y');else if(k==='n')nanoAct('n');return}
+  if(N.mode==='write'){e.preventDefault();if(e.key==='Enter')nanoAct('enter');return}
+  if(e.key==='Tab'){e.preventDefault();document.execCommand('insertText',false,'\t')}
+});
+
+/* ---------- Validación de la edición ---------- */
+function checkEdit(content){
+  const orig=SCRIPT.replace(/\n$/,'').split('\n');
+  const lines=content.replace(/\s+$/,'').split('\n').map(l=>l.replace(/\s+$/,''));
+  for(let i=0;i<orig.length;i++)if(lines[i]!==orig[i])return 'Has cambiado alguna de las líneas originales del script. Déjalas como estaban y añade solo la línea nueva al final.';
+  if(lines.length===orig.length)return 'No hay ninguna línea nueva guardada. Vuelve a abrir el archivo, escribe la línea al final y guarda con <b>Ctrl+O</b> antes de salir.';
+  if(lines.length>orig.length+1)return 'Añade solo <b>una</b> línea nueva al final, con el <code>echo</code>.';
+  const last=lines[orig.length].trim();
+  if(!ECHO_RE.test(last))return 'La última línea tiene que ser <code>echo</code> seguido de un texto entre comillas, por ejemplo <code>echo "Lo he editado yo"</code>. Ahora mismo es: <code>'+h(last)+'</code>.';
+  return null;
+}
+
+/* ---------- Guía y pestañas ---------- */
+function renderTabs(){
+  $('tabs').innerHTML=BLOCKS.map(B=>{const n=st.b[B.id].log.length,tot=B.steps.length,done=n>=tot;
+    return '<button class="tab'+(B.id===st.cur?' active':'')+(done?' done':'')+'" type="button" data-b="'+B.id+'"><span class="n">'+(done?'✓':B.id)+'</span><span class="lbl">'+B.id+' - '+B.name+'</span><span class="p">'+n+'/'+tot+'</span></button>'}).join('');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b&&+b.dataset.b!==st.cur&&!N){st.cur=+b.dataset.b;save();boot()}});
+let minimized=false;
+function renderGuide(){
+  const B=BB(),n=stepIdx(),tot=B.steps.length,done=n>=tot;
+  guide.classList.toggle('done',done);guide.classList.toggle('min',minimized);
+  let body,chip;
+  if(done){
+    chip='<span class="chip ok">Completado</span>';
+    const nx=BLOCKS.find(x=>x.id===B.id+1);
+    body='<div class="gstep">Paso '+tot+' de '+tot+'</div><div class="prog"><i style="width:100%"></i></div><div class="gdone"><h3>¡Bloque completado!</h3>'+B.done+'</div>'+
+      (nx?'<button class="btn gnext" id="gnext">Ir al bloque '+nx.id+': '+nx.name+'</button>':'');
+  }else{
+    const S=B.steps[n];
+    chip='<span class="chip'+(S.ph===PR?' pr':'')+'">'+S.ph+'</span>';
+    const task=N?'<div class="glabel">ESTÁS EN NANO</div><div class="gcmd noprefix">'+(S.nano==='edit'?'Escribe la línea, guarda (Ctrl+O, Enter) y sal (Ctrl+X)':'Sal con Ctrl+X')+'</div>'
+      :'<div class="glabel">ESCRIBE ESTE COMANDO</div><div class="gcmd">'+h(S.cmd)+'</div>';
+    body='<div class="gstep">Paso '+(n+1)+' de '+tot+'</div><div class="prog"><i style="width:'+(n/tot*100)+'%"></i></div><div class="gtext">'+S.t+'</div>'+task;
+  }
+  guide.innerHTML='<div class="ghead"><span class="gblock">'+B.id+' - '+B.name+'</span>'+chip+'<button class="gmin" id="gmin" aria-label="'+(minimized?'Mostrar guía':'Minimizar guía')+'">'+(minimized?'+':'–')+'</button></div><div class="gbody">'+body+'</div>';
+  $('gmin').onclick=()=>{minimized=!minimized;renderGuide()};
+  const g=$('gnext');if(g)g.onclick=()=>{st.cur=B.id+1;save();boot()};
+}
+
+/* ---------- Errores ---------- */
+let errT=null;
+function showErr(title,html,info){
+  $('errbody').innerHTML='<b class="t">'+title+'</b>'+html;
+  errEl.classList.remove('show','info');void errEl.offsetWidth;
+  errEl.classList.add('show');if(info)errEl.classList.add('info');
+  clearTimeout(errT);errT=setTimeout(hideErr,7000);
+}
+function hideErr(){errEl.classList.remove('show');clearTimeout(errT)}
+$('errx').onclick=hideErr;
+
+/* ---------- Ejecutar ---------- */
+function execute(raw){
+  const c=canon(raw);
+  if(c.cmd.startsWith('./'))return C.run(c,raw);
+  if(C[c.cmd])return C[c.cmd](c,raw);
+}
+function accept(raw){BS().log.push({c:raw,f:null});save();renderTabs();renderGuide();scroll()}
+function submit(){
+  const raw=inp.value;hideErr();
+  if(raw.trim()===''){echo(raw);inp.value='';scroll();return}
+  hist.push(raw);hpos=hist.length;
+  if(raw.trim()==='clear'){logEl.innerHTML='';inp.value='';return}
+  const B=BB(),n=stepIdx();
+  if(n>=B.steps.length){showErr('Bloque completado','Este bloque ya está completado. Pasa al siguiente o pulsa <b>Reiniciar bloque</b> para repetirlo.',true);inp.select();return}
+  const S=B.steps[n];
+  if(!matches(S,raw)){showErr('✗ Comando incorrecto','Ajústate al comando que indica la interfaz:<div class="gcmd">'+h(S.cmd)+'</div>');inp.select();return}
+  echo(raw);inp.value='';
+  if(S.nano){
+    const path=canon(raw).pos[0];
+    nanoOpen(path,()=>{
+      const node=walk(path).node,content=node&&can(node,R)?node.content:null;
+      if(S.nano==='edit'){const e=checkEdit(node.content);if(e){showErr('✗ Revisa el script',e+'<br>Vuelve a abrirlo con:<div class="gcmd">'+h(S.cmd)+'</div>');renderGuide();scroll();return}}
+      BS().log.push({c:raw,f:S.nano==='edit'?node.content:null});save();renderTabs();renderGuide();scroll();
+    });
+    return;
+  }
+  execute(raw);accept(raw);
+}
+
+/* ---------- Teclado y autocompletado ---------- */
+const hist=[];let hpos=0,lastTab=0;
+function complete(){
+  const v=inp.value,pos=inp.selectionStart,before=v.slice(0,pos);
+  const word=/(\S*)$/.exec(before)[1];
+  const k=word.lastIndexOf('/'),dirp=k<0?'.':(word.slice(0,k)||'/'),pre=word.slice(k+1);
+  if(before.trim()===word&&!word.startsWith('.'))return;
+  const w=walk(dirp);if(!w.node||w.node.type!=='d'||!can(w.node,R))return;
+  const opts=Object.keys(w.node.children).filter(x=>x.startsWith(pre)&&(pre.startsWith('.')||!x.startsWith('.'))).sort();if(!opts.length)return;
+  const isDir=x=>w.node.children[x].type==='d';
+  let add;
+  if(opts.length===1)add=opts[0].slice(pre.length)+(isDir(opts[0])?'/':' ');
+  else{let cp=opts[0];for(const o of opts)while(!o.startsWith(cp))cp=cp.slice(0,-1);add=cp.slice(pre.length);
+    if(!add&&Date.now()-lastTab<600){echo(v);line(opts.map(o=>o+(isDir(o)?'/':'')).join('  '));scroll()}}
+  lastTab=Date.now();inp.value=before+add+v.slice(pos);const q=pos+add.length;inp.setSelectionRange(q,q);
+}
+inp.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'&&e.key!=='Shift')hideErr();
+  if(e.key==='Enter'){e.preventDefault();submit()}
+  else if(e.key==='Tab'){e.preventDefault();complete()}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(hpos>0){hpos--;inp.value=hist[hpos]}}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(hpos<hist.length-1){hpos++;inp.value=hist[hpos]}else{hpos=hist.length;inp.value=''}}
+  else if(e.ctrlKey&&(e.key==='c'||e.key==='C')&&!inp.value.slice(inp.selectionStart,inp.selectionEnd)){e.preventDefault();echo(inp.value+'^C');inp.value='';scroll()}
+  else if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();logEl.innerHTML=''}
+});
+term.addEventListener('click',()=>{if(!window.getSelection().toString())inp.focus({preventScroll:true})});
+
+/* ---------- Reinicio y arranque ---------- */
+let armed=null;const rb=$('reset');
+rb.onclick=()=>{
+  if(!armed){rb.textContent='¿Seguro? Pulsa otra vez';rb.classList.add('warn');armed=setTimeout(()=>{armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn')},3000);return}
+  clearTimeout(armed);armed=null;rb.textContent='Reiniciar bloque';rb.classList.remove('warn');
+  if(N){N=null;nanoEl.hidden=true}
+  st.b[st.cur]={log:[],vars:{}};save();boot();
+};
+function boot(){
+  const B=BB();fs=freshFS(B);cwd=[];logEl.innerHTML='';hideErr();banner();setPrompt();
+  const log=BS().log;BS().log=[];
+  for(const en of log){
+    const S=B.steps[BS().log.length];if(!S||!matches(S,en.c))break;
+    echo(en.c);
+    if(S.nano){if(en.f!=null){const w=walk(canon(en.c).pos[0]);if(w.node){w.node.content=en.f;w.node.mtime=new Date()}}}
+    else execute(en.c);
+    BS().log.push(en);
+  }
+  save();setPrompt();renderTabs();renderGuide();scroll();inp.focus({preventScroll:true});
+}
+(async function simBoot(){
+  if(SIMHOST&&SIMHOST.ready){try{await SIMHOST.ready;}catch(e){console.error(e);}}
+  st=load();await boot();reportProgress();
+})();
+
+window.__SIM={state:()=>({block:st.cur,step:stepIdx(),total:BB().steps.length,cmd:BB().steps[stepIdx()]?.cmd,nano:!!N}),enter:n=>{st.cur=n;save();boot()}};
+})();
+</script>
+</body>
+</html>
